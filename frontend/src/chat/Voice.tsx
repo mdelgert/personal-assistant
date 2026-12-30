@@ -1,13 +1,6 @@
 import { useAui, useAuiState } from "@assistant-ui/react";
 import { useAISDKChat } from "@assistant-ui/react-ai-sdk";
-import {
-  AudioLinesIcon,
-  MicIcon,
-  MicOffIcon,
-  PhoneOffIcon,
-  SettingsIcon,
-  VolumeXIcon,
-} from "lucide-react";
+import { AudioLinesIcon, MicIcon, MicOffIcon, PhoneOffIcon, VolumeXIcon } from "lucide-react";
 import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { cn } from "@/lib/utils";
@@ -127,7 +120,7 @@ const takeFocus = (button: HTMLButtonElement | null) => {
 };
 
 /** Made of assistant-ui's buttons. Its own voice control keeps the chat's replies out of the call. */
-export function VoiceBar({ onSettings }: { onSettings: () => void }) {
+export function VoiceBar() {
   const { status, muted, since, problem } = useConversation();
   if (status === "off")
     return (
@@ -162,9 +155,6 @@ export function VoiceBar({ onSettings }: { onSettings: () => void }) {
           <VolumeXIcon />
         </TooltipIconButton>
       )}
-      <TooltipIconButton tooltip="Settings" onClick={onSettings}>
-        <SettingsIcon />
-      </TooltipIconButton>
       {!connecting && (
         <TooltipIconButton
           tooltip={muted ? "Unmute" : "Mute"}

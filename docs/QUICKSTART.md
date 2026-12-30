@@ -7,7 +7,8 @@
 - Type and press Enter. Shift+Enter starts a new line.
 - The menu under the message box picks the model for this chat. The default needs about 4 GB of
   memory on a graphics card, and also runs without one, slowly.
-- Add a picture with **+**, by pasting or by dragging, if the model can see pictures.
+- Add a text file with **+**, by pasting or by dragging, such as `.md`, `.txt`, `.csv` or source code, up to
+  256 KB. Pictures too, if the model can see them.
 - Chats are saved on the server. Rename, pin, archive or delete them in the sidebar.
 
 ## Talk

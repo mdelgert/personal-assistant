@@ -15,7 +15,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { ApiError, api, checkedFetch, read } from "../api";
 import type { ChatMessages, ChatSummary, Suggestions } from "../api-types";
 import { conversation } from "../voice/conversation";
-import { imageAttachments, partsOf } from "./images";
+import { partsOf, useAttachments } from "./attachments";
 import { onProgress } from "./progress";
 import { onQuestion } from "./questions";
 import { speech } from "./speech";
@@ -54,8 +54,9 @@ const threadList: RemoteThreadListAdapter = {
     createAssistantStream((controller) => {
       const first = messages.find((message) => message.role === "user");
       const text = first ? textOf(first).split(/\s+/).filter(Boolean).join(" ") : "";
+      const names = first?.attachments?.filter(({ type }) => type !== "image") ?? [];
       const title = text.length > TITLE_LENGTH ? `${text.slice(0, TITLE_LENGTH)}…` : text;
-      controller.appendText(title || "New chat");
+      controller.appendText(title || names.map(({ name }) => name).join(" ") || "New chat");
     }),
 };
 
@@ -125,12 +126,14 @@ function adaptersFor(chatId: () => string | undefined) {
       }
     },
   };
-  return { history, feedback, suggestion, speech, attachments: imageAttachments };
+  return { history, feedback, suggestion, speech };
 }
 
 function useThread() {
   const aui = useAui();
-  const adapters = useMemo(() => adaptersFor(() => aui.threadListItem.getState().remoteId), [aui]);
+  const saved = useMemo(() => adaptersFor(() => aui.threadListItem.getState().remoteId), [aui]);
+  const attachments = useAttachments();
+  const adapters = useMemo(() => ({ ...saved, attachments }), [saved, attachments]);
   return useChatRuntime({
     transport,
     adapters,

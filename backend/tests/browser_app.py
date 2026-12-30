@@ -92,7 +92,8 @@ async def answer(messages: list[ModelMessage], _: AgentInfo) -> AsyncIterator[st
         await asyncio.Event().wait()
     else:
         yield "You said: "
-        await asyncio.sleep(0.5)
+        # The browser tests look once a second, so this one is sure to see the first half.
+        await asyncio.sleep(2 if question == "First question" else 0.5)
         yield " / ".join(questions)
 
 

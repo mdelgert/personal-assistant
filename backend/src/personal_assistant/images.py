@@ -11,6 +11,8 @@ import struct
 import zlib
 from typing import Any, cast
 
+from personal_assistant.texts import MOST_TEXTS, BadText, as_text
+
 MOST_IMAGES = 5
 LARGEST_FILE = 10 * 1024 * 1024
 LARGEST_BODY = MOST_IMAGES * LARGEST_FILE * 4 // 3 + 1024 * 1024
@@ -105,24 +107,33 @@ def clean(data: bytes) -> tuple[bytes, str]:
 
 
 def clean_part(part: dict[str, Any]) -> dict[str, Any]:
+    """A picture stays a file. A text file becomes text."""
     head, _, text = str(part.get("url")).partition(",")
     if not (head.startswith("data:") and head.endswith(";base64")):
-        raise BadImage("Attach the image itself, not a link")
+        raise BadImage("Attach the file itself, not a link")
     try:
         data = base64.b64decode(text, validate=True)
     except binascii.Error:
-        raise BadImage("This image is damaged") from None
+        raise BadImage("This file is damaged") from None
+    if head == "data:text/plain;base64":
+        name = " ".join(str(part.get("filename") or "file").split())[:200]
+        return {"type": "text", "text": as_text(name, data)}
     cleaned, media_type = clean(data)
     url = f"data:{media_type};base64,{base64.b64encode(cleaned).decode()}"
     return {"type": "file", "mediaType": media_type, "url": url}
 
 
 def clean_message(message: dict[str, Any]) -> int:
-    """Cleans the pictures in a message from the owner, and says how many there are."""
+    """Cleans the files in a message from the owner, and says how many pictures there are."""
     parts = cast(list[dict[str, Any]], message.get("parts") or [])
-    images = [index for index, part in enumerate(parts) if part.get("type") == "file"]
-    if len(images) > MOST_IMAGES:
-        raise BadImage(f"A message can have at most {MOST_IMAGES} images")
-    for index in images:
+    files = [index for index, part in enumerate(parts) if part.get("type") == "file"]
+    if len(files) > MOST_IMAGES + MOST_TEXTS:
+        raise BadImage(f"A message can have at most {MOST_IMAGES + MOST_TEXTS} files")
+    for index in files:
         parts[index] = clean_part(parts[index])
-    return len(images)
+    images = sum(parts[index]["type"] == "file" for index in files)
+    if images > MOST_IMAGES:
+        raise BadImage(f"A message can have at most {MOST_IMAGES} images")
+    if len(files) - images > MOST_TEXTS:
+        raise BadText(f"A message can have at most {MOST_TEXTS} text files")
+    return images

@@ -9,11 +9,12 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
 - **Who listens** can be chosen in Settings: Parakeet or Whisper, on the CPU or an NVIDIA GPU, without a restart.
   For the GPU, run the installer with `--gpu`. See `docs/VOICE.md`.
 - **Voice** no longer loses what was said when the model that listens is slow.
+- **Text files** can be attached with **+**: Markdown, plain text, data and source files, for any model.
 - **Settings** is one screen with sections: Models, Instructions, Voice, MCP connectors and About.
   A gear in the message box opens it too.
 - **MCP connectors** is the new name of the Tools screen. Each server has its own box, can be turned off or
   deleted, built-in ones too, and has one setting for all its tools or for a group.
-- **Voice chats** have a call bar with a live waveform, a timer, settings, mute and hang up.
+- **Voice chats** have a call bar with a live waveform, a timer, mute and hang up.
 - **Read aloud** uses the app's own voice, the one chosen in Settings. It no longer needs a voice in the browser.
 - **Voice controls:** Stop speaking and Esc, a keyboard shortcut, one switch to start chats with
   voice, and a lost connection comes back by itself.

@@ -26,7 +26,7 @@ async function draw(page: Page, type = "image/png") {
 
 async function pick(page: Page, name: string, mimeType: string, buffer: Buffer) {
   const chooser = page.waitForEvent("filechooser");
-  await page.getByRole("button", { name: "Add image" }).click();
+  await page.getByRole("button", { name: "Add files" }).click();
   await (await chooser).setFiles({ name, mimeType, buffer });
 }
 
@@ -101,6 +101,51 @@ test("a model that can't see images says so", async ({ page }) => {
     .first()
     .click();
   await page.getByRole("option", { name: "second-model" }).click();
-  await expect(page.getByRole("button", { name: "Add image" })).toBeDisabled();
-  await expect(page.getByTitle("This model can't see images")).toBeVisible();
+  await expect(page.getByTitle("Add text files")).toBeVisible();
+  const problem = page.getByRole("alert");
+  await pick(page, "red.png", "image/png", await draw(page));
+  await expect(problem).toHaveText("This model can't see images");
+  await expect(page.getByRole("button", { name: "Remove red.png" })).toHaveCount(0);
+  await pick(page, "notes.md", "", Buffer.from("# Notes"));
+  await expect(page.getByLabel("Document attachment notes.md")).toBeVisible();
+  await expect(problem).toHaveCount(0);
+  await send(page, "Read this");
+  await expect(reply(page)).toHaveText("The second model answered");
+});
+
+test("a text file is sent as text with its name, and shown as a file", async ({ page }) => {
+  const file = page.locator("[data-role=user]").getByLabel("File attachment README.md");
+  const bubble = page.locator("[data-role=user]").last();
+  await pick(page, "README.md", "text/markdown", Buffer.from("The code is blue."));
+  await expect(page.getByLabel("Document attachment README.md")).toBeVisible();
+  await send(page, "Before");
+  await expect(reply(page)).toContainText("The code is blue.");
+  await expect(reply(page)).toContainText("README.md");
+  await expect(file).toBeVisible();
+  await expect(bubble).not.toContainText("The code is blue.");
+  await page.reload();
+  await expect(file).toBeVisible();
+  await expect(bubble).not.toContainText("The code is blue.");
+  await bubble.hover();
+  await page.getByRole("button", { name: "Edit message" }).click();
+  await expect(page.getByRole("textbox", { name: "Edit message" })).toHaveValue("Before");
+  await page.getByRole("textbox", { name: "Edit message" }).fill("After");
+  await page.getByRole("button", { name: "Update" }).click();
+  await expect(reply(page)).toContainText("You said: After");
+  await expect(reply(page)).toContainText("The code is blue.");
+});
+
+test("a file that isn't text, is too large or of another kind says so", async ({ page }) => {
+  const problem = page.getByRole("alert");
+  await pick(page, "tool.txt", "text/plain", Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0, 0]));
+  await expect(problem).toHaveText("tool.txt isn't a text file");
+  await send(page, "Read this");
+  await expect(page.locator("[data-role=user]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Remove tool.txt" }).click();
+  await expect(problem).toHaveCount(0);
+  await pick(page, "long.log", "", Buffer.alloc(256 * 1024 + 1, "a"));
+  await expect(problem).toHaveText("A text file can be at most 256 KB");
+  await page.getByRole("button", { name: "Remove long.log" }).click();
+  await pick(page, "paper.pdf", "application/pdf", Buffer.from("%PDF-1.7"));
+  await expect(problem).toHaveText("Only images and text files can be attached");
 });
