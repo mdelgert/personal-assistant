@@ -8,21 +8,28 @@ Every default in the app: its value, the file and line that sets it, and how to 
 backups. **This browser** stays on one device. **Env file** is `~/.config/personal-assistant/<environment>.env`,
 or `-e` with `docker run`. **Code** needs a change to the app.
 
-## Should these be settings instead?
+## Where each kind should live
 
-**Defaults belong in the code. Your changes belong in Settings, and the computer's facts in the environment.**
+**Recommendation: leave them where they are.** Being hard-coded is right for nearly all of these. It isn't a shortcut:
+a default in the code is reviewed, tested, and improved by an update. The question is only which ones also need a
+place for your own choice.
 
-| What | Where | Why |
-|---|---|---|
-| Every default | Code | It is reviewed and tested, and an update can improve it for everyone who didn't change it |
-| What you would change to your taste: instructions, starters, model, listener | Settings, kept in the database, with a way back to the default | No restart, the same in every browser, and in the backup |
-| What fits one device: voice, Start in voice mode | Settings, kept in that browser | A phone and a desktop may differ |
-| What the app must know before it starts: addresses, ports, folders, the password | Environment | It differs between computers, not between tastes |
-| Limits for safety and memory | Code only | Changing one needs a look at what else depends on it |
+| Kind | Best place | Why | Today |
+|---|---|---|---|
+| Default instructions, starters | Code, with your version in Settings | An update can improve the default, and yours stays | Right. Starters get Settings with [#135](https://github.com/mdelgert/personal-assistant/issues/135) |
+| Rules and prompts the app itself relies on: voice, follow-ups, safety check | Code | Each is tuned together with the code and tests around it, and a bad edit breaks a feature | Right |
+| Default model, who listens, GPU or CPU | Settings, with an env var for the first choice | You change it by trying, without a restart. The installer needs a way to set the first one | Right |
+| Voice, Start in voice mode | Settings, kept in the browser | A phone and a desktop may differ | Right |
+| What each tool may do | Settings, kept in the database | It changes often, tool by tool | Right |
+| Tool rules nobody may loosen in the app | Config file | The app can read it but never write it, which is its whole point | Right: `tools.json` |
+| Addresses, ports, folders | Env var | They differ between computers, and are needed before the database opens | Right |
+| Password hash | Env var, in a private file | It must not be in the code or in a backup of the database | Right |
+| Limits: file sizes, requests, timeouts, lengths | Code | They protect memory and depend on each other. Nobody tunes them to taste | Right |
+| Speech detection and the end of a turn | Code, written out | They need testing as a set. Today they are Pipecat's, so an update could change them unnoticed | Works, but not written down |
 
-Long prompts don't belong in an env file. It has no good way to write several lines, nobody reviews or tests it, and a
-copy of the default there would stop later improvements from arriving. `PA_MODEL` and `PA_LISTENER` are fine: they only
-give a new installation its first choice, and Settings wins.
+**No general config file.** One owner with a Settings screen would only get a second place to look, and a question of
+which one wins. **No prompts in env files:** several lines are awkward there, nobody reviews them, and a copy of the
+default would stop later improvements from arriving.
 
 ## All defaults
 
@@ -104,17 +111,14 @@ give a new installation its first choice, and Settings wins.
 | Staging looks for a new version | Every 5 minutes | [`personal-assistant-staging.timer:6`](../deploy/personal-assistant-staging.timer#L6) | That file | systemd |
 | Memory of the container | 4 GB | [`compose.yaml:43`](../compose.yaml#L43) | That file | Code |
 
-## What doesn't fit yet
+## Possible changes
 
-Suggestions only. Nothing here has been changed.
+Suggestions only, the most useful first. Nothing here has been changed, and none is urgent.
 
-1. **Starters** can only be changed in the code. [#135](https://github.com/mdelgert/personal-assistant/issues/135) adds them
-   to Settings.
-2. **The voice rules** are a matter of taste, but fixed. First decide their wording, after the
-   [voice tests](VOICE-TESTS.md) and [#132](https://github.com/mdelgert/personal-assistant/issues/132), and then whether
-   Settings should show them.
-3. **When sound counts as speech** isn't written down in this app. It is whatever Pipecat's defaults are, so an update of
-   Pipecat could change it without anyone noticing. Writing today's values in `voice.py` would prevent that.
-4. **The same number in two places:** the limits for files are in the page and on the server, and the longest title too.
-   The server's count, so a change in one place alone would only give a confusing message.
-5. **Follow-up suggestions** can't be turned off. Each reply asks the model once more for them.
+1. **Write down the speech detection values** in `voice.py`, as they are today, so that an update of Pipecat can't change
+   them unnoticed.
+2. **Tie the double limits together.** File sizes and the title length are set in the page and on the server. A test
+   that compares them is enough. The server's count, so a mismatch only gives a confusing message.
+3. **A switch for follow-up suggestions**, if they are ever in the way. Each set asks the model once more.
+4. **The voice rules in Settings**, only if the [voice tests](VOICE-TESTS.md) show that no single wording suits. First see
+   [#132](https://github.com/mdelgert/personal-assistant/issues/132).
