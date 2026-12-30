@@ -15,20 +15,13 @@ function useHealth() {
   return health;
 }
 
-/** Staging looks different, so it isn't mistaken for production. */
-function StagingBanner({ staging }: { staging: boolean }) {
+/** Staging has its own icon and title, so it isn't mistaken for production. */
+function useStagingLook(staging: boolean) {
   useEffect(() => {
     if (!staging) return;
     document.title = "STAGING: Personal assistant";
     document.querySelector("link[rel=icon]")?.setAttribute("href", "/icon-staging.svg");
   }, [staging]);
-  return (
-    staging && (
-      <p className="bg-[#c2410c] px-4 py-0.5 text-center text-sm font-semibold text-white">
-        STAGING: test copy, data may be deleted
-      </p>
-    )
-  );
 }
 
 type State = "loading" | "signed-in" | "signed-out" | { error: string };
@@ -36,6 +29,7 @@ type State = "loading" | "signed-in" | "signed-out" | { error: string };
 export function App() {
   const [state, setState] = useState<State>("loading");
   const health = useHealth();
+  useStagingLook(health?.environment === "staging");
   const open = health?.sign_in === false;
 
   const check = useCallback(async () => {
@@ -64,7 +58,6 @@ export function App() {
 
   return (
     <main className="flex h-dvh flex-col">
-      <StagingBanner staging={health?.environment === "staging"} />
       {open && (
         <p className="border-foreground/10 text-muted-foreground border-b px-4 py-0.5 text-center text-xs">
           No sign-in (dev mode)

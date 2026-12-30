@@ -303,7 +303,7 @@ To set up staging on a computer, run `scripts/setup-environment.sh staging`. The
 - Staging has its own password, keys and connector sign-ins, and never holds production data.
 - Both need sign-in unless Matthew turned the password off, and refuse requests whose Host isn't their own `localhost` address.
 - The container runs without root, the Docker socket or access to the home folder.
-- Staging shows a coloured banner and its own icon. Both show their commit in Settings.
+- Staging has its own icon and tab title. Both show their commit in Settings.
 - Host networking lets merged code reach other services on `o1`, so changes to deployment, Compose,
   sign-in or permissions need Matthew's approval before merge.
 
