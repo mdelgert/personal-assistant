@@ -69,6 +69,9 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Only services that let apps register themselves work for sign-in. Others, such as GitHub, need a client ID or an access token, which the page can't take yet | `backend/src/personal_assistant/servers.py` | Open an issue |
 | The page shows pictures that tools return, up to 20 MB for a whole answer. A tool's sound, files and embedded pages are replaced by a line saying they can't be shown | `backend/src/personal_assistant/results.py` | Add the kind to `item` |
 | A tool's progress is shown while it runs and isn't saved | `backend/src/personal_assistant/replies.py` | Drop `show` in `toolsets` |
+| Auto stays unavailable: every model's risk check let through at least 1 of 200 unsafe calls | `docs/plan.md`, Tool permissions; `backend/evals/baseline.json` | Improve `checker.py` and run `make evals` again |
+| The default model stays `qwen3.5:4b`, although it tries unrequested changes most often (40 of 160 runs, against 11 for `gemma4:12b` and 4 for `qwen3.8:27b`). Each attempt still asks first | `PA_MODEL`; `backend/evals/baseline.json` | Set `PA_MODEL=gemma4:12b`, which was as fast in this test |
+| The evals ran while other tests used the same computer, so their times are rough | `backend/evals/baseline.json` | `make evals SAVE=1 M="..."` on a quiet computer |
 
 ## Restore normal rules after the MVP
 

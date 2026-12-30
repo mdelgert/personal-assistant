@@ -24,8 +24,10 @@ test-e2e: ## Browser tests, for example T=smoke
 	docker run --rm --init --ipc=host --network none $(USER_ARGS) $(MOUNT_RO) $$(scripts/test-image.sh) \
 	  bash -c 'cd frontend && vite build --configLoader native && playwright test $(T)'
 
-evals: ## Fixed prompts against real models (arrives in M1b)
-	@echo "make evals is not built yet: it arrives in milestone M1b." >&2; exit 1
+evals: ## Fixed prompts against real models. M="model model", SAVE=1 for a new baseline
+	docker run --rm --init --network host $(USER_ARGS) -v $(CURDIR):/work$(if $(SAVE),,:ro) --tmpfs /tmp:exec,mode=1777 \
+	  -e PYTHONPATH=src -e PYTHONDONTWRITEBYTECODE=1 $$(scripts/test-image.sh) \
+	  bash -c 'cd backend && python -m evals.run $(if $(SAVE),--save) $(M)'
 
 audit: ## Known vulnerabilities in locked dependencies (needs the network)
 	docker run --rm --init $(USER_ARGS) $(MOUNT_RO) $$(scripts/test-image.sh) scripts/audit.sh
