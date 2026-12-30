@@ -12,11 +12,31 @@ What was set when the repository was created, and what is left.
   settings needs Matthew's say-so.
 
 ## Left for Matthew
-- Make both GHCR packages public in their settings: `personal-assistant` and
-  `personal-assistant-test`. GitHub has no API for this. Until then, a computer needs `gh` signed in
-  to pull them.
 - In T3, turn on automatic worktree cleanup for merged PRs, under Settings, Worktrees, Cleanup.
 - Choose the second machine for backups.
+
+## The two published images
+
+| | `ghcr.io/mdelgert/personal-assistant` | `ghcr.io/mdelgert/personal-assistant-test` |
+|---|---|---|
+| What it is | The app. Staging and production run it | The toolbox for tests, in CI and on your own computer |
+| Holds | The app and what it needs to run | Playwright with its browsers, Python with uv, Node, pnpm, gitleaks and every locked dependency. No app code and no secrets |
+| Made from | `Dockerfile` | `docker/test.Dockerfile` |
+| Tag | The commit. `latest` is the newest one, for trying the app elsewhere | A hash of its Dockerfile and the dependency files, from `scripts/test-image.sh` |
+| Size | About 0.9 GB | About 5 GB |
+
+- **Deploying:** staging runs the image of the newest commit on `main`. Production gets the very
+  image that staging tested, by its digest. Nothing is built again.
+- **Testing:** `make check` and the other test targets run in the test image, with the source mounted
+  read-only. `scripts/test-image.sh` uses the one on this computer, else pulls it, else builds it.
+  It changes only when a tool or dependency does.
+- **Why there are two:** tests don't install browsers and dependencies each time, they run in the
+  same environment here and on GitHub, and the app's image stays small, without test tools.
+- **Who can pull them:** only the app's image has to be public, for the one `docker run` command in
+  the README. The test image works as a private one too: CI signs in, and a computer that can't pull
+  it builds it. Both are public now, and GitHub can't make a public package private again.
+
+Only CI on `main` publishes either of them, in `.github/workflows/publish.yml`.
 
 ## Setting up a computer to run it
 1. Install Docker, Git, Make, `gh` and Ollama, then run `ollama pull qwen3.5:4b`.

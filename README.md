@@ -50,7 +50,7 @@ read the chats and approve tool calls. Other computers can't reach the app: it l
 ## Read more
 
 - [Plan](docs/plan.md) and [milestones](docs/milestones.md)
-- [Repository setup](docs/setup.md)
+- [Repository setup](docs/setup.md), and [the two published images](docs/setup.md#the-two-published-images)
 - [Rules for coding agents](AGENTS.md)
 
 ## License
