@@ -20,7 +20,8 @@ The plan is in `docs/plan.md`; milestones are in `docs/milestones.md`.
    branch in your own worktree.
 3. Make the smallest change that meets the acceptance test. Aim for at most 400 lines and
    15 files, without lockfiles and generated files. A larger PR may merge when CI is green:
-   say in its description why it wasn't split.
+   say in its description why it wasn't split. The size is only ever a guideline: never stop
+   for it or ask Matthew about it.
 4. Test as described below. Open one PR with `Closes #<number>`, and keep using
    it for every fix.
 5. Squash-merge when `ci` is green and the branch is current, unless the change
@@ -137,9 +138,11 @@ Production
 ## Stop and report when
 - the same problem survives three fixes;
 - the work goes beyond the issue: propose a new issue instead;
-- 60 minutes pass without a PR, or 120 in total;
 - data, a secret or a control is at risk.
 Do not start another agent, branch or PR to get around a stop.
+
+Time is a guideline, not a stop: after 60 minutes without a PR, or 120 in total, check whether the
+work is still on track, and say in the report that it took longer.
 
 ## Done
 A task is done when it is merged and staging runs it and passes its checks.
