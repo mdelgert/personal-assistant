@@ -67,13 +67,23 @@ export type ServerInfo = {
   name: string;
   url: string | null;
   trusted: boolean;
-  answers: boolean;
+  state: ServerState;
 };
+
+export type ServerState = "ready" | "failing" | "sign_in";
 
 export type Setting = "always_allow" | "needs_approval" | "always_ask" | "blocked";
 
 export type SignIn = {
   password: string;
+};
+
+export type SignInAddress = {
+  url: string;
+};
+
+export type SignInAnswer = {
+  url: string;
 };
 
 export type Suggestions = {

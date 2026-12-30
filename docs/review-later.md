@@ -65,6 +65,8 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Labelled #50, #51 and #52 (the parts of M3) `ready`, from the overnight go-ahead | Issues #50 to #52 | Remove the label |
 | MCP servers are added in the app by web address only, never as a command, so the page can't start programs on `o1`. Plain `http` is allowed, for servers at home | `backend/src/personal_assistant/servers.py` | Refuse `http` in `web_address` |
 | A new server isn't trusted unless the box is ticked, and then every one of its tools asks. Removing a server also forgets its tools' settings | `backend/src/personal_assistant/servers.py`, `connectors.py` | Add it again |
+| The key that encrypts sign-ins to MCP servers is a file beside them in the data volume, `server-sign-ins.key`. It is in no database or backup, but someone who copies the whole volume has both. After a restore on another computer, sign in again | `backend/src/personal_assistant/server_sign_in.py` | Mount the key from outside the volume |
+| Only services that let apps register themselves work for sign-in. Others, such as GitHub, need a client ID or an access token, which the page can't take yet | `backend/src/personal_assistant/servers.py` | Open an issue |
 
 ## Restore normal rules after the MVP
 

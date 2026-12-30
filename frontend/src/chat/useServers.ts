@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, read } from "../api";
-import type { NewServer, ServerInfo } from "../api-types";
+import type { NewServer, ServerInfo, SignInAddress } from "../api-types";
 
 const path = (name: string, action = "") => `servers/${encodeURIComponent(name)}${action}`;
 
@@ -37,6 +37,13 @@ export function useServers(changed: () => Promise<void>) {
     error,
     busy,
     add: (server: NewServer) => change(api("servers", server)),
+    /** Leaves the page, for the service that knows the owner's account. */
+    signIn: (name: string) =>
+      change(
+        api(path(name, "/sign-in"), {})
+          .then((response) => response.json())
+          .then(({ url }: SignInAddress) => location.assign(url)),
+      ),
     check: (name: string) => change(api(path(name, "/check"), {})),
     remove: (name: string) => change(api(path(name), undefined, "DELETE")),
   };

@@ -26,5 +26,11 @@ export default defineConfig({
       env: { PYTHONPATH: "../backend/src" },
       port: 8731,
     },
+    {
+      // One that needs a sign-in, at http://127.0.0.1:8732/mcp. It approves at once.
+      command: "python -m tests.oauth_server 8732",
+      env: { PYTHONPATH: "../backend/src:../backend" },
+      port: 8732,
+    },
   ],
 });

@@ -1,15 +1,23 @@
 """The MCP servers the owner added. Only web addresses: a server never starts a program here."""
 
-from typing import Annotated
+import asyncio
+import hashlib
+from typing import Annotated, Literal
 from urllib.parse import urlsplit
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Request
+from mcp.client.oauth import OAuthError, PreRegistrationRequiredError
 from pydantic import AfterValidator, BaseModel, StringConstraints
 
 from personal_assistant.connectors import Connectors, Server, web
 from personal_assistant.database import Database
+from personal_assistant.security import session_token
+from personal_assistant.server_sign_in import SignIns
 
 NOT_FOUND = "This server isn't in the list"
+SIGN_OUT_SECONDS = 5
+
+type ServerState = Literal["ready", "failing", "sign_in"]
 
 
 def web_address(url: str) -> str:
@@ -36,17 +44,31 @@ class ServerInfo(BaseModel):
     name: str
     url: str | None
     trusted: bool
-    answers: bool
+    state: ServerState
+
+
+class SignInAddress(BaseModel):
+    url: str
+
+
+class SignInAnswer(BaseModel):
+    """The whole address the browser came back to."""
+
+    url: Annotated[str, StringConstraints(max_length=10_000)]
 
 
 class SavedServers:
-    def __init__(self, database: Database) -> None:
+    def __init__(self, database: Database, sign_ins: SignIns) -> None:
         self.database = database
+        self.sign_ins = sign_ins
+
+    def server(self, name: str, url: str, *, trusted: bool) -> Server:
+        return web(name, url, self.sign_ins.auth(name, url), trusted=trusted)
 
     def all(self) -> list[Server]:
         with self.database.connect() as connection:
             rows = connection.execute("SELECT name, url, trusted FROM servers ORDER BY name")
-            return [web(name, url, trusted=bool(trusted)) for name, url, trusted in rows]
+            return [self.server(name, url, trusted=bool(trusted)) for name, url, trusted in rows]
 
     def add(self, server: Server) -> None:
         with self.database.connect() as connection:
@@ -59,15 +81,36 @@ class SavedServers:
             connection.execute("DELETE FROM servers WHERE name = ?", (name,))
 
 
-def server_routes(connectors: Connectors, saved: SavedServers) -> APIRouter:
+async def sign_out(server: Server) -> None:
+    """Forget the tokens. Tell the service too, if it answers."""
+    if not server.auth:
+        return
+    try:
+        async with asyncio.timeout(SIGN_OUT_SECONDS):
+            await server.auth.delete_tokens()
+    except OAuthError, TimeoutError:
+        await server.auth.delete_tokens(revoke=False)
+
+
+def server_routes(connectors: Connectors, saved: SavedServers, cookie: str) -> APIRouter:
     router = APIRouter(prefix="/api/servers")
+
+    def session_of(request: Request) -> str:
+        """Names this browser's session, without its secret."""
+        token = session_token(request.headers, cookie) or ""
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    def state_of(name: str) -> ServerState:
+        if name in connectors.locked:
+            return "sign_in"
+        return "ready" if name in connectors.offered.keys() - connectors.failing else "failing"
 
     def info(server: Server) -> ServerInfo:
         return ServerInfo(
             name=server.name,
             url=server.url,
             trusted=server.trusted,
-            answers=server.name in connectors.offered and server.name not in connectors.failing,
+            state=state_of(server.name),
         )
 
     def added(name: str) -> Server:
@@ -85,7 +128,7 @@ def server_routes(connectors: Connectors, saved: SavedServers) -> APIRouter:
         """It is kept even if it doesn't answer now."""
         if new.name in connectors.servers:
             raise HTTPException(409, "There is already a server with this name")
-        server = web(new.name, new.url, trusted=new.trusted)
+        server = saved.server(new.name, new.url, trusted=new.trusted)
         saved.add(server)
         connectors.add(server)
         await connectors.check(server)
@@ -99,8 +142,45 @@ def server_routes(connectors: Connectors, saved: SavedServers) -> APIRouter:
 
     @router.delete("/{name}", status_code=204)
     async def remove(name: str) -> None:  # pyright: ignore[reportUnusedFunction]
-        added(name)
+        server = added(name)
         saved.remove(name)
         connectors.remove(name)
+        await sign_out(server)
+
+    @router.post("/{name}/sign-in")
+    async def start_sign_in(  # pyright: ignore[reportUnusedFunction]
+        name: str, request: Request
+    ) -> SignInAddress:
+        added(name)
+        needed = connectors.locked.get(name)
+        if needed is None:
+            raise HTTPException(409, "This server doesn't ask for a sign-in")
+        # The security layer has checked that this is an address of this app.
+        origin = f"http://{request.headers['host']}"
+        try:
+            url = await saved.sign_ins.start(needed, origin=origin, session=session_of(request))
+        except PreRegistrationRequiredError:
+            raise HTTPException(
+                422, "This service only lets in apps it already knows, which isn't supported yet"
+            ) from None
+        except OAuthError:
+            raise HTTPException(502, "This server's sign-in doesn't work") from None
+        if not url.startswith(("https://", "http://")):
+            raise HTTPException(502, "This server's sign-in doesn't work")
+        return SignInAddress(url=url)
+
+    @router.post("/sign-in")
+    async def finish_sign_in(  # pyright: ignore[reportUnusedFunction]
+        answer: SignInAnswer, request: Request
+    ) -> ServerInfo:
+        try:
+            name = await saved.sign_ins.finish(answer.url, session=session_of(request))
+        except OAuthError as error:
+            denied = error.reason == "access_denied"
+            said = "You didn't allow it" if denied else "The sign-in didn't work. Start it again"
+            raise HTTPException(422, said) from None
+        server = added(name)
+        await connectors.check(server)
+        return info(server)
 
     return router
