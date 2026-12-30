@@ -175,6 +175,8 @@ test("a conversation started elsewhere ends this one, for good", async ({ page, 
 test("Esc stops the speaking, and keeps the reply and the conversation", async ({ page }) => {
   await page.addInitScript(fakeMicrophone);
   await open(page);
+  // The shortcut works once the server has said that there is voice.
+  await expect(button(page, "Start voice conversation")).toBeEnabled();
   await page.keyboard.press("Alt+Shift+KeyV");
   await expect(panel(page)).toContainText("Listening");
   await send(page, "Count");
