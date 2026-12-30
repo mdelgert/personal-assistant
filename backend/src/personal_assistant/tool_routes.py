@@ -36,7 +36,7 @@ def tool_routes(connectors: Connectors) -> APIRouter:
     @router.get("/tools")
     def list_tools() -> list[ToolInfo]:  # pyright: ignore[reportUnusedFunction]
         """Those the servers offer now."""
-        servers = {server.name: server for server in connectors.servers}
+        servers = connectors.servers
         return [
             ToolInfo(
                 server=tool.server,

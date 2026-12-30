@@ -55,7 +55,20 @@ export type ModelInfo = {
   cloud?: boolean;
 };
 
+export type NewServer = {
+  name: string;
+  url: string;
+  trusted?: boolean;
+};
+
 export type Rating = "positive" | "negative";
+
+export type ServerInfo = {
+  name: string;
+  url: string | null;
+  trusted: boolean;
+  answers: boolean;
+};
 
 export type Setting = "always_allow" | "needs_approval" | "always_ask" | "blocked";
 

@@ -43,5 +43,5 @@ export function useTools() {
     await chooseSetting(tool, setting).catch((reason: Error) => setError(reason.message));
     await reload();
   };
-  return { tools, error, choose };
+  return { tools, error, choose, reload };
 }

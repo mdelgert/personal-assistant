@@ -114,6 +114,10 @@ class Tools:
         found = (t for t in self.all() if t.server == server and t.definition.name == name)
         return next(found, None)
 
+    def forget(self, server: str) -> None:
+        with self.database.connect() as connection:
+            connection.execute("DELETE FROM tools WHERE server = ?", (server,))
+
     def choose(
         self, server: str, name: str, setting: Setting, *, fingerprint: str, was: Setting
     ) -> None:

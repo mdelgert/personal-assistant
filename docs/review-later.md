@@ -62,6 +62,9 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | One optional cloud model, from any service that works like OpenAI's API. It is off, because choosing a provider, and paying, is Matthew's decision. It is tested only against a fake service | `backend/src/personal_assistant/cloud.py`, `.env.example` | Leave the `PA_CLOUD_` settings out |
 | A chat uses the cloud only after it is picked in the menu, which says that such chats leave this computer. If Ollama is down the cloud doesn't take over, and the menu is empty | `backend/src/personal_assistant/models.py` | List the cloud model without Ollama in `available` |
 | Suggested messages always come from a local model, so a cloud chat costs nothing extra | `backend/src/personal_assistant/replies.py` | Use the chat's model in `suggest` |
+| Labelled #50, #51 and #52 (the parts of M3) `ready`, from the overnight go-ahead | Issues #50 to #52 | Remove the label |
+| MCP servers are added in the app by web address only, never as a command, so the page can't start programs on `o1`. Plain `http` is allowed, for servers at home | `backend/src/personal_assistant/servers.py` | Refuse `http` in `web_address` |
+| A new server isn't trusted unless the box is ticked, and then every one of its tools asks. Removing a server also forgets its tools' settings | `backend/src/personal_assistant/servers.py`, `connectors.py` | Add it again |
 
 ## Restore normal rules after the MVP
 

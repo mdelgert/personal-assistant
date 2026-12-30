@@ -82,3 +82,45 @@ test("Manual is the only mode", async ({ page }) => {
   await expect(page.getByRole("menuitemradio", { name: /^Manual/ })).toBeChecked();
   await expect(page.getByRole("menuitemradio", { name: /^Auto \(not available\)/ })).toBeDisabled();
 });
+
+test("a server can be added, used and removed", async ({ page }) => {
+  await account(page, "Tools");
+  const form = page.getByRole("form", { name: "Add a server" });
+  await form.getByLabel("Name").fill("notes");
+  await form.getByLabel("Address").fill("http://127.0.0.1:8731/mcp");
+  await button(page, "Add").click();
+  await expect(page.getByRole("alert")).toHaveText("There is already a server with this name");
+
+  await form.getByLabel("Name").fill("web");
+  await form.getByRole("checkbox").check();
+  await button(page, "Add").click();
+  const web = page.getByRole("region", { name: "web", exact: true });
+  await expect(web.getByText("http://127.0.0.1:8731/mcp")).toBeVisible();
+  await expect(web.getByLabel("Setting for Read a note")).toHaveValue("always_allow");
+  await expect(web.getByLabel("Setting for Delete a note")).toHaveValue("always_ask");
+  await expect(form.getByLabel("Name")).toHaveValue("");
+
+  await page.keyboard.press("Escape");
+  await send(page, 'Use web:read_note {"name": "garage"}');
+  await expect(reply(page)).toContainText("The tool said: The spare key is on the hook");
+  await page.reload();
+  await account(page, "Tools");
+  page.once("dialog", (dialog) => dialog.accept());
+  await button(page, "Remove web").click();
+  await expect(web).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "notes", exact: true })).toBeVisible();
+});
+
+test("a server that isn't there says so", async ({ page }) => {
+  await account(page, "Tools");
+  const form = page.getByRole("form", { name: "Add a server" });
+  await form.getByLabel("Name").fill("gone");
+  await form.getByLabel("Address").fill("http://127.0.0.1:9/mcp");
+  await button(page, "Add").click();
+  await expect(page.getByText("This server isn't answering.")).toBeVisible();
+  await button(page, "Try gone again").click();
+  await expect(page.getByText("This server isn't answering.")).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await button(page, "Remove gone").click();
+  await expect(page.getByText("This server isn't answering.")).toHaveCount(0);
+});

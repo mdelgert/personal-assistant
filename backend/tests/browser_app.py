@@ -65,9 +65,10 @@ async def answer(messages: list[ModelMessage], _: AgentInfo) -> AsyncIterator[st
         yield f"The tool said: {results[0]}"
         return
     if question.startswith("Use "):
-        # For example: Use delete_note {"name": "garage"}
+        # For example: Use delete_note {"name": "garage"}, or Use web:delete_note {...}
         name, arguments = question.removeprefix("Use ").split(" ", 1)
-        yield {0: DeltaToolCall(f"notes_{name}", arguments, tool_call_id=str(uuid4()))}
+        server, tool = name.split(":") if ":" in name else ("notes", name)
+        yield {0: DeltaToolCall(f"{server}_{tool}", arguments, tool_call_id=str(uuid4()))}
         return
     if question.startswith("Fail once") and question not in failed:
         failed.add(question)
