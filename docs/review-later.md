@@ -23,3 +23,5 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Opening another chat reloads the page, so a reply still being written is stopped and saved as it is | `frontend/src/Chats.tsx` | Revisit with chat management in M2 |
 | Shipped `use-composed-ref` (part of assistant-ui) with the standard MIT text: its author declares MIT but publishes no license file | `licenses/use-composed-ref.txt` | Replace the text if the author adds one |
 | Merged #5 although its diff is over the 400-line limit in `AGENTS.md`. About half is browser tests and styles | PR for #5 | Review it, or raise the limit |
+| The app makes the daily backup itself, at startup and then hourly if a day has passed, instead of a timer on `o1` | `backend/src/personal_assistant/backup.py` | Call the `create` command from a timer |
+| Backups stay in the same Docker volume until a second machine is chosen, so losing the disk or the volume loses both | `docs/plan.md`, Data | Choose the machine |

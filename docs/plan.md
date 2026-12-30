@@ -115,8 +115,12 @@ approval never answers the question. Until M6 the app doesn't declare support.
   the previous version can still read the data.
 - **Harness changes:** no upgrade mechanism was found, so test each upgrade against a saved older
   database.
-- **Backups:** daily, before each deployment, and before any startup that has a migration to run.
-  Keep 7 daily and 4 weekly copies, with one set on another machine.
+- **Backups:** `python -m personal_assistant.backup` copies both databases while writes wait. The app
+  runs it daily, and a script can run it on demand. It keeps the newest from each of 7 days and 4
+  weeks, and everything from the last day, in `backups/` in the data volume. One set also belongs on
+  another machine.
+- **Restore:** stop the app, then run the same command with `restore NAME`. The replaced files are
+  kept in `backups/`.
 - **Restore test:** before the first real use, then monthly. Back up the encryption key separately.
 - **Connector sign-ins** are encrypted on the server.
 
