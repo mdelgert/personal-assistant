@@ -19,6 +19,7 @@ def test_health_reports_the_commit(settings: Settings) -> None:
         "commit": "abc123",
         "version": __version__,
         "environment": "test",
+        "sign_in": True,
     }
     assert client.get("/api/health").json() == expected
 

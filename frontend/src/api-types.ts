@@ -45,6 +45,7 @@ export type Health = {
   commit: string;
   version: string;
   environment: string;
+  sign_in: boolean;
 };
 
 export type Hints = {

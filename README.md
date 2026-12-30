@@ -12,7 +12,7 @@ work. Offline chat and a desktop client come later.
 You need Docker, Git, Make, and [Ollama](https://ollama.com/) with `qwen3.5:4b`. Everything else is in the test container.
 
 ```sh
-make dev     # throwaway run at http://localhost:5173, password "development"
+make dev     # throwaway run at http://localhost:5173, without a password
 make check   # lint, types, tests and build
 scripts/get-speech-models.sh   # once, for voice: 1 GB
 make help    # everything else

@@ -7,7 +7,7 @@ import { About } from "../About";
 import { menuContentClass, menuItemClass } from "./styles";
 import { ToolSettings } from "./ToolSettings";
 
-export function Account({ onSignOut }: { onSignOut: () => void }) {
+export function Account({ onSignOut }: { onSignOut: (() => void) | undefined }) {
   const [about, setAbout] = useState(false);
   const [tools, setTools] = useState(false);
   return (
@@ -42,10 +42,12 @@ export function Account({ onSignOut }: { onSignOut: () => void }) {
                 <InfoIcon className="size-3.5" />
                 About
               </Menu.Item>
-              <Menu.Item className={menuItemClass} onClick={onSignOut}>
-                <LogOutIcon className="size-3.5" />
-                Sign out
-              </Menu.Item>
+              {onSignOut && (
+                <Menu.Item className={menuItemClass} onClick={onSignOut}>
+                  <LogOutIcon className="size-3.5" />
+                  Sign out
+                </Menu.Item>
+              )}
             </Menu.Popup>
           </Menu.Positioner>
         </Menu.Portal>

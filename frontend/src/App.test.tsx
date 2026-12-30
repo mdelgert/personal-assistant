@@ -31,13 +31,14 @@ test.each([
     "fetch",
     vi.fn(async (path: string) =>
       path === "/api/health"
-        ? Response.json({ environment, version: "1.0.0", commit: "abcdef0" })
+        ? Response.json({ environment, version: "1.0.0", commit: "abcdef0", sign_in: true })
         : new Response(JSON.stringify({ detail: "" }), { status: 401 }),
     ),
   );
   const { unmount } = render(<App />);
   await screen.findByLabelText("Password");
   await vi.waitFor(() => expect(document.querySelector("link")?.getAttribute("href")).toBe(icon));
+  expect(screen.queryByText("No sign-in (dev mode)")).toBeNull();
   expect(Boolean(screen.queryByText(/^STAGING/))).toBe(environment === "staging");
   unmount();
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { account, send, signIn } from "./helpers";
+import { account, messageBox, send, signIn } from "./helpers";
 
 test("the page works and contacts no other site", async ({ page, baseURL }) => {
   const elsewhere: string[] = [];
@@ -52,4 +52,15 @@ test("About shows the version", async ({ page }) => {
     "href",
     "/third-party-notices.txt",
   );
+});
+
+test("without a password there is no sign-in, and the page says so", async ({ page }) => {
+  await page.goto("http://localhost:8733/");
+  await expect(messageBox(page)).toBeVisible();
+  await expect(page.getByText("No sign-in (dev mode)", { exact: true })).toBeVisible();
+  await send(page, "Hello");
+  await expect(page.locator("[data-reply]")).toContainText("You said: Hello");
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "About" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Sign out" })).toHaveCount(0);
 });

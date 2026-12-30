@@ -44,9 +44,9 @@ test-deploy: ## Try deploying, and going back from broken versions, with the pro
 test-offline: ## Use the production image without internet, with real models. M=model
 	scripts/test-offline.sh $(IMAGE) $(M)
 
-dev: ## Throwaway run: http://localhost:5173, password "development"
+dev: ## Throwaway run: http://localhost:5173, without a password
 	docker run --rm --init -it --network host $(USER_ARGS) $(MOUNT_RO) $$(scripts/test-image.sh) \
-	  bash -c 'PA_DEV_PASSWORD=development scripts/dev-server.sh 8720 --reload --reload-dir backend/src & cd frontend && exec vite --configLoader native'
+	  bash -c 'scripts/dev-server.sh 8720 --reload --reload-dir backend/src & cd frontend && exec vite --configLoader native'
 
 api-types: ## Update the front end's types after changing the API
 	docker run --rm --init --network none $(USER_ARGS) -v $(CURDIR):/work $$(scripts/test-image.sh) python scripts/api_types.py write

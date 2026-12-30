@@ -11,7 +11,7 @@ follow; if the two disagree, AGENTS.md wins. Work is listed in
 - Saved chats: list, rename, search and delete
 - Switching between Ollama and optional cloud models
 - MCP tools under the four permission layers, with image and structured results
-- Sign-in for a single owner
+- Sign-in for a single owner, or none for testing
 - Works offline with local models
 
 **Not in this version:** a desktop client, multiple users, importing old chats, plugins,
@@ -165,6 +165,12 @@ speaker    <- page <- web socket <- text to speech <- the reply, sentence by sen
 - `security.py` refuses every API route without a session, unless it is on a short public list.
   It also refuses unknown hosts and requests from other sites, and sends the security headers.
 - After five wrong passwords, each further attempt waits 30 seconds.
+- **Without `PA_PASSWORD_HASH` there is no sign-in**, for testing and development. Everyone on the
+  computer is the owner, tool approvals included, and the page says "No sign-in (dev mode)". The app
+  then refuses to start on an address that other computers can reach, and refuses API requests that
+  arrive on one or come from another site.
+- To switch an environment on `o1`, run `scripts/setup-environment.sh <environment> --no-password`, or
+  `--password` for the same password again. It restarts the app and undoes the change if that fails.
 - The cookie isn't marked `Secure`, because `localhost` has no HTTPS. Change that with domain names.
 
 ## Data
@@ -231,7 +237,7 @@ One prebuilt container holds Python, Node, browsers, test tools and every locked
 
 Tests required as each feature arrives:
 - Forged, repeated or altered approvals never run the wrong call.
-- Every route except sign-in and health refuses strangers.
+- Every route except sign-in and health refuses strangers, when a password is set.
 - Chats and pending approvals survive a restart.
 - The page contacts no other site, and the image works offline. `make test-offline` on `o1` uses the
   production image with real models and no network except a relay to Ollama: sign-in, chat, a tool and
@@ -274,7 +280,7 @@ volume and version differ.
 1. A merge builds one image, tests it and publishes it to GHCR, labelled with its commit.
 2. A timer on `o1` checks for a new image every five minutes, so GitHub needs no access to `o1`.
 3. It stops staging, backs up its data, starts the image by digest, and checks the health, commit,
-   sign-in and that other devices can't connect.
+   sign-in (or, with no password set, that none is needed) and that other devices can't connect.
 4. On failure it restores the previous image and data, records the failure and doesn't retry it.
    `make test-deploy` proves this with broken images.
 
@@ -285,7 +291,7 @@ To set up staging on a computer, run `scripts/setup-environment.sh staging`. The
 
 **Protection**
 - Staging has its own password, keys and connector sign-ins, and never holds production data.
-- Both need sign-in, and refuse requests whose Host isn't their own `localhost` address.
+- Both need sign-in unless Matthew turned the password off, and refuse requests whose Host isn't their own `localhost` address.
 - The container runs without root, the Docker socket or access to the home folder.
 - Staging shows a coloured banner and its own icon. Both show their commit in Settings.
 - Host networking lets merged code reach other services on `o1`, so changes to deployment, Compose,

@@ -12,7 +12,7 @@ base_project=$project # The script changes $project part-way.
 clean() {
   docker rm -f "$base_project"{,-production}-app-1 >/dev/null 2>&1 || true
   docker volume rm "$base_project"{,-production}_data >/dev/null 2>&1 || true
-  docker image rm -f $PA_TEST_IMAGE:{good,better,crashes,wrong-commit,open,exposed} >/dev/null 2>&1 || true
+  docker image rm -f $PA_TEST_IMAGE:{good,better,crashes,wrong-commit,open,exposed,exposed-too} >/dev/null 2>&1 || true
   rm -rf "$folder"
 }
 trap clean EXIT
@@ -31,6 +31,7 @@ build crashes crashes "CMD $damage; exit 1"
 build wrong-commit other
 build open open 'CMD ["python", "-c", "import http.server as h, os\nclass A(h.BaseHTTPRequestHandler):\n  def do_GET(s): s.send_response(200); s.end_headers(); s.wfile.write(b\"{\\\"commit\\\":\\\"open\\\"}\")\nh.HTTPServer((\"127.0.0.1\", 8719), A).serve_forever()"]'
 build exposed exposed 'CMD ["uvicorn", "--factory", "--host", "0.0.0.0", "personal_assistant.api:app"]'
+build exposed-too exposed-too 'CMD ["uvicorn", "--factory", "--host", "0.0.0.0", "personal_assistant.api:app"]'
 
 expect() { # description, command...
   local what=$1
@@ -74,6 +75,19 @@ expect "the app can't change the lock file" cant_unlock
 rm "$locks/tools.json"
 expect "without a lock file every tool is blocked" locked block
 expect "it doesn't run as root" test "$(docker exec "$project-app-1" id -u)" != 0
+
+# Without a password.
+visitor_gets() { [ "$(curl -s -o /dev/null -w '%{http_code}' localhost:$port/api/chats)" = "$1" ]; }
+expect "strangers are refused" visitor_gets 401
+expect "the password can be turned off" scripts/setup-environment.sh test --no-password
+expect "then nobody has to sign in" visitor_gets 200
+expect "an update works without a password" scripts/deploy.sh test good
+expect "it is still off after the update" visitor_gets 200
+expect "exposed is refused then too" refused exposed-too
+expect "the password can be turned on again" scripts/setup-environment.sh test --password
+expect "strangers are refused again" visitor_gets 401
+expect "it is the same password" sign_in
+expect "going back to the newer version works" scripts/deploy.sh test better
 
 # Production: only what passed above, and only after a rehearsal.
 project=$project-production port=8718
