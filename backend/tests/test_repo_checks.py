@@ -1,10 +1,12 @@
 """The checks that guard the repository must themselves fail when they should."""
 
 import json
+import subprocess
 from pathlib import Path
 from typing import Any
 
 import pytest
+import yaml
 from check_issue_forms import form_problems
 from check_offline import find_problems as offline_problems
 from check_pins import (
@@ -82,6 +84,72 @@ def test_dependabot_neither_blocks_nor_is_blocked() -> None:
     prs = [pr(4, "app/dependabot"), pr(7), pr(9, "app/dependabot")]
     assert not blocking(prs, 7)
     assert not blocking(prs, 9)
+
+
+ROOT = Path(__file__).parents[2]
+
+
+def bash(folder: Path, command: str) -> subprocess.CompletedProcess[str]:
+    script = f"set -euo pipefail; source {ROOT}/scripts/documents.sh; {command}"
+    command_line = ["/bin/bash", "-c", script]
+    return subprocess.run(command_line, cwd=folder, capture_output=True, text=True)  # noqa: S603
+
+
+@pytest.fixture
+def history(tmp_path: Path) -> Path:
+    who = "git config user.name a; git config user.email a@example.com"
+    bash(tmp_path, f"git init -q; {who}; mkdir docs; echo 1 >code.py; git add .; git commit -qm 1")
+    return tmp_path
+
+
+def commit(folder: Path, command: str) -> bool:
+    made = bash(folder, f"{command}; git add -A; git commit -qm x")
+    assert made.returncode == 0, made.stderr
+    return bash(folder, "only_documents HEAD^1 HEAD").returncode == 0
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "AGENTS.md",
+        "LICENSE",
+        "Makefile",
+        "backend/README.md",
+        "frontend/docs/a.md",
+        "licenses/source.txt",
+        "scripts/documents.sh",
+        ".github/workflows/ci.yml",
+    ],
+)
+def test_anything_but_documents_needs_every_check(history: Path, path: str) -> None:
+    write = f"mkdir -p $(dirname {path}) docs; echo 1 >{path}"
+    assert not commit(history, write)
+    assert not commit(history, f"echo 2 >{path}; echo 2 >docs/a.md")
+
+
+def test_moving_code_into_the_documents_needs_every_check(history: Path) -> None:
+    assert not commit(history, "mkdir -p docs; git mv code.py docs/code.py")
+
+
+def test_documents_need_no_image_and_staging_looks_past_them(history: Path) -> None:
+    code = bash(history, "git rev-parse HEAD").stdout
+    assert commit(history, "mkdir -p docs/images; echo 1 >docs/images/a.svg; echo 1 >README.md")
+    assert commit(history, "mkdir -p .github/ISSUE_TEMPLATE; echo 1 >.github/ISSUE_TEMPLATE/a.yml")
+    assert bash(history, "newest_with_image HEAD").stdout == code
+    assert not commit(history, "echo 2 >code.py")
+    newest = bash(history, "newest_with_image HEAD").stdout
+    assert newest == bash(history, "git rev-parse HEAD").stdout != code
+
+
+def test_if_git_cannot_tell_it_is_not_only_documents(history: Path) -> None:
+    assert bash(history, "only_documents missing HEAD").returncode != 0
+
+
+def test_publishing_skips_the_same_documents() -> None:
+    listed = bash(ROOT, "printf '%s\\n' \"${documents[@]}\"").stdout.split()
+    workflow = yaml.safe_load((ROOT / ".github/workflows/publish.yml").read_text())
+    # YAML reads the word "on" as true.
+    assert listed and workflow[True]["push"]["paths-ignore"] == listed
 
 
 def test_page_that_loads_a_remote_file_fails(tmp_path: Path) -> None:

@@ -24,7 +24,46 @@ jobs:
           NUMBER: ${{ github.event.pull_request.number }}
         run: gh pr list --state open --limit 100 --json number,author,title | python3 scripts/check_single_pr.py "$NUMBER"
 
+  # Decides whether the slow jobs are needed. If this fails, so does `ci`.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      only_documents: ${{ steps.look.outputs.only_documents }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # The pull request merged into main, and main.
+      - name: Look for anything but documents
+        id: look
+        run: |
+          source scripts/documents.sh
+          git diff --stat HEAD^1 HEAD
+          if only_documents HEAD^1 HEAD; then answer=true; else answer=false; fi
+          echo "only_documents=$answer" | tee -a "$GITHUB_OUTPUT"
+
+  documents:
+    needs: changes
+    if: needs.changes.outputs.only_documents == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Sign in to pull the test container
+        env:
+          TOKEN: ${{ github.token }}
+        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+      - run: make check-documents
+
   test:
+    needs: changes
+    if: needs.changes.outputs.only_documents != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -50,6 +89,8 @@ jobs:
         run: make "$TARGET"
 
   image:
+    needs: changes
+    if: needs.changes.outputs.only_documents != 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -76,16 +117,21 @@ jobs:
           persist-credentials: false
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
 
-  # The only required check. It fails unless every job above succeeded.
+  # The only required check. It fails unless every job above succeeded. A job may be skipped only
+  # if it isn't meant for this kind of pull request.
   ci:
     if: always()
-    needs: [single-pr, test, image, dependency-review]
+    needs: [single-pr, changes, documents, test, image, dependency-review]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Every job succeeded
+      - name: Every job that is needed succeeded
         env:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$RESULTS"
-          jq -e 'all(.[]; .result == "success")' <<< "$RESULTS" >/dev/null
+          jq -e '
+            (if .changes.outputs.only_documents == "true" then ["test", "image"] else ["documents"] end) as $not_needed
+            | all(to_entries[]; .value.result == "success"
+                or (.value.result == "skipped" and (.key | IN($not_needed[]))))
+          ' <<< "$RESULTS" >/dev/null
