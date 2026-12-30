@@ -9,6 +9,9 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic_ai.models.function import FunctionModel
+from starlette.datastructures import Headers
+from starlette.responses import Response
+from starlette.types import Receive, Scope, Send
 
 from personal_assistant import connectors
 from personal_assistant.api import create_app
@@ -30,7 +33,7 @@ def web(tmp_path: Path) -> Iterator[WebServer]:
 
 def app_for(settings: Settings) -> FastAPI:
     models = FakeModels({"first": FunctionModel(stream_function=obedient)})
-    return create_app(replace(settings, environment="production"), models)
+    return create_app(replace(settings, environment="production"), models, [])
 
 
 @pytest.fixture
@@ -50,7 +53,8 @@ def settings_of(client: TestClient) -> dict[str, tuple[str, bool]]:
 def test_a_server_can_be_added_used_and_removed(client: TestClient, web: WebServer) -> None:
     assert client.get("/api/servers").json() == []
     added = add(client, f"{web.url}/mcp")
-    expected = {"name": "notes", "url": f"{web.url}/mcp", "trusted": False, "state": "ready"}
+    expected = {"name": "notes", "url": f"{web.url}/mcp", "trusted": False}
+    expected |= {"has_token": False, "state": "ready"}
     assert (added.status_code, added.json()) == (201, expected)
     # Nobody vouched for it, so even its read-only tools ask.
     assert settings_of(client)["read_note"] == ("needs_approval", False)
@@ -152,10 +156,75 @@ def test_names_are_used_once_and_built_in_servers_stay(settings: Settings, web: 
         assert add(client, f"{web.url}/mcp").status_code == 409
         assert client.delete("/api/servers/notes").status_code == 404
         assert client.post("/api/servers/notes/check").status_code == 404
-        assert [server["url"] for server in client.get("/api/servers").json()] == [None]
+        assert [server["url"] for server in client.get("/api/servers").json()] == [None, None]
 
 
 def test_visitors_get_nothing(visitor: TestClient) -> None:
     assert visitor.get("/api/servers").status_code == 401
     assert add(visitor, "https://example.com/mcp").status_code == 401
     assert visitor.delete("/api/servers/notes").status_code == 401
+
+
+TOKEN = "secret-server-token"  # noqa: S105
+
+
+@pytest.fixture
+def guarded(tmp_path: Path) -> Iterator[WebServer]:
+    """Lets in only requests with the token."""
+    app = notes_server(tmp_path / "web-notes.json").streamable_http_app()
+
+    async def door(scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and Headers(scope=scope).get("authorization") != (
+            f"Bearer {TOKEN}"
+        ):
+            return await Response(status_code=401)(scope, receive, send)
+        await app(scope, receive, send)
+
+    with running(lambda _: door) as server:
+        yield server
+
+
+def test_a_token_opens_a_server_and_stays_secret(settings: Settings, guarded: WebServer) -> None:
+    url = f"{guarded.url}/mcp"
+    new = {"name": "notes", "url": url, "trusted": True, "token": TOKEN}
+    with client_for(app_for(settings)) as client:
+        assert add(client, url, "without").json()["state"] != "ready"
+        added = client.post("/api/servers", json=new)
+        assert (added.json()["state"], added.json()["has_token"]) == ("ready", True)
+        assert TOKEN not in added.text + client.get("/api/servers").text
+    for file in settings.data_dir.rglob("*"):
+        assert file.is_dir() or TOKEN.encode() not in file.read_bytes()
+    with client_for(app_for(settings)) as client:
+        assert client.post("/api/servers/notes/check").json()["state"] == "ready"
+        reply = client.post("/api/chat", json=body(user('read_note {"name": "shopping"}')))
+        assert "milk and eggs" in reply.text
+
+
+def test_a_token_is_not_sent_unencrypted(client: TestClient) -> None:
+    new = {"name": "far", "url": "http://example.com/mcp", "token": TOKEN}
+    refused = client.post("/api/servers", json=new)
+    assert refused.status_code == 422
+    assert client.get("/api/servers").json() == []
+
+
+def test_a_server_can_be_turned_off_and_on(settings: Settings, web: WebServer) -> None:
+    def switch(client: TestClient, on: bool) -> str:
+        return client.put("/api/servers/notes/switch", json={"on": on}).json()["state"]
+
+    ask = body(user('delete_note {"name": "garage"}'))
+    with client_for(app_for(settings)) as client:
+        add(client, f"{web.url}/mcp", trusted=True)
+        before = settings_of(client)
+        assert "tool-approval-request" in client.post("/api/chat", json=ask).text
+        assert switch(client, False) == "off"
+        assert tools(client) == {}
+        assert client.get("/api/chats/chat-1/approvals").json() == []
+        assert client.post("/api/servers/notes/check").json()["state"] == "off"
+    with client_for(app_for(settings)) as client:
+        assert client.get("/api/servers").json()[0]["state"] == "off"
+        assert switch(client, True) == "ready"
+        assert settings_of(client) == before
+
+
+def test_turning_a_server_off_needs_the_owner(visitor: TestClient) -> None:
+    assert visitor.put("/api/servers/notes/switch", json={"on": False}).status_code == 401

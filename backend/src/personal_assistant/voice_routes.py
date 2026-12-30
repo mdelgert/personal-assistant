@@ -48,6 +48,10 @@ class Voices:
         self.speech = speech
         self.loading = asyncio.Lock()
         self.session: VoiceSession | None = None
+        self.id = ""
+        """Which conversation the session is, as its page named it."""
+        self.ended = ""
+        """The last conversation that ended here, and not because the connection was lost."""
 
     @property
     def available(self) -> bool:
@@ -68,15 +72,25 @@ class Voices:
         from personal_assistant.voice import VoiceSession
 
         # There is one owner, so a new conversation ends the one left open elsewhere.
-        await self.stop()
+        if self.session:
+            # Before its connection closes, because its page then asks at once.
+            self.ended = self.id
+            await self.stop()
         self.session = session = VoiceSession(socket, speech, voice, self.replies)
+        self.id = voice_id
         self.replies.voices[voice_id] = session.conversation
         try:
             await session.run()
         finally:
             del self.replies.voices[voice_id]
+            if session.was_silent:
+                self.ended = voice_id
             if self.session is session:
                 self.session = None
+
+    def is_over(self, voice_id: str) -> bool:
+        silent = self.id == voice_id and self.session is not None and self.session.was_silent
+        return silent or self.ended == voice_id
 
     async def stop(self) -> None:
         if self.session:
@@ -117,6 +131,11 @@ def voice_routes(voices: Voices) -> APIRouter:
         speech = await voices.ready()
         sound = await run_sync(speech.say, PREVIEW, voice)
         return Response(as_wav(sound, speech.says_at), media_type="audio/wav")
+
+    @router.get("/voice/ended/{id}")
+    def ended(id: str) -> bool:  # pyright: ignore[reportUnusedFunction]
+        """Whether the conversation is over. Otherwise the page may connect again."""
+        return voices.is_over(id)
 
     @router.websocket("/voice")
     async def talk(  # pyright: ignore[reportUnusedFunction]

@@ -2,6 +2,7 @@ import { ActionBarPrimitive, AuiIf, MessagePrimitive } from "@assistant-ui/react
 import { PencilIcon } from "lucide-react";
 import { UserMessageAttachments } from "@/components/assistant-ui/elements/attachment.aui";
 import { AssistantActionBar } from "./ActionBar";
+import { Made } from "./Made";
 import { MarkdownText } from "./MarkdownText";
 import { actionButtonClass } from "./styles";
 import { ToolCall } from "./ToolCall";
@@ -37,8 +38,9 @@ export function UserMessage() {
         <ActionBarPrimitive.Root
           hideWhenRunning
           autohide="not-last"
-          className="absolute start-0 top-1/2 -translate-x-full -translate-y-1/2 pe-1.5 peer-empty:hidden"
+          className="absolute start-0 top-1/2 -translate-x-full -translate-y-1/2 flex items-center pe-1.5 peer-empty:hidden"
         >
+          <Made />
           <ActionBarPrimitive.Edit aria-label="Edit message" className={actionButtonClass}>
             <PencilIcon className="size-4" />
           </ActionBarPrimitive.Edit>

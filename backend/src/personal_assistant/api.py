@@ -17,6 +17,7 @@ from personal_assistant.auth import SESSION_SECONDS, WAIT_SECONDS, Auth, TooMany
 from personal_assistant.backup import Backups
 from personal_assistant.chat_routes import chat_routes
 from personal_assistant.chats import Chats, open_store
+from personal_assistant.clock import Clock
 from personal_assistant.connectors import Connectors, Server, notes, stop
 from personal_assistant.database import Database
 from personal_assistant.docs_routes import docs_routes
@@ -28,6 +29,7 @@ from personal_assistant.provider_routes import provider_routes
 from personal_assistant.providers import SavedProviders
 from personal_assistant.questions import question_routes
 from personal_assistant.replies import Replies, reply_routes
+from personal_assistant.secret_box import SecretBox
 from personal_assistant.security import (
     SecurityMiddleware,
     cookie_name,
@@ -108,22 +110,26 @@ def create_app(
     database.migrate()
     auth = Auth(database, settings.password_hash)
     preferences = Preferences(database)
+    box = SecretBox(settings.data_dir)
     every_model = AllModels(
         models or OllamaModels(settings.model, settings.ollama_url, transport),
-        SavedProviders(database, settings.data_dir),
+        SavedProviders(database, box),
         preferences,
         transport,
     )
     approvals = Approvals(database)
     chats = Chats(open_store(settings.data_dir), database, approvals)
+    clock = Clock()
     if servers is None:
+        servers = [clock.connector()]
         # The test server isn't useful for real work.
-        servers = [] if settings.environment == "production" else [notes(settings.data_dir)]
+        if settings.environment != "production":
+            servers.append(notes(settings.data_dir))
     connectors = Connectors(servers, Tools(database), approvals, LockFile(settings.lock_file))
-    saved = SavedServers(database, SignIns(settings.data_dir))
+    saved = SavedServers(database, SignIns(settings.data_dir), box)
     for server in saved.all():
         connectors.add(server)
-    replies = Replies(chats, create_agent(), every_model, connectors, preferences)
+    replies = Replies(chats, create_agent(), every_model, connectors, preferences, clock)
     voices = Voices(settings.speech_dir, settings.listener, replies, speech)
 
     @asynccontextmanager

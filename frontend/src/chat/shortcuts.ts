@@ -9,6 +9,7 @@ export const threadCommands = [
   { id: "pin", label: "Pin / unpin", shortcut: "Alt ⇧ P" },
   { id: "sidebar", label: "Toggle threads", shortcut: "Alt ⇧ H" },
   { id: "composer", label: "Focus message", shortcut: "Alt ⇧ C" },
+  { id: "voice", label: "Start / end voice", shortcut: "Alt ⇧ V" },
 ] as const;
 
 export type ThreadCommand = (typeof threadCommands)[number]["id"];
@@ -24,6 +25,7 @@ export function getThreadShortcut(event: KeyboardEvent): ThreadCommand | undefin
         KeyH: "sidebar",
         KeyP: "pin",
         KeyC: "composer",
+        KeyV: "voice",
       } as Record<string, ThreadCommand | undefined>
     )[event.code];
   if (event.altKey && !event.ctrlKey && !event.metaKey && !event.shiftKey) {

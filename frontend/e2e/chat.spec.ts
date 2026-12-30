@@ -139,6 +139,10 @@ test("a thread can be renamed, pinned, archived, found and deleted", async ({ pa
   await thread(page, "Garden plans").click();
   await expect(replies(page)).toHaveText("You said: Name me");
   await threadMenu(page, "Delete");
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await expect(thread(page, "Garden plans")).toBeVisible();
+  await threadMenu(page, "Delete");
+  await page.getByRole("button", { name: "Delete chat" }).click();
   await expect(thread(page, "Garden plans")).toHaveCount(0);
   await page.reload();
   await expect(page.getByText(GREETING)).toBeVisible();

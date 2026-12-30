@@ -72,6 +72,11 @@ const transport = new AssistantChatTransport<UIMessage>({
       model: (body?.config as { modelName?: string } | undefined)?.modelName,
       // The reply is also read aloud while a voice conversation is open.
       voice: conversation.id(),
+      // For the clock tool. JavaScript counts the minutes the other way round.
+      zone: {
+        name: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        minutes: -new Date().getTimezoneOffset(),
+      },
     },
   }),
 });

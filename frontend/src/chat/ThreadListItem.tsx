@@ -16,6 +16,16 @@ import {
   TrashIcon,
 } from "lucide-react";
 import { type ReactNode, useContext, useEffect, useRef, useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { cn } from "@/lib/utils";
 import { SidebarNavigationContext } from "./SidebarNavigation";
 import { menuContentClass, menuItemClass } from "./styles";
@@ -23,7 +33,10 @@ import { ThreadRenameInput } from "./ThreadRenameInput";
 
 function ThreadListItem(): ReactNode {
   const { onNavigate } = useContext(SidebarNavigationContext);
+  const aui = useAui();
+  const title = useAuiState((s) => s.threadListItem.title);
   const [isRenaming, setIsRenaming] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const restoreFocusRef = useRef(false);
 
@@ -53,7 +66,34 @@ function ThreadListItem(): ReactNode {
           </span>
         </ThreadListItemPrimitive.Trigger>
       )}
-      {!isRenaming ? <ThreadListItemMenu onRename={() => setIsRenaming(true)} /> : null}
+      {!isRenaming ? (
+        <ThreadListItemMenu
+          onRename={() => setIsRenaming(true)}
+          onDelete={() => setIsDeleting(true)}
+        />
+      ) : null}
+      <AlertDialog open={isDeleting} onOpenChange={setIsDeleting}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this chat?</AlertDialogTitle>
+            <AlertDialogDescription>
+              “{title || "New chat"}” is deleted from the server. This can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setIsDeleting(false);
+                void aui.threadListItem.delete();
+              }}
+            >
+              Delete chat
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </ThreadListItemPrimitive.Root>
   );
 }
@@ -72,7 +112,13 @@ function ThreadListItemRename({ onDone }: { onDone: (restoreFocus: boolean) => v
   );
 }
 
-function ThreadListItemMenu({ onRename }: { onRename: () => void }): ReactNode {
+function ThreadListItemMenu({
+  onRename,
+  onDelete,
+}: {
+  onRename: () => void;
+  onDelete: () => void;
+}): ReactNode {
   const aui = useAui();
   const archived = useAuiState((s) => s.threadListItem.status === "archived");
   const pinned = useAuiState((s) => s.threadListItem.custom?.pinned === "true");
@@ -125,17 +171,16 @@ function ThreadListItemMenu({ onRename }: { onRename: () => void }): ReactNode {
             </ThreadListItemPrimitive.Archive>
           </>
         )}
-        <ThreadListItemPrimitive.Delete asChild>
-          <ThreadListItemMorePrimitive.Item
-            className={cn(
-              menuItemClass,
-              "text-destructive hover:bg-destructive/10 hover:text-destructive focus:bg-destructive/10 focus:text-destructive",
-            )}
-          >
-            <TrashIcon className="size-3.5" />
-            Delete
-          </ThreadListItemMorePrimitive.Item>
-        </ThreadListItemPrimitive.Delete>
+        <ThreadListItemMorePrimitive.Item
+          onSelect={onDelete}
+          className={cn(
+            menuItemClass,
+            "text-destructive hover:bg-destructive/10 hover:text-destructive focus:bg-destructive/10 focus:text-destructive",
+          )}
+        >
+          <TrashIcon className="size-3.5" />
+          Delete
+        </ThreadListItemMorePrimitive.Item>
       </ThreadListItemMorePrimitive.Content>
     </ThreadListItemMorePrimitive.Root>
   );

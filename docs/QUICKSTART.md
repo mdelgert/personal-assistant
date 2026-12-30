@@ -1,0 +1,52 @@
+# Quick start
+
+[Install the app](../README.md#install), then open http://localhost:8710.
+
+## Chat
+
+- Type and press Enter. Shift+Enter starts a new line.
+- The menu under the message box picks the model for this chat. The default needs about 4 GB of
+  memory on a graphics card, and also runs without one, slowly.
+- Add a picture with **+**, by pasting or by dragging, if the model can see pictures.
+- Chats are saved on the server. Rename, pin, archive or delete them in the sidebar.
+
+## Talk
+
+Voice needs [its speech models](DOCKER.md#voice). Then press the microphone.
+
+- Just speak. A pause ends your turn, and the reply is shown and spoken.
+- Talk over a reply and it stops to listen. **Esc** or **Stop speaking** silences it but keeps the
+  text.
+- A headset stops the assistant from hearing itself.
+- Choose one of 28 voices under **Account**, **Settings**.
+
+## Keyboard
+
+| Keys | Do |
+|---|---|
+| Alt+Shift+O | New chat |
+| Alt+Shift+V | Start or end voice |
+| Alt+Shift+C | Go to the message box |
+| Alt+Up, Alt+Down | Previous or next chat |
+
+The menu at the top right of a chat has the rest.
+
+## Settings
+
+Under **Account**, at the bottom of the sidebar:
+
+- **Settings**: the model for new chats, model services, your instructions, and the voice.
+- **Tools**: [MCP servers](MCP.md), and what each tool may do.
+- **About**: the version, the API's documentation and the licenses.
+
+## Models from a service
+
+**Settings**, **Add a service** takes OpenAI, Anthropic, OpenRouter, an Ollama on another computer,
+or anything that works like OpenAI's API. Enter its key, then choose which of its models to show.
+
+- What you send in a chat with such a model leaves your computer, and the service may charge you.
+  The page says so for as long as that model is chosen.
+- A chat never moves from a local model to a service by itself.
+- The key is encrypted on the server and never shown again. A backup doesn't hold what opens it.
+- The address must start with `https://`, except on this computer.
+- So far this is tested against a stand-in, not against the real services.

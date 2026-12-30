@@ -59,6 +59,7 @@ jobs:
       - run: make image
       - run: make smoke
       - run: make test-deploy
+      - run: make test-installer
 
   dependency-review:
     runs-on: ubuntu-24.04

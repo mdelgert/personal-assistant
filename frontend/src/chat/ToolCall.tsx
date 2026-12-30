@@ -1,6 +1,6 @@
 import { type ToolCallMessagePartProps, useAuiState } from "@assistant-ui/react";
 import { WrenchIcon } from "lucide-react";
-import { createContext, type ReactNode, useContext, useEffect, useState } from "react";
+import { createContext, type ReactNode, useContext, useEffect, useRef, useState } from "react";
 import { ApprovalCard } from "@/components/assistant-ui/elements/approval-card";
 import { cn } from "@/lib/utils";
 import { read } from "../api";
@@ -95,12 +95,28 @@ type PromptProps = {
   answer: (approved: boolean) => void;
 };
 
+/** Seconds from start to end, as seen here. Gone after a reload, like the progress. */
+function useDuration(working: boolean) {
+  const started = useRef<number>(undefined);
+  const [seconds, setSeconds] = useState<number>();
+  useEffect(() => {
+    if (working) started.current ??= performance.now();
+    else if (started.current !== undefined) {
+      setSeconds((performance.now() - started.current) / 1000);
+      started.current = undefined;
+    }
+  }, [working]);
+  return seconds;
+}
+
 export function ToolCall(props: ToolCallMessagePartProps) {
   const { toolName, toolCallId, args, result, isError, status, approval, respondToApproval } =
     props;
   const tool = useContext(ToolNames).find((each) => each.model_name === toolName);
   const name = tool?.title ?? toolName;
   const live = status.type === "running";
+  const working = result === undefined && (live || approval?.approved === true);
+  const took = useDuration(working && (!approval || approval.approved === true));
   const progress = useProgress(toolCallId);
   const asked = useQuestion(toolCallId);
 
@@ -144,6 +160,9 @@ export function ToolCall(props: ToolCallMessagePartProps) {
             {label} {name}
             {label === "running" && progress && `: ${progress}`}
           </span>
+          {result !== undefined && !denied && took !== undefined && (
+            <span className="shrink-0">in {took.toFixed(1)} s</span>
+          )}
         </summary>
         <dl className="border-foreground/10 text-muted-foreground ms-[5px] mt-1 flex flex-col gap-1 border-s ps-4 wrap-break-word whitespace-pre-wrap">
           {[

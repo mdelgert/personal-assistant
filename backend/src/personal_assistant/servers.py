@@ -2,22 +2,24 @@
 
 import asyncio
 import hashlib
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
 from fastapi import APIRouter, HTTPException, Request
 from mcp.client.oauth import OAuthError, PreRegistrationRequiredError
-from pydantic import AfterValidator, BaseModel, StringConstraints
+from pydantic import AfterValidator, BaseModel, StringConstraints, model_validator
 
 from personal_assistant.connectors import Connectors, Server, web
 from personal_assistant.database import Database
+from personal_assistant.providers import is_safe
+from personal_assistant.secret_box import SecretBox
 from personal_assistant.security import session_token
 from personal_assistant.server_sign_in import SignIns
 
 NOT_FOUND = "This server isn't in the list"
 SIGN_OUT_SECONDS = 5
 
-type ServerState = Literal["ready", "failing", "sign_in"]
+type ServerState = Literal["ready", "failing", "sign_in", "off"]
 
 
 def web_address(url: str) -> str:
@@ -38,12 +40,27 @@ class NewServer(BaseModel):
     name: Annotated[str, StringConstraints(pattern=r"^[a-z0-9-]{1,20}$")]
     url: Annotated[str, StringConstraints(max_length=2000), AfterValidator(web_address)]
     trusted: bool = False
+    token: Annotated[
+        str, StringConstraints(max_length=4000, strip_whitespace=True, pattern=r"^[!-~]*$")
+    ] = ""
+    """Sent with every request, instead of a sign-in."""
+
+    @model_validator(mode="after")
+    def token_is_safe(self) -> Self:
+        if self.token and not is_safe(self.url):
+            raise ValueError("a token is only sent to https, or to this computer")
+        return self
+
+
+class Switched(BaseModel):
+    on: bool
 
 
 class ServerInfo(BaseModel):
     name: str
     url: str | None
     trusted: bool
+    has_token: bool
     state: ServerState
 
 
@@ -58,23 +75,40 @@ class SignInAnswer(BaseModel):
 
 
 class SavedServers:
-    def __init__(self, database: Database, sign_ins: SignIns) -> None:
+    def __init__(self, database: Database, sign_ins: SignIns, box: SecretBox) -> None:
         self.database = database
+        self.box = box
         self.sign_ins = sign_ins
-
-    def server(self, name: str, url: str, *, trusted: bool) -> Server:
-        return web(name, url, self.sign_ins.auth(name, url), trusted=trusted)
 
     def all(self) -> list[Server]:
         with self.database.connect() as connection:
-            rows = connection.execute("SELECT name, url, trusted FROM servers ORDER BY name")
-            return [self.server(name, url, trusted=bool(trusted)) for name, url, trusted in rows]
+            rows = connection.execute(
+                "SELECT name, url, trusted, token, enabled FROM servers ORDER BY name"
+            ).fetchall()
+        return [
+            web(
+                name,
+                url,
+                self.sign_ins.auth(name, url),
+                trusted=bool(trusted),
+                token=self.box.open(token) if token else None,
+                enabled=bool(enabled),
+            )
+            for name, url, trusted, token, enabled in rows
+        ]
 
-    def add(self, server: Server) -> None:
+    def add(self, new: NewServer) -> Server:
+        row = (new.name, new.url, new.trusted, self.box.close(new.token))
         with self.database.connect() as connection:
             connection.execute(
-                "INSERT INTO servers VALUES (?, ?, ?)", (server.name, server.url, server.trusted)
+                "INSERT INTO servers (name, url, trusted, token) VALUES (?, ?, ?, ?)", row
             )
+        auth = self.sign_ins.auth(new.name, new.url)
+        return web(new.name, new.url, auth, trusted=new.trusted, token=new.token or None)
+
+    def switch(self, name: str, on: bool) -> None:
+        with self.database.connect() as connection:
+            connection.execute("UPDATE servers SET enabled = ? WHERE name = ?", (on, name))
 
     def remove(self, name: str) -> None:
         with self.database.connect() as connection:
@@ -101,6 +135,8 @@ def server_routes(connectors: Connectors, saved: SavedServers, cookie: str) -> A
         return hashlib.sha256(token.encode()).hexdigest()
 
     def state_of(name: str) -> ServerState:
+        if not connectors.servers[name].enabled:
+            return "off"
         if name in connectors.locked:
             return "sign_in"
         return "ready" if name in connectors.offered.keys() - connectors.failing else "failing"
@@ -110,6 +146,7 @@ def server_routes(connectors: Connectors, saved: SavedServers, cookie: str) -> A
             name=server.name,
             url=server.url,
             trusted=server.trusted,
+            has_token=server.has_token,
             state=state_of(server.name),
         )
 
@@ -128,8 +165,7 @@ def server_routes(connectors: Connectors, saved: SavedServers, cookie: str) -> A
         """It is kept even if it doesn't answer now."""
         if new.name in connectors.servers:
             raise HTTPException(409, "There is already a server with this name")
-        server = saved.server(new.name, new.url, trusted=new.trusted)
-        saved.add(server)
+        server = saved.add(new)
         connectors.add(server)
         await connectors.check(server)
         return info(server)
@@ -137,6 +173,16 @@ def server_routes(connectors: Connectors, saved: SavedServers, cookie: str) -> A
     @router.post("/{name}/check")
     async def check(name: str) -> ServerInfo:  # pyright: ignore[reportUnusedFunction]
         server = added(name)
+        await connectors.check(server)
+        return info(server)
+
+    @router.put("/{name}/switch")
+    async def switch(  # pyright: ignore[reportUnusedFunction]
+        name: str, wanted: Switched
+    ) -> ServerInfo:
+        added(name)
+        saved.switch(name, wanted.on)
+        server = connectors.switch(added(name), wanted.on)
         await connectors.check(server)
         return info(server)
 

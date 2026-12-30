@@ -1,11 +1,12 @@
-import { useAui } from "@assistant-ui/react";
+import { useAui, useAuiState } from "@assistant-ui/react";
 import { useAISDKChat } from "@assistant-ui/react-ai-sdk";
-import { MicIcon, MicOffIcon, PhoneOffIcon } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { MicIcon, MicOffIcon, PhoneOffIcon, VolumeXIcon } from "lucide-react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { cn } from "@/lib/utils";
 import { read } from "../api";
 import type { VoiceState as Available, ChatMessages } from "../api-types";
+import { preferences } from "../preferences";
 import { conversation } from "../voice/conversation";
 import { path } from "./runtime";
 
@@ -31,10 +32,40 @@ function useSpokenMessages() {
   }, [aui, chat]);
 }
 
+/** Opening a new chat can start a conversation. Loading the page never does. */
+function useStartWithVoice(available: boolean | undefined) {
+  const chat = useAuiState((s) => s.threadListItem.id);
+  const isNew = useAuiState((s) => s.threadListItem.status === "new");
+  const before = useRef(chat);
+  useEffect(() => {
+    if (before.current === chat) return;
+    before.current = chat;
+    if (isNew && available && preferences().startWithVoice) void conversation.start();
+  }, [chat, isNew, available]);
+}
+
+/** Esc silences the reply, unless something is open that Esc would close. */
+function useEscape(speaking: boolean) {
+  useEffect(() => {
+    if (!speaking) return;
+    const listener = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.isComposing) return;
+      if (document.querySelector("[role=dialog], [role=menu], [role=listbox]")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      conversation.hush();
+    };
+    window.addEventListener("keydown", listener, true);
+    return () => window.removeEventListener("keydown", listener, true);
+  }, [speaking]);
+}
+
 export function VoiceButton({ className }: { className: string }) {
   const [available, setAvailable] = useState<boolean>();
   const { status } = useConversation();
   useSpokenMessages();
+  useStartWithVoice(available);
+  useEscape(status === "speaking");
   useEffect(() => {
     read<Available>("voice").then(
       (voice) => setAvailable(voice.available),
@@ -46,6 +77,8 @@ export function VoiceButton({ className }: { className: string }) {
   return (
     <button
       type="button"
+      data-voice-button
+      aria-keyshortcuts="Alt+Shift+V"
       disabled={!available}
       aria-label={label}
       title={
@@ -97,10 +130,15 @@ export function VoiceBar() {
       <span className="text-muted-foreground text-sm">
         {muted && status === "listening" ? "Muted" : STATUS[status]}
       </span>
+      <span className="flex-1" />
+      {status === "speaking" && (
+        <TooltipIconButton tooltip="Stop speaking" onClick={conversation.hush}>
+          <VolumeXIcon />
+        </TooltipIconButton>
+      )}
       {status !== "connecting" && (
         <TooltipIconButton
           tooltip={muted ? "Unmute" : "Mute"}
-          className="ml-auto"
           onClick={() => conversation.mute(!muted)}
         >
           {muted ? <MicOffIcon /> : <MicIcon />}
