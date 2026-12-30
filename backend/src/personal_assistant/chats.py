@@ -1,6 +1,7 @@
 """Saved chats. The server's copy is the only one that counts."""
 
 import asyncio
+import sys
 import time
 from dataclasses import replace
 from datetime import datetime
@@ -10,7 +11,13 @@ from typing import Any, Literal, cast
 from pydantic import BaseModel
 from pydantic_ai.conversation import Conversation
 from pydantic_ai.conversation_store import ConversationRecord, ConversationStore
-from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, UserPromptPart
+from pydantic_ai.messages import (
+    BinaryContent,
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    UserPromptPart,
+)
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter
 from pydantic_ai.ui.vercel_ai.request_types import StepStartUIPart, UIMessage
 from pydantic_ai_harness.conversation_store import SqliteConversationStore
@@ -37,7 +44,27 @@ class ChatSummary(BaseModel):
 
 
 def open_store(data_dir: Path) -> ConversationStore:
-    return SqliteConversationStore(database=data_dir / "conversations.db")
+    # The library can keep large pictures apart, but then they stay when their chat is deleted.
+    return SqliteConversationStore(
+        database=data_dir / "conversations.db", media_threshold_bytes=sys.maxsize
+    )
+
+
+def has_images(messages: list[ModelMessage]) -> bool:
+    return any(
+        isinstance(item, BinaryContent)
+        for message in messages
+        if isinstance(message, ModelRequest)
+        for part in message.parts
+        if isinstance(part, UserPromptPart) and not isinstance(part.content, str)
+        for item in part.content
+    )
+
+
+def text_of(prompt: UserPromptPart) -> str:
+    """What the owner wrote, without the pictures."""
+    items = [prompt.content] if isinstance(prompt.content, str) else prompt.content
+    return " ".join(item for item in items if isinstance(item, str))
 
 
 def title_of(messages: list[ModelMessage]) -> str:
@@ -45,8 +72,7 @@ def title_of(messages: list[ModelMessage]) -> str:
     for message in messages:
         for part in message.parts if isinstance(message, ModelRequest) else ():
             if isinstance(part, UserPromptPart):
-                items = [part.content] if isinstance(part.content, str) else part.content
-                text = " ".join(" ".join(i for i in items if isinstance(i, str)).split())
+                text = " ".join(text_of(part).split())
                 if text:
                     return text if len(text) <= TITLE_LENGTH else f"{text[:TITLE_LENGTH]}…"
     return "New chat"

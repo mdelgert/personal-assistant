@@ -2,16 +2,18 @@
 
 import asyncio
 import json
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from uuid import uuid4
 
 from fastapi import FastAPI
 from pydantic_ai.messages import (
+    BinaryContent,
     ModelMessage,
     ModelRequest,
     ModelResponse,
     TextPart,
     ToolReturnPart,
+    UserContent,
     UserPromptPart,
 )
 from pydantic_ai.models import Model
@@ -40,9 +42,16 @@ print("hello")
 failed: set[str] = set()
 
 
+def text_of(content: str | Sequence[UserContent]) -> str:
+    items = [content] if isinstance(content, str) else content
+    return " ".join(
+        f"({item.media_type})" if isinstance(item, BinaryContent) else str(item) for item in items
+    )
+
+
 async def answer(messages: list[ModelMessage], _: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
     questions = [
-        str(part.content)
+        text_of(part.content)
         for message in messages
         if isinstance(message, ModelRequest)
         for part in message.parts
@@ -88,4 +97,4 @@ def app() -> FastAPI:
         "first-model": FunctionModel(follow_ups, stream_function=answer),
         "second-model": FunctionModel(follow_ups, stream_function=second_answer),
     }
-    return create_app(Settings.from_env(), FakeModels(models))
+    return create_app(Settings.from_env(), FakeModels(models, blind="second-model"))

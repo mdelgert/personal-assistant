@@ -55,6 +55,10 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Named `mcp` and `fastmcp-slim` as direct dependencies. Pydantic AI already installed them | `backend/pyproject.toml` | Remove the lines |
 | The mode menu shows Auto but can't choose it, and the server has no setting for it either | `frontend/src/chat/ModeSelector.tsx`, `backend/src/personal_assistant/connectors.py` | Add the setting when the checker passes (#41) |
 | Sending a message while a tool call waits for an answer drops that call. Nothing runs | Pydantic AI's behaviour, tested in `backend/tests/test_connectors.py` | Turn off Send while a call waits |
+| Labelled #47 and #48 (the parts of M2) `ready`, from the overnight go-ahead | Issues #47 and #48 | Remove the label |
+| Up to 5 images in a message, each up to 10 MB and 50 million pixels. The page draws each one again at up to 2048 pixels a side, and the server keeps only the parts of the file that make up the picture | `backend/src/personal_assistant/images.py`, `frontend/src/chat/images.ts` | Change the limits at the top |
+| Images are kept inside the chat, so the chat database and its backups grow with them | `backend/src/personal_assistant/chats.py` | Set a lower `media_threshold_bytes` and clean up after a delete |
+| Used no image library on the server: Pillow, the usual one, has a known fault with no fix yet (GHSA-rr9w-vmjp-9cg9), and the dependency check refuses it | `backend/src/personal_assistant/images.py` | Use Pillow once it is fixed, if the server must resize images |
 
 ## Restore normal rules after the MVP
 

@@ -1,9 +1,12 @@
 """Streams replies, and saves what was written even if the browser goes away part-way."""
 
 import asyncio
+import json
 from collections.abc import AsyncGenerator, AsyncIterable
+from typing import Any
 from uuid import uuid4
 
+from anyio.to_thread import run_sync
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic_ai import Agent, CancellationToken, capture_run_messages
 from pydantic_ai.agent import AgentRunResult
@@ -13,12 +16,13 @@ from pydantic_ai.ui.vercel_ai import VercelAIAdapter, VercelAIEventStream
 from pydantic_ai.ui.vercel_ai.response_types import BaseChunk, MessageMetadataChunk
 from pydantic_ai.usage import UsageLimits
 from starlette.responses import StreamingResponse
-from starlette.types import Receive, Scope, Send
+from starlette.types import Message, Receive, Scope, Send
 
 from personal_assistant.agent import Output
-from personal_assistant.chats import OWNER, SDK_VERSION, Chats, usage_of
+from personal_assistant.chats import OWNER, SDK_VERSION, Chats, has_images, usage_of
 from personal_assistant.connectors import Connectors
-from personal_assistant.models import Models, ModelsUnavailable
+from personal_assistant.images import LARGEST_BODY, BadImage, clean_message
+from personal_assistant.models import ModelInfo, Models, ModelsUnavailable
 from personal_assistant.suggestions import suggest
 
 type Chunk = str | bytes | memoryview
@@ -111,6 +115,24 @@ class ReplyResponse(StreamingResponse):
             self.reply.token.cancel()
 
 
+async def read_body(request: Request) -> bytes:
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > LARGEST_BODY:
+            raise HTTPException(413, "This message is too large")
+    return bytes(body)
+
+
+def request_with(request: Request, body: dict[str, Any]) -> Request:
+    """The same request with another body."""
+
+    async def receive() -> Message:
+        return {"type": "http.request", "body": json.dumps(body).encode(), "more_body": False}
+
+    return Request(request.scope, receive)
+
+
 class Replies:
     def __init__(
         self, chats: Chats, agent: Agent[None, Output], models: Models, connectors: Connectors
@@ -122,34 +144,42 @@ class Replies:
         self.active: dict[str, Reply] = {}
         self.suggesting: set[asyncio.Task[list[str]]] = set()
 
-    async def model_for(self, chat_id: str, asked: object) -> str:
+    async def model_for(self, chat_id: str, asked: object) -> ModelInfo:
         """The model the owner picked, else the one this chat used last, else the default."""
         chat = await self.chats.summary(chat_id)
         wanted = asked or (chat and chat.model) or self.models.default
-        available = {model.name for model in await self.models.available()}
+        available = {model.name: model for model in await self.models.available()}
         if asked and asked not in available:
             raise HTTPException(422, "This model isn't available")
         # A chat can remember a model that was removed since.
-        return str(wanted) if wanted in available else self.models.default
+        default = self.models.default
+        found = available.get(str(wanted)) or available.get(default)
+        return found or ModelInfo(name=default, context=0)
 
     async def answer(self, request: Request) -> Response:
         try:
-            body = await request.json()
+            body = json.loads(await read_body(request))
             chat_id, asked = str(body["id"]), body.get("model")
+            sent = [message for message in body["messages"] if message["role"] == "user"]
+            images = sum([await run_sync(clean_message, message) for message in sent])
+        except BadImage as problem:
+            raise HTTPException(422, str(problem)) from None
         except ValueError, KeyError, TypeError, AttributeError:
             raise HTTPException(422, "Not a chat request") from None
         try:
             model = await self.model_for(chat_id, asked)
         except ModelsUnavailable:
             raise HTTPException(503, "Ollama isn't answering") from None
+        if not model.images and (images or has_images(await self.chats.messages(chat_id) or [])):
+            raise HTTPException(422, f"{model.name} can't see images. Choose another model")
         used = await self.chats.requests(chat_id)
         if used >= REQUESTS_PER_CHAT:
             raise HTTPException(409, "This chat is too long. Start a new one")
-        reply = Reply(self.chats, model)
+        reply = Reply(self.chats, model.name)
         response = await ReplyAdapter.dispatch_request(
-            request,
+            request_with(request, body),
             agent=self.agent,
-            model=self.models.open(model),
+            model=self.models.open(model.name),
             toolsets=self.connectors.toolsets(),
             sdk_version=SDK_VERSION,
             # The browser and the saved chat know the reply by the same name.
@@ -185,7 +215,7 @@ class Replies:
             # It waits for the owner to allow a tool call.
             return []
         try:
-            model = self.models.open(await self.model_for(chat_id, None))
+            model = self.models.open((await self.model_for(chat_id, None)).name)
         except ModelsUnavailable:
             return []
         task = asyncio.create_task(suggest(model, messages))

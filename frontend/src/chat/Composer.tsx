@@ -1,6 +1,7 @@
 import { AuiIf, ComposerPrimitive, MessagePrimitive, useAuiState } from "@assistant-ui/react";
 import { ArrowUpIcon, MicIcon, PlusIcon, SquareIcon } from "lucide-react";
 import { useMemo, useState } from "react";
+import { ComposerAttachments } from "@/components/assistant-ui/elements/attachment.aui";
 import { ContextDisplay } from "@/components/assistant-ui/elements/context-display.aui";
 import { ModelSelector } from "@/components/assistant-ui/elements/model-selector.aui";
 import { ModeSelector } from "./ModeSelector";
@@ -27,8 +28,14 @@ export function Composer() {
 
   return (
     <ComposerPrimitive.Root className="relative w-full">
-      <div className="border-foreground/10 bg-muted/30 focus-within:border-foreground/25 rounded-thread flex flex-col border transition-colors">
-        <ComposerPrimitive.Input asChild autoFocus addAttachmentOnPaste={false}>
+      <ComposerPrimitive.AttachmentDropzone
+        disabled={!model?.images}
+        className="border-foreground/10 bg-muted/30 focus-within:border-foreground/25 data-[dragging=true]:border-foreground/25 rounded-thread flex flex-col border transition-colors"
+      >
+        <div className="px-3 pt-3 has-[>:empty]:hidden">
+          <ComposerAttachments />
+        </div>
+        <ComposerPrimitive.Input asChild autoFocus addAttachmentOnPaste={Boolean(model?.images)}>
           <textarea
             data-composer-input
             aria-label="Message"
@@ -39,15 +46,16 @@ export function Composer() {
         </ComposerPrimitive.Input>
         <div className="flex items-center justify-between gap-2 px-2 pb-2">
           <div className="flex min-w-0 items-center gap-1">
-            <button
-              type="button"
-              disabled
-              aria-label="Add attachment"
-              title="Attachments are not available yet"
-              className={iconButtonClass}
-            >
-              <PlusIcon className="size-4" />
-            </button>
+            <ComposerPrimitive.AddAttachment asChild disabled={!model?.images}>
+              <button
+                type="button"
+                aria-label="Add image"
+                title={model?.images ? "Add image" : "This model can't see images"}
+                className={iconButtonClass}
+              >
+                <PlusIcon className="size-4" />
+              </button>
+            </ComposerPrimitive.AddAttachment>
             <ModelSelector
               models={options}
               value={model?.name}
@@ -99,7 +107,7 @@ export function Composer() {
             </AuiIf>
           </div>
         </div>
-      </div>
+      </ComposerPrimitive.AttachmentDropzone>
     </ComposerPrimitive.Root>
   );
 }
@@ -111,6 +119,9 @@ export function EditComposer() {
       className="mx-auto flex w-full max-w-(--thread-max-width) flex-col items-end"
     >
       <ComposerPrimitive.Root className="border-foreground/10 bg-muted/30 focus-within:border-foreground/25 rounded-thread flex w-full max-w-[85%] flex-col border transition-colors">
+        <div className="px-3 pt-3 has-[>:empty]:hidden">
+          <ComposerAttachments />
+        </div>
         <ComposerPrimitive.Input asChild autoFocus addAttachmentOnPaste={false}>
           <textarea
             aria-label="Edit message"

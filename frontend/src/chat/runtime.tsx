@@ -14,6 +14,7 @@ import { createAssistantStream } from "assistant-stream";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { ApiError, api, checkedFetch, read } from "../api";
 import type { ChatMessages, ChatSummary, Suggestions } from "../api-types";
+import { imageAttachments, partsOf } from "./images";
 import { localSpeech } from "./speech";
 
 const TITLE_LENGTH = 60;
@@ -114,7 +115,7 @@ function adaptersFor(chatId: () => string | undefined) {
       }
     },
   };
-  return { history, feedback, suggestion, speech: localSpeech };
+  return { history, feedback, suggestion, speech: localSpeech, attachments: imageAttachments };
 }
 
 function useThread() {
@@ -130,9 +131,7 @@ function useThread() {
       ({
         ...(message.sourceId && { id: message.sourceId }),
         role: message.role,
-        parts: message.content.flatMap((part) =>
-          part.type === "text" ? [{ type: "text" as const, text: part.text }] : [],
-        ),
+        parts: partsOf(message),
       }) as never,
   });
 }

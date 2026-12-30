@@ -55,8 +55,10 @@ when its feature is built.
 - The Harness's own permission modes ran a tool with no hints without asking. Don't use them.
 - A general "ask" rule beats "allow", so every tool would prompt. Give each tool its own answer.
 - `PYDANTIC_AI_NO_VERSION_CHECK=1` stops a daily update check. Both images set it.
-- Deleting a chat in the Harness store leaves messages and large images behind. The app needs
-  its own purge step.
+- The Harness store keeps images of 64 KiB or more apart, and they stay when their chat is deleted.
+  The app keeps every image inside its chat instead, so both go together.
+- A photo can hold where it was taken. The server keeps only the parts of an attached file that make
+  up the picture.
 
 ## Tool permissions
 

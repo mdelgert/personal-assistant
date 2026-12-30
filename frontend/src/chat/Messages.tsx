@@ -1,5 +1,6 @@
 import { ActionBarPrimitive, AuiIf, MessagePrimitive } from "@assistant-ui/react";
 import { PencilIcon } from "lucide-react";
+import { UserMessageAttachments } from "@/components/assistant-ui/elements/attachment.aui";
 import { AssistantActionBar } from "./ActionBar";
 import { MarkdownText } from "./MarkdownText";
 import { actionButtonClass } from "./styles";
@@ -26,6 +27,9 @@ export function UserMessage() {
       className="animate-in fade-in slide-in-from-bottom-1 mx-auto flex w-full max-w-(--thread-max-width) flex-col items-end duration-150"
     >
       <span className="sr-only">You said: </span>
+      <div className="mb-1.5 has-[>:empty]:hidden">
+        <UserMessageAttachments />
+      </div>
       <div className="relative max-w-[80%]">
         <div className="peer bg-muted rounded-thread px-4 py-2 text-[15px] wrap-break-word whitespace-pre-wrap empty:hidden">
           <MessagePrimitive.Parts />
