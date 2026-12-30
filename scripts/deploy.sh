@@ -59,7 +59,7 @@ compose() { # commit image arguments...
     git show "$commit:compose.yaml" >"$work/compose.yaml"
   fi
   PA_PROJECT=$project PA_IMAGE=$image PA_ENV_FILE=$env_file PA_ENVIRONMENT=$environment \
-    PA_PORT=$port PA_LOCKS=$locks docker compose -f "$work/compose.yaml" "$@"
+    PA_PORT=$port PA_LOCKS=$locks PA_SPEECH=$speech docker compose -f "$work/compose.yaml" "$@"
 }
 
 data_command() { # image arguments... ; works on the data while the app is stopped
@@ -108,6 +108,8 @@ replace_with() { # commit image ; the same steps for every environment
     install -d -m 755 "$locks"
     install -m 644 <(echo '{"tools": {}}') "$locks/tools.json"
   fi
+  # Empty until scripts/get-speech-models.sh fills it.
+  mkdir -p "$speech"
   if [ -n "$old_image" ]; then
     # Stopped first, so nothing written after the backup can be lost by a rollback.
     compose "$old_commit" "$old_image" stop >/dev/null 2>&1

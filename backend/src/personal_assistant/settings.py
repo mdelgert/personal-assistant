@@ -15,6 +15,7 @@ class Settings:
     password_hash: str = ""
     static_dir: Path | None = None
     lock_file: Path | None = None
+    speech_dir: Path | None = None
     commit: str = "unknown"
     model: str = "qwen3.5:4b"
     ollama_url: str = "http://127.0.0.1:11434/v1"
@@ -24,6 +25,7 @@ class Settings:
     def from_env(cls, env: Mapping[str, str] = os.environ) -> Settings:
         static_dir = env.get("PA_STATIC_DIR")
         lock_file = env.get("PA_LOCK_FILE")
+        speech_dir = env.get("PA_SPEECH_DIR")
         cloud = [env.get(f"PA_CLOUD_{name}", "") for name in ("URL", "MODEL", "KEY")]
         return cls(
             data_dir=Path(env.get("PA_DATA_DIR") or "/data"),
@@ -31,6 +33,7 @@ class Settings:
             password_hash=env.get("PA_PASSWORD_HASH", ""),
             static_dir=Path(static_dir) if static_dir else None,
             lock_file=Path(lock_file) if lock_file else None,
+            speech_dir=Path(speech_dir) if speech_dir else None,
             commit=env.get("PA_COMMIT") or "unknown",
             model=env.get("PA_MODEL") or cls.model,
             ollama_url=env.get("PA_OLLAMA_URL") or cls.ollama_url,

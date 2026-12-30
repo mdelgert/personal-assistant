@@ -49,8 +49,10 @@ class SecurityMiddleware:
         # Stops a web page whose domain was pointed at 127.0.0.1 from reaching the app.
         if host.rsplit(":", 1)[0] not in HOSTS:
             return 400, "Unknown host"
-        method, path = scope["method"], scope["path"]
-        origin = headers.get("origin")
+        path = scope["path"]
+        # A web socket always says where it comes from, and only the app's own page may open one.
+        method = "SOCKET" if scope["type"] == "websocket" else scope["method"]
+        origin = headers.get("origin", "none" if method == "SOCKET" else None)
         if method not in {"GET", "HEAD"} and origin not in {None, f"http://{host}"}:
             return 403, "Requests from another site are refused"
         is_api = path == "/api" or path.startswith("/api/")
@@ -63,8 +65,10 @@ class SecurityMiddleware:
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "lifespan":
             return await self.app(scope, receive, send)
-        if scope["type"] != "http":
-            raise RuntimeError("Only HTTP is supported")
+        if scope["type"] == "websocket":
+            if await self.refusal(scope):
+                return await send({"type": "websocket.close", "code": 1008})
+            return await self.app(scope, receive, send)
 
         async def send_with_headers(message: Message) -> None:
             if message["type"] == "http.response.start":

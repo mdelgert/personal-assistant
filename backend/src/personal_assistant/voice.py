@@ -1,0 +1,286 @@
+"""A conversation by voice: Pipecat listens, and speaks the chat's own replies.
+
+    microphone -> voice detection -> speech to text -> Conversation -> text to speech -> speaker
+
+What was said goes to the page, which sends it like any typed message. So there is one agent, one
+set of permissions and one saved chat, and nothing said aloud can answer an approval.
+"""
+
+# Pipecat leaves the types of some arguments out.
+# pyright: reportUnknownMemberType=false
+
+import logging
+import re
+from collections.abc import AsyncGenerator
+from dataclasses import dataclass, field
+from typing import Any
+
+from personal_assistant import pipecat_setup  # isort: skip
+
+from anyio.to_thread import run_sync
+from fastapi import WebSocket
+from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.frames.frames import (
+    ErrorFrame,
+    Frame,
+    InterruptionFrame,
+    OutputAudioRawFrame,
+    TranscriptionFrame,
+    TTSAudioRawFrame,
+    TTSSpeakFrame,
+    UserStoppedSpeakingFrame,
+)
+from pipecat.pipeline.pipeline import Pipeline
+from pipecat.pipeline.worker import PipelineParams, PipelineWorker
+from pipecat.processors.audio.vad_processor import VADProcessor
+from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
+from pipecat.processors.frameworks.rtvi.frames import RTVIServerMessageFrame
+from pipecat.serializers.protobuf import ProtobufFrameSerializer
+from pipecat.services.settings import STTSettings, TTSSettings
+from pipecat.services.stt_service import SegmentedSTTService
+from pipecat.services.tts_service import TTSService
+from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
+from pipecat.turns.user_turn_processor import UserTurnProcessor
+from pipecat.utils.string import match_endofsentence
+from pipecat.utils.time import time_now_iso8601
+from pipecat.workers.runner import WorkerRunner
+
+from personal_assistant.replies import Replies, Reply
+from personal_assistant.speech import HEARS_AT, Speech, spoken
+
+assert pipecat_setup  # noqa: S101
+log = logging.getLogger(__name__)
+
+IDLE_SECONDS = 600
+"""The conversation ends after this long without a word."""
+
+ASK_ON_SCREEN = "I need your approval for that. Please answer on the screen."
+WENT_WRONG = "Sorry, something went wrong. The details are on the screen."
+
+
+class Ears(SegmentedSTTService):
+    def __init__(self, speech: Speech) -> None:
+        super().__init__(sample_rate=HEARS_AT, settings=STTSettings(model="local", language=None))
+        self.speech = speech
+
+    @property
+    def wants_wav_segments(self) -> bool:
+        return False
+
+    async def run_stt(self, audio: bytes) -> AsyncGenerator[Frame | None]:
+        if text := await run_sync(self.speech.hear, audio):
+            yield TranscriptionFrame(text, "owner", time_now_iso8601())
+
+
+@dataclass
+class Sentence:
+    start: int
+    end: int
+    """Where it is in the reply's text."""
+    seconds: float | None = None
+    """How long it takes to say. Unknown until it is made into sound."""
+
+
+@dataclass
+class Speaking:
+    """One reply being read aloud."""
+
+    chat_id: str
+    reply: Reply
+    text: str = ""
+    sentences: list[Sentence] = field(default_factory=list[Sentence])
+    played: float = 0
+
+    def next_sentence(self, done: bool) -> str:
+        """Takes the next whole sentence from the text, or all of the rest if it is done."""
+        start = self.sentences[-1].end if self.sentences else 0
+        rest = self.text[start:]
+        length = match_endofsentence(rest)
+        # The next letter shows that the sentence is over: "3." may become "3.5".
+        if length >= len(rest.rstrip()):
+            length = 0
+        if line := re.match(r"\s*[^\n]+\n", rest):
+            length = min(length or len(rest), line.end())
+        if not length and done:
+            length = len(rest)
+        if length:
+            self.sentences.append(Sentence(start, start + length))
+        return rest[:length]
+
+    def heard(self) -> int:
+        """How much of the text has been said aloud, in whole words."""
+        left = self.played
+        for sentence in self.sentences:
+            if sentence.seconds is None:
+                return sentence.start
+            if left < sentence.seconds:
+                size = sentence.end - sentence.start
+                near = sentence.start + int(size * left / sentence.seconds)
+                words = self.text[sentence.start : near + 1]
+                return sentence.start + max(words.rfind(" "), words.rfind("\n"), 0)
+            left -= sentence.seconds
+        return self.sentences[-1].end if self.sentences else 0
+
+
+class Conversation(FrameProcessor):
+    def __init__(self, replies: Replies) -> None:
+        super().__init__()
+        self.replies = replies
+        self.words: list[str] = []
+        self.speaking: Speaking | None = None
+
+    async def tell_page(self, **message: Any) -> None:
+        await self.push_frame(RTVIServerMessageFrame(message))
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        await super().process_frame(frame, direction)
+        match frame:
+            case TranscriptionFrame():
+                self.words.append(frame.text)
+            case InterruptionFrame():
+                await self.push_frame(frame, direction)
+                await self.cut_off()
+                return
+            case UserStoppedSpeakingFrame() if self.words:
+                text, self.words = " ".join(self.words), []
+                await self.tell_page(type="said", text=text)
+            case _:
+                pass
+        await self.push_frame(frame, direction)
+
+    async def cut_off(self) -> None:
+        """The owner spoke over the reply. Stop it, and keep only what they heard."""
+        speaking, self.speaking = self.speaking, None
+        if speaking is None:
+            return
+        heard = speaking.heard()
+        if speaking.reply.finished and heard >= len(speaking.text.rstrip()):
+            return
+        await self.replies.cut(speaking.chat_id, speaking.reply, heard)
+        await self.tell_page(type="interrupted", chat=speaking.chat_id, reply=speaking.reply.id)
+
+    # The reply calls these.
+
+    async def begin(self, chat_id: str, reply: Reply) -> None:
+        if self.speaking:
+            # The owner typed or clicked instead, so they were reading. Only stop the sound.
+            await self.broadcast_interruption()
+        self.speaking = Speaking(chat_id, reply)
+
+    async def written(self, reply: Reply, chunk: dict[str, Any]) -> None:
+        speaking = self.speaking
+        if speaking is None or speaking.reply is not reply:
+            return
+        match chunk["type"]:
+            case "text-delta":
+                speaking.text += chunk["delta"]
+                await self.speak(speaking)
+            case "text-end":
+                speaking.text += "\n"
+                await self.speak(speaking, done=True)
+            case "tool-approval-request":
+                await self.announce(speaking, ASK_ON_SCREEN)
+            case "error":
+                await self.announce(speaking, WENT_WRONG)
+            case _:
+                pass
+
+    async def speak(self, speaking: Speaking, done: bool = False) -> None:
+        while written := speaking.next_sentence(done):
+            if text := spoken(written):
+                await self.push_frame(TTSSpeakFrame(text, append_to_context=False))
+            else:
+                speaking.sentences[-1].seconds = 0
+
+    async def announce(self, speaking: Speaking, text: str) -> None:
+        end = len(speaking.text)
+        speaking.sentences.append(Sentence(end, end))
+        await self.push_frame(TTSSpeakFrame(text, append_to_context=False))
+
+
+class Mouth(TTSService):
+    def __init__(self, speech: Speech, conversation: Conversation) -> None:
+        super().__init__(
+            sample_rate=speech.says_at,
+            push_start_frame=True,
+            push_stop_frames=True,
+            settings=TTSSettings(model="local", voice=None, language=None),
+        )
+        self.speech = speech
+        self.conversation = conversation
+
+    async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None]:
+        speaking = self.conversation.speaking
+        sound = await run_sync(self.speech.say, text)
+        if speaking is None or speaking is not self.conversation.speaking:
+            return
+        # Sentences are made into sound one at a time and in order.
+        waiting = next(each for each in speaking.sentences if each.seconds is None)
+        waiting.seconds = len(sound) / 2 / self.speech.says_at
+        yield TTSAudioRawFrame(sound, self.speech.says_at, 1, context_id=context_id)
+
+
+class Played(FrameProcessor):
+    """Comes after the speaker, which passes sound on once it has been sent."""
+
+    def __init__(self, conversation: Conversation) -> None:
+        super().__init__()
+        self.conversation = conversation
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        await super().process_frame(frame, direction)
+        if isinstance(frame, OutputAudioRawFrame) and (speaking := self.conversation.speaking):
+            speaking.played += len(frame.audio) / 2 / frame.sample_rate
+        await self.push_frame(frame, direction)
+
+
+class VoiceSession:
+    def __init__(self, socket: WebSocket, speech: Speech, replies: Replies) -> None:
+        transport = FastAPIWebsocketTransport(
+            socket,
+            FastAPIWebsocketParams(
+                serializer=ProtobufFrameSerializer(),
+                audio_in_enabled=True,
+                audio_out_enabled=True,
+                # security.py has checked where the request comes from.
+                allowed_origins=[],
+            ),
+        )
+        self.conversation = Conversation(replies)
+        pipeline = Pipeline(
+            [
+                transport.input(),
+                VADProcessor(vad_analyzer=SileroVADAnalyzer()),
+                Ears(speech),
+                UserTurnProcessor(),
+                self.conversation,
+                Mouth(speech, self.conversation),
+                transport.output(),
+                Played(self.conversation),
+            ]
+        )
+        self.worker = PipelineWorker(
+            pipeline,
+            params=PipelineParams(
+                audio_in_sample_rate=HEARS_AT, audio_out_sample_rate=speech.says_at
+            ),
+            enable_rtvi=True,
+            idle_timeout_secs=IDLE_SECONDS,
+        )
+
+        @transport.event_handler("on_client_disconnected")
+        async def left(*_: Any) -> None:  # pyright: ignore[reportUnusedFunction]
+            await self.stop()
+
+        @self.worker.event_handler("on_pipeline_error")
+        async def failed(_: Any, error: ErrorFrame) -> None:  # pyright: ignore[reportUnusedFunction]
+            # Its message can hold what was said.
+            log.warning("Voice failed: %s", type(error.exception).__name__)
+
+    async def run(self) -> None:
+        runner = WorkerRunner(handle_sigint=False)
+        await runner.add_workers(self.worker)
+        await runner.run()
+
+    async def stop(self) -> None:
+        await self.worker.cancel()

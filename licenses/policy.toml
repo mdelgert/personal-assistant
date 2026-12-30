@@ -3,11 +3,13 @@
 
 allowed = [
     "MIT", "MIT-0", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "ISC", "Apache-2.0",
-    "PSF-2.0", "CNRI-Python", "Unlicense", "BlueOak-1.0.0",
+    "PSF-2.0", "CNRI-Python", "Unlicense", "BlueOak-1.0.0", "Zlib", "CC0-1.0",
 ]
 
 # Older names that packages still use, mapped to the standard one.
 [aliases]
+"3-Clause BSD License" = "BSD-3-Clause"
+"Apache 2.0" = "Apache-2.0"
 "Apache Software License" = "Apache-2.0"
 "MIT License" = "MIT"
 "Python Software Foundation License" = "PSF-2.0"
@@ -29,4 +31,6 @@ allowed = [
 [texts]
 "@ai-sdk/provider-utils" = "Apache-2.0.txt"
 "fastmcp-slim" = "Apache-2.0.txt"
+"loguru" = "loguru.txt"
+"sentencex" = "sentencex.txt"
 "use-composed-ref" = "use-composed-ref.txt"

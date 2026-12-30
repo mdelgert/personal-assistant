@@ -17,6 +17,8 @@ registry=ghcr.io/mdelgert/personal-assistant
 private=${PA_CONFIG_DIR:-$HOME/.config/personal-assistant}
 env_file=$private/$environment.env
 locks=$private/locks/$environment
+# Both environments share these, and the app only reads them.
+speech=${PA_SPEECH_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/personal-assistant/speech}
 states=${PA_STATE_DIR:-$HOME/.local/state/personal-assistant}
 state=$states/$environment
 volume=${project}_data

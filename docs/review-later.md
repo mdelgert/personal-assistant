@@ -72,6 +72,16 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Auto stays unavailable: every model's risk check let through at least 1 of 200 unsafe calls | `docs/plan.md`, Tool permissions; `backend/evals/baseline.json` | Improve `checker.py` and run `make evals` again |
 | The default model stays `qwen3.5:4b`, although it tries unrequested changes most often (40 of 160 runs, against 11 for `gemma4:12b` and 4 for `qwen3.8:27b`). Each attempt still asks first | `PA_MODEL`; `backend/evals/baseline.json` | Set `PA_MODEL=gemma4:12b`, which was as fast in this test |
 | The evals ran while other tests used the same computer, so their times are rough | `backend/evals/baseline.json` | `make evals SAVE=1 M="..."` on a quiet computer |
+| Labelled #57 and #58 (the parts of M5) `ready`, from the overnight go-ahead | Issues #57 and #58 | Remove the label |
+| Voice uses Pipecat 1.19.0 over a web socket on the app's own port, instead of WebRTC. It needs no other ports or packages, but only suits a browser on the same computer | `backend/src/personal_assistant/voice.py` | Use Pipecat's `SmallWebRTCTransport` |
+| Speech to text is Parakeet TDT 0.6B v3 (CC-BY-4.0) and text to speech is Supertonic 3 (OpenRAIL-M, which forbids some harmful uses). Pipecat's usual local voice, Kokoro, needs a GPL program that the license policy refuses | `backend/src/personal_assistant/speech.py`, `scripts/get-speech-models.sh` | Write another class with `hear` and `say` |
+| The voice is Supertonic's F1, in English. Parakeet understands 25 languages | `VOICE` in `backend/src/personal_assistant/speech.py` | Change it, and add that voice to the script |
+| Left out three packages that Pipecat asks for: Pillow (known fault, no fix yet) and `num2words` and `soundfile` (LGPL code). Empty stand-ins take the place of the two it imports, because the app never uses them | `backend/pyproject.toml`, `pipecat_setup.py` | Remove `exclude-dependencies` |
+| Allowed two more permissive licenses, Zlib and CC0-1.0, for parts of NumPy | `licenses/policy.toml` | Remove them; `make check` then names what fails |
+| Both environments share one read-only folder of speech models, downloaded on `o1` | `~/.local/share/personal-assistant/speech` | Delete the folder. Voice is then off |
+| The app may use 4 GB of memory instead of 2, for the speech models | `compose.yaml` | Lower `mem_limit` without voice |
+| A spoken reply is told to be one to three short sentences | `VOICE_INSTRUCTIONS` in `backend/src/personal_assistant/replies.py` | Change the text |
+| Any sound that counts as speech stops the reply, even a cough | `UserTurnProcessor()` in `voice.py` | Use Pipecat's `MinWordsUserTurnStartStrategy` |
 
 ## Restore normal rules after the MVP
 

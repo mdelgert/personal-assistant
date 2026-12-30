@@ -13,12 +13,20 @@ services:
       UVICORN_PORT: ${PA_PORT:?}
       UVICORN_HOST: 127.0.0.1
       PA_LOCK_FILE: /locks/tools.json
+      PA_SPEECH_DIR: /speech
     volumes:
       - data:/data
       # Tool rules the app can read but never change. A folder, so an edited file shows up.
       - type: bind
         source: ${PA_LOCKS:?}
         target: /locks
+        read_only: true
+        bind:
+          create_host_path: false
+      # The speech models from scripts/get-speech-models.sh. Voice is off while it is empty.
+      - type: bind
+        source: ${PA_SPEECH:?}
+        target: /speech
         read_only: true
         bind:
           create_host_path: false
@@ -31,7 +39,8 @@ services:
     security_opt:
       - no-new-privileges:true
     pids_limit: 256
-    mem_limit: 2g
+    # The speech models take about 1.5 GB once a voice conversation has started.
+    mem_limit: 4g
     restart: unless-stopped
     stop_grace_period: 15s
     logging:

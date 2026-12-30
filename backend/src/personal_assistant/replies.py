@@ -3,7 +3,7 @@
 import asyncio
 import json
 from collections.abc import AsyncGenerator, AsyncIterable
-from typing import Any
+from typing import Any, Protocol
 from uuid import uuid4
 
 from anyio.to_thread import run_sync
@@ -33,6 +33,19 @@ REQUESTS_PER_REPLY = 20
 REQUESTS_PER_CHAT = 1000
 
 
+VOICE_INSTRUCTIONS = (
+    "The owner is talking with you, and your reply is read aloud. Answer in one to three short, "
+    "plain sentences. Don't use lists, tables, code, links or emoji unless asked for them."
+)
+
+
+class Listener(Protocol):
+    """Reads replies aloud."""
+
+    async def begin(self, chat_id: str, reply: Reply) -> None: ...
+    async def written(self, reply: Reply, chunk: dict[str, Any]) -> None: ...
+
+
 class ReplyEvents(VercelAIEventStream[None, Output]):
     async def on_error(self, error: Exception) -> AsyncGenerator[BaseChunk]:
         if isinstance(error, UsageLimitExceeded):
@@ -55,7 +68,7 @@ class ReplyAdapter(VercelAIAdapter[None, Output]):
 class Reply:
     """One reply. It runs in its own task, so losing the browser can't interrupt saving."""
 
-    def __init__(self, chats: Chats, model: str) -> None:
+    def __init__(self, chats: Chats, model: str, listener: Listener | None = None) -> None:
         self.chats = chats
         self.model = model
         self.id = str(uuid4())
@@ -63,6 +76,8 @@ class Reply:
         self.chunks: asyncio.Queue[Chunk | None] = asyncio.Queue()
         self.task: asyncio.Task[None] | None = None
         self.saved = False
+        self.finished = False
+        self.listener = listener
 
     async def completed(self, result: AgentRunResult[Output]) -> AsyncGenerator[BaseChunk]:
         self.saved = True
@@ -85,11 +100,19 @@ class Reply:
             with capture_run_messages() as messages:
                 async for chunk in body:
                     self.chunks.put_nowait(chunk)
+                    if self.listener:
+                        await self.read_aloud(self.listener, chunk)
             # The model failed. Keep the question, so it can be retried after a reload.
             if not self.saved and messages and (chat_id := messages[-1].conversation_id):
                 await self.save(chat_id, messages)
         finally:
+            self.finished = True
             self.chunks.put_nowait(None)
+
+    async def read_aloud(self, listener: Listener, chunk: Chunk) -> None:
+        data = chunk.removeprefix("data: ") if isinstance(chunk, str) else ""
+        if data.startswith("{"):
+            await listener.written(self, json.loads(data))
 
     def progress(self, call_id: str, done: float, total: float | None, message: str | None) -> None:
         """Goes straight to the page, between the other pieces of the reply. It isn't saved."""
@@ -147,6 +170,7 @@ class Replies:
         self.agent = agent
         self.models = models
         self.connectors = connectors
+        self.voices: dict[str, Listener] = {}
         self.active: dict[str, Reply] = {}
         self.suggesting: set[asyncio.Task[list[str]]] = set()
 
@@ -166,6 +190,7 @@ class Replies:
         try:
             body = json.loads(await read_body(request))
             chat_id, asked = str(body["id"]), body.get("model")
+            listener = self.voices.get(str(body.get("voice")))
             sent = [message for message in body["messages"] if message["role"] == "user"]
             images = sum([await run_sync(clean_message, message) for message in sent])
         except BadImage as problem:
@@ -181,12 +206,13 @@ class Replies:
         used = await self.chats.requests(chat_id)
         if used >= REQUESTS_PER_CHAT:
             raise HTTPException(409, "This chat is too long. Start a new one")
-        reply = Reply(self.chats, model.name)
+        reply = Reply(self.chats, model.name, listener)
         response = await ReplyAdapter.dispatch_request(
             request_with(request, body),
             agent=self.agent,
             model=self.models.open(model.name),
             toolsets=self.connectors.toolsets(sees_images=model.images, show=reply.progress),
+            instructions=VOICE_INSTRUCTIONS if listener else None,
             sdk_version=SDK_VERSION,
             # The browser and the saved chat know the reply by the same name.
             run_id=reply.id,
@@ -209,6 +235,8 @@ class Replies:
         # after Stop, while the stopped reply is still being saved.
         await self.stop_chat(chat_id)
         self.active[chat_id] = reply
+        if listener:
+            await listener.begin(chat_id, reply)
         reply.task = asyncio.create_task(self.run(chat_id, reply, response.body_iterator))
         return ReplyResponse(reply, response)
 
@@ -240,6 +268,11 @@ class Replies:
             await reply.run(body)
         finally:
             del self.active[chat_id]
+
+    async def cut(self, chat_id: str, reply: Reply, heard: int) -> None:
+        """Stop a spoken reply, and save only the first `heard` letters of it."""
+        await reply.stop()
+        await self.chats.shorten(chat_id, reply.id, heard)
 
     async def stop_chat(self, chat_id: str) -> None:
         while running := self.active.get(chat_id):
