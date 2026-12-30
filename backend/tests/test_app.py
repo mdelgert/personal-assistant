@@ -1,4 +1,4 @@
-from pathlib import Path
+from dataclasses import replace
 
 from fastapi.testclient import TestClient
 from pydantic_ai.models.test import TestModel
@@ -6,16 +6,22 @@ from pydantic_ai.models.test import TestModel
 from personal_assistant import __version__
 from personal_assistant.agent import create_agent
 from personal_assistant.api import create_app
+from personal_assistant.settings import Settings
+
+from .conftest import BASE_URL
 
 
-def test_health_reports_the_commit() -> None:
-    response = TestClient(create_app(commit="abc123")).get("/api/health")
-    assert response.json() == {"status": "ok", "commit": "abc123", "version": __version__}
+def test_health_reports_the_commit(settings: Settings) -> None:
+    client = TestClient(create_app(replace(settings, commit="abc123")), base_url=BASE_URL)
+    expected = {"status": "ok", "commit": "abc123", "version": __version__}
+    assert client.get("/api/health").json() == expected
 
 
-def test_page_is_served_without_hiding_the_api(tmp_path: Path) -> None:
-    (tmp_path / "index.html").write_text("the page")
-    client = TestClient(create_app(static_dir=str(tmp_path)))
+def test_page_is_served_without_hiding_the_api(settings: Settings) -> None:
+    static = settings.data_dir / "static"
+    static.mkdir(parents=True)
+    (static / "index.html").write_text("the page")
+    client = TestClient(create_app(replace(settings, static_dir=static)), base_url=BASE_URL)
     assert client.get("/").text == "the page"
     assert client.get("/api/health").status_code == 200
 

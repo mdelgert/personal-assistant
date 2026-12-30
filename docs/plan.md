@@ -96,6 +96,16 @@ test, `qwen3.5:4b` let through 10 to 14 of 30 risky or unrequested actions.
 the legacy flow (the server waits mid-call). A server's question never replaces an approval, and an
 approval never answers the question. Until M6 the app doesn't declare support.
 
+## Sign-in
+
+- One owner, one password. The server gets only its hash, in `PA_PASSWORD_HASH`. Create one with
+  `python -m personal_assistant.auth`.
+- Sessions last 30 days and are kept in `app.db`. Signing out or changing the password ends them.
+- `security.py` refuses every API route without a session, unless it is on a short public list.
+  It also refuses unknown hosts and requests from other sites, and sends the security headers.
+- After five wrong passwords, each further attempt waits 30 seconds.
+- The cookie isn't marked `Secure`, because `localhost` has no HTTPS. Change that with domain names.
+
 ## Data
 
 - **Two SQLite files:** the Harness owns `conversations.db`; the app owns `app.db` for settings,

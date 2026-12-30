@@ -36,9 +36,9 @@ image: ## Build the production image
 smoke: ## Start the production image with no network and check it
 	scripts/smoke.sh $(IMAGE)
 
-dev: ## Throwaway development run on this computer: http://127.0.0.1:5173
+dev: ## Throwaway run: http://localhost:5173, password "development"
 	docker run --rm --init -it --network host $(USER_ARGS) $(MOUNT_RO) $$(scripts/test-image.sh) \
-	  bash -c 'uvicorn personal_assistant.api:app --port 8720 --reload --reload-dir backend/src & cd frontend && exec vite --configLoader native'
+	  bash -c 'PA_DEV_PASSWORD=development scripts/dev-server.sh 8720 --reload --reload-dir backend/src & cd frontend && exec vite --configLoader native'
 
 fmt: ## Format and fix lint
 	docker run --rm --init --network none $(USER_ARGS) -v $(CURDIR):/work $$(scripts/test-image.sh) \

@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react()],
   cacheDir: "/tmp/vite",
   build: { outDir: "/tmp/dist", emptyOutDir: true, license: { fileName: "licenses.json" } },
-  server: { host: "127.0.0.1", proxy: { "/api": "http://127.0.0.1:8720" } },
+  server: { host: "localhost", proxy: { "/api": "http://127.0.0.1:8720" } },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.tsx"],

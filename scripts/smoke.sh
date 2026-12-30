@@ -3,7 +3,7 @@
 # the staging port, which also proves the port can be changed.
 set -euo pipefail
 image=$1
-id=$(docker run -d --network none --read-only --tmpfs /tmp --cap-drop ALL \
+id=$(docker run -d --network none --read-only --tmpfs /tmp --tmpfs /data:uid=10001 --cap-drop ALL \
   -e UVICORN_PORT=8711 "$image")
 trap 'docker rm -f "$id" >/dev/null' EXIT
 for _ in $(seq 60); do

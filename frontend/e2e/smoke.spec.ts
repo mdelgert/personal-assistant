@@ -1,17 +1,34 @@
 import { expect, test } from "@playwright/test";
+import { signIn } from "./helpers";
 
 test("the page works and contacts no other site", async ({ page, baseURL }) => {
   const elsewhere: string[] = [];
-  const errors: string[] = [];
+  const problems: string[] = [];
   page.on("request", (request) => {
     if (!request.url().startsWith(`${baseURL}/`)) elsewhere.push(request.url());
   });
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  page.on("pageerror", (error) => problems.push(error.message));
+  page.on("console", (message) => {
+    if (message.text().includes("Content Security Policy")) problems.push(message.text());
+  });
+  await signIn(page);
   await expect(page.getByText("Chat isn't built yet.")).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(elsewhere).toEqual([]);
-  expect(errors).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
+test("sign-in lasts through a reload and ends at sign-out", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("Password").fill("not the password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("alert")).toHaveText("Wrong password");
+  await signIn(page);
+  await page.reload();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByLabel("Password")).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel("Password")).toBeVisible();
 });
 
 test("About shows the version", async ({ page }) => {

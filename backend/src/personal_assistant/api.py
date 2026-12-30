@@ -1,13 +1,16 @@
-"""HTTP entry point. It has no chat route yet: that is milestone M1a."""
+"""HTTP routes. Sign-in is enforced in security.py, not route by route."""
 
-import os
-from pathlib import Path
+from typing import Annotated
 
-from fastapi import FastAPI
+from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 
 from personal_assistant import __version__
+from personal_assistant.auth import SESSION_SECONDS, WAIT_SECONDS, Auth, TooManyAttempts
+from personal_assistant.database import Database
+from personal_assistant.security import SecurityMiddleware, cookie_name, session_token
+from personal_assistant.settings import Settings
 
 
 class Health(BaseModel):
@@ -16,17 +19,61 @@ class Health(BaseModel):
     version: str
 
 
-def create_app(static_dir: str | None = None, commit: str = "unknown") -> FastAPI:
+class SignIn(BaseModel):
+    password: Annotated[str, StringConstraints(max_length=1000)]
+
+
+def auth_routes(auth: Auth, environment: str) -> APIRouter:
+    router = APIRouter(prefix="/api")
+    cookie = cookie_name(environment)
+
+    @router.post("/sign-in", status_code=204)
+    def sign_in(body: SignIn, response: Response) -> None:  # pyright: ignore[reportUnusedFunction]
+        if not auth.configured:
+            raise HTTPException(503, "No password has been set on the server")
+        try:
+            token = auth.sign_in(body.password)
+        except TooManyAttempts:
+            raise HTTPException(
+                429, "Too many attempts", headers={"Retry-After": str(WAIT_SECONDS)}
+            ) from None
+        if token is None:
+            raise HTTPException(401, "Wrong password")
+        response.set_cookie(
+            cookie, token, max_age=SESSION_SECONDS, httponly=True, samesite="strict", path="/"
+        )
+
+    @router.get("/session", status_code=204)
+    def session() -> None:  # pyright: ignore[reportUnusedFunction]
+        """Answers 204 when signed in. The security layer answers 401 otherwise."""
+
+    @router.post("/sign-out", status_code=204)
+    def sign_out(request: Request, response: Response) -> None:  # pyright: ignore[reportUnusedFunction]
+        if token := session_token(request.headers, cookie):
+            auth.sign_out(token)
+        response.delete_cookie(cookie, path="/")
+
+    return router
+
+
+def create_app(settings: Settings) -> FastAPI:
+    database = Database(settings.data_dir / "app.db")
+    database.migrate()
+    auth = Auth(database, settings.password_hash)
     # Built-in API docs load scripts from a public CDN, so they stay off.
     app = FastAPI(title="personal-assistant", docs_url=None, redoc_url=None, openapi_url=None)
+    app.add_middleware(SecurityMiddleware, auth=auth, environment=settings.environment)
 
     @app.get("/api/health")
     def health() -> Health:  # pyright: ignore[reportUnusedFunction]
-        return Health(status="ok", commit=commit, version=__version__)
+        return Health(status="ok", commit=settings.commit, version=__version__)
 
-    if static_dir:
-        app.mount("/", StaticFiles(directory=Path(static_dir), html=True))
+    app.include_router(auth_routes(auth, settings.environment))
+    if settings.static_dir:
+        app.mount("/", StaticFiles(directory=settings.static_dir, html=True))
     return app
 
 
-app = create_app(os.environ.get("PA_STATIC_DIR"), os.environ.get("PA_COMMIT") or "unknown")
+def app() -> FastAPI:
+    """For `uvicorn --factory`."""
+    return create_app(Settings.from_env())

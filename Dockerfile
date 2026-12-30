@@ -37,7 +37,8 @@ FROM app
 COPY --from=licenses /build/sbom.spdx.json ./
 COPY --from=licenses /build/notices.txt ./THIRD_PARTY_NOTICES.txt
 COPY --from=licenses /build/notices.txt ./static/third-party-notices.txt
-RUN rm static/licenses.json
+RUN rm static/licenses.json && install -d -o 10001 -g 10001 /data
+VOLUME /data
 ARG COMMIT=unknown
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONPATH=/app/src \
@@ -46,10 +47,11 @@ ENV PATH=/app/.venv/bin:$PATH \
     PA_STATIC_DIR=/app/static \
     UVICORN_HOST=127.0.0.1 \
     UVICORN_PORT=8710 \
+    PA_DATA_DIR=/data \
     PA_COMMIT=$COMMIT
 USER 10001
 # Run with host networking, not -p: see Networking in docs/plan.md. The app listens on
 # the computer's loopback address only. Staging sets UVICORN_PORT=8711.
-CMD ["uvicorn", "personal_assistant.api:app"]
+CMD ["uvicorn", "--factory", "personal_assistant.api:app"]
 HEALTHCHECK --interval=30s --start-period=30s --start-interval=1s --timeout=5s \
     CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"UVICORN_PORT\"]}/api/health', timeout=4)"]
