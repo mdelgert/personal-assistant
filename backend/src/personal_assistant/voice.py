@@ -261,7 +261,7 @@ class VoiceSession:
             ),
         )
         self.conversation = Conversation(replies)
-        self.ended_on_purpose = False
+        self.was_silent = False
         pipeline = Pipeline(
             [
                 transport.input(),
@@ -287,7 +287,7 @@ class VoiceSession:
 
         @self.worker.event_handler("on_idle_timeout")
         async def silent(*_: Any) -> None:  # pyright: ignore[reportUnusedFunction]
-            self.ended_on_purpose = True
+            self.was_silent = True
 
         @self.worker.event_handler("on_pipeline_error")
         async def failed(_: Any, error: ErrorFrame) -> None:  # pyright: ignore[reportUnusedFunction]
