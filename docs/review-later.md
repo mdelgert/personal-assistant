@@ -103,6 +103,9 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | CodeQL now scans the Python code too. Before, it only read TypeScript and the workflows | GitHub settings | Settings, Advanced Security |
 | A weekly check for new advisories and changed licenses, taken from `pipecat-voice-assistant`. It may open issues, and never blocks a PR | `.github/workflows/watch.yml` | Delete the file |
 | Turned on AI Scan for the whole repository, which costs nothing until someone starts a scan. Left AI Scan for pull requests off: it runs by itself and is billed to Matthew's account | GitHub settings | Settings, Advanced Security, Code scanning |
+| Kokoro replaces Supertonic, whose OpenRAIL-M license limits what it may be used for. That doesn't go with the GPL if both are one work | `backend/src/personal_assistant/speech.py` | Revert the PR for #74 |
+| Parakeet still listens by default, although Matthew asked for Whisper: Whisper took 5 to 15 times as long on `o1`, with about as many mistakes. `PA_LISTENER` chooses it | `backend/src/personal_assistant/settings.py` | Set `PA_LISTENER=whisper-small` in the private env file |
+| Left out Pipecat's `whisper` extra, although Matthew listed it. Its CTranslate2 holds Intel MKL and NVIDIA's CUDA runtime, which the license policy refuses. Whisper runs in ONNX Runtime instead | `backend/pyproject.toml` | Add the extra and name `ctranslate2` in the policy |
 
 ## Restore normal rules after the MVP
 

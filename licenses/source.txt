@@ -7,6 +7,8 @@ The page shows this copy's commit under About. The image has it in PA_COMMIT.
 
 Source of the other parts
 - Python packages: https://pypi.org, at the versions below.
+- eSpeak NG 1.52.0, inside espeakng-loader: https://github.com/espeak-ng/espeak-ng/tree/1.52.0
+- libsndfile 1.2.2 and its codecs, inside soundfile: https://github.com/bastibe/libsndfile-binaries
 - npm packages: https://www.npmjs.com, at the versions below.
 - Debian packages: https://snapshot.debian.org. `dpkg-query -W` in the image lists their versions,
   and /usr/share/doc/<package>/copyright holds each license.

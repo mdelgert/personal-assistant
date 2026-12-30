@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from check_issue_forms import form_problems
 from check_offline import find_problems as offline_problems
 from check_pins import (
     compose_problems,
@@ -83,3 +84,18 @@ def test_page_that_loads_a_remote_file_fails(tmp_path: Path) -> None:
     assert offline_problems(tmp_path)
     page.write_text('<script src="/a.js"></script>')
     assert not offline_problems(tmp_path)
+
+
+@pytest.mark.parametrize(
+    ("part", "problem"),
+    [
+        ("{ type: input, attributes: { label: One, and two } }", "and two is not a permitted"),
+        ("{ type: input, attributes: { description: x } }", "label is missing"),
+        ("{ type: text, attributes: { label: x } }", "unknown type"),
+        ("{ type: dropdown, attributes: { label: x } }", "options is missing"),
+    ],
+)
+def test_broken_issue_forms_fail(part: str, problem: str) -> None:
+    form = "name: a\ndescription: b\nbody:\n  - "
+    assert problem in form_problems(form + part)[0]
+    assert not form_problems(form + '{ type: input, attributes: { label: "One, and two" } }')

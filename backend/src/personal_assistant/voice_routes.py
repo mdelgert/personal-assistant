@@ -14,7 +14,11 @@ if TYPE_CHECKING:
     from personal_assistant.speech import Speech
     from personal_assistant.voice import VoiceSession
 
-MODELS = ("parakeet/encoder-model.int8.onnx", "supertonic/onnx/vocoder.onnx")
+VOICE_FILES = ("kokoro/kokoro-v1.0.onnx", "kokoro/voices-v1.0.bin")
+LISTENERS = {"parakeet": "parakeet/encoder-model.int8.onnx"} | {
+    name: f"{name}/onnx/encoder_model_int8.onnx"
+    for name in ("whisper-base", "whisper-small", "whisper-large-v3-turbo")
+}
 
 
 class VoiceState(BaseModel):
@@ -22,8 +26,13 @@ class VoiceState(BaseModel):
 
 
 class Voices:
-    def __init__(self, folder: Path | None, replies: Replies, speech: Speech | None) -> None:
+    def __init__(
+        self, folder: Path | None, listener: str, replies: Replies, speech: Speech | None
+    ) -> None:
+        if listener not in LISTENERS:
+            raise SystemExit(f"PA_LISTENER must be one of: {', '.join(LISTENERS)}")
         self.folder = folder
+        self.listener = listener
         self.replies = replies
         self.speech = speech
         self.loading = asyncio.Lock()
@@ -33,13 +42,14 @@ class Voices:
     def available(self) -> bool:
         if self.speech:
             return True
-        return self.folder is not None and all((self.folder / name).is_file() for name in MODELS)
+        files = (*VOICE_FILES, LISTENERS[self.listener])
+        return self.folder is not None and all((self.folder / name).is_file() for name in files)
 
     async def ready(self) -> Speech:
         async with self.loading:
             if self.speech is None:
                 assert self.folder  # noqa: S101
-                self.speech = await run_sync(load, self.folder)
+                self.speech = await run_sync(load, self.folder, self.listener)
             return self.speech
 
     async def talk(self, socket: WebSocket, voice_id: str) -> None:
@@ -62,10 +72,10 @@ class Voices:
             await self.session.stop()
 
 
-def load(folder: Path) -> Speech:
+def load(folder: Path, listener: str) -> Speech:
     from personal_assistant.speech import LocalSpeech
 
-    return LocalSpeech(folder)
+    return LocalSpeech(folder, listener)
 
 
 def voice_routes(voices: Voices) -> APIRouter:

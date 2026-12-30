@@ -112,7 +112,7 @@ def create_app(
     for server in saved.all():
         connectors.add(server)
     replies = Replies(chats, create_agent(), models, connectors)
-    voices = Voices(settings.speech_dir, replies, speech)
+    voices = Voices(settings.speech_dir, settings.listener, replies, speech)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
