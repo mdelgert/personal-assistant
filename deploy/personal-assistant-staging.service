@@ -1,0 +1,7 @@
+[Unit]
+Description=Update personal-assistant staging to the newest merged commit
+
+[Service]
+Type=oneshot
+ExecStart=@REPOSITORY@/scripts/deploy.sh staging
+TimeoutStartSec=15min

@@ -25,6 +25,7 @@ class Health(BaseModel):
     status: str
     commit: str
     version: str
+    environment: str
 
 
 class SignIn(BaseModel):
@@ -92,7 +93,12 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
 
     @app.get("/api/health")
     def health() -> Health:  # pyright: ignore[reportUnusedFunction]
-        return Health(status="ok", commit=settings.commit, version=__version__)
+        return Health(
+            status="ok",
+            commit=settings.commit,
+            version=__version__,
+            environment=settings.environment,
+        )
 
     app.include_router(auth_routes(auth, settings.environment))
     app.include_router(chat_routes(store))

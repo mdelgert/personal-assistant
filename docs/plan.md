@@ -172,7 +172,7 @@ Tests required as each feature arrives:
 
 ## Deployment
 
-Nothing is deployed yet. Staging and production arrive in M1a.
+Staging follows `main`. Production arrives with [#8](https://github.com/mdelgert/personal-assistant/issues/8).
 
 | | Staging | Production |
 |---|---|---|
@@ -180,7 +180,7 @@ Nothing is deployed yet. Staging and production arrive in M1a.
 | Updates | Automatically after each merge | Only when Matthew asks, normally per milestone |
 | Address, on `o1` only | http://localhost:8711 | http://localhost:8710 |
 | Compose project | `personal-assistant-staging` | `personal-assistant` |
-| Settings and secrets | `staging.env` | `production.env` |
+| Settings and secrets, in `~/.config/personal-assistant` | `staging.env` | `production.env` |
 | Data | Own volume, disposable | Own volume, backed up |
 
 Both run on `o1` with the same `compose.yaml` and image. Only the env file, port, volume and version
@@ -198,8 +198,15 @@ differ.
 **Staging updates**
 1. A merge builds one image, tests it and publishes it to GHCR, labelled with its commit.
 2. A timer on `o1` checks for a new image every five minutes, so GitHub needs no access to `o1`.
-3. It copies staging's data, starts the image by digest, and checks health, commit and sign-in.
+3. It stops staging, backs up its data, starts the image by digest, and checks the health, commit,
+   sign-in and that other devices can't connect.
 4. On failure it restores the previous image and data, records the failure and doesn't retry it.
+   `make test-deploy` proves this with broken images.
+
+To set up staging on a computer, run `scripts/setup-environment.sh staging`. Then:
+- `scripts/status.sh` shows what runs.
+- `journalctl --user -u personal-assistant-staging` shows past updates.
+- `systemctl --user stop personal-assistant-staging.timer` pauses updates.
 
 **Protection**
 - Staging has its own password, keys and connector sign-ins, and never holds production data.

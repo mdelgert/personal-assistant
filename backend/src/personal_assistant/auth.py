@@ -3,6 +3,7 @@
 import hashlib
 import hmac
 import secrets
+import sys
 import time
 from collections.abc import Callable
 from getpass import getpass
@@ -102,9 +103,11 @@ class Auth:
 
 
 if __name__ == "__main__":
-    chosen = getpass("New password: ")
+    # A script can send the password as one line.
+    from_script = not sys.stdin.isatty()
+    chosen = sys.stdin.readline().strip() if from_script else getpass("New password: ")
     if len(chosen) < MIN_PASSWORD_LENGTH:
         raise SystemExit(f"Use at least {MIN_PASSWORD_LENGTH} characters.")
-    if chosen != getpass("Again: "):
+    if not from_script and chosen != getpass("Again: "):
         raise SystemExit("The two passwords differ.")
     print(f"PA_PASSWORD_HASH={hash_password(chosen)}")

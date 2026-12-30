@@ -20,6 +20,14 @@ main {
   padding: 0.5rem 1rem;
   gap: 0.5rem;
 }
+.staging {
+  margin: -0.5rem -1rem 0;
+  padding: 0.2rem 1rem;
+  background: #c2410c;
+  color: #fff;
+  font-weight: 600;
+  text-align: center;
+}
 header {
   display: flex;
   align-items: center;

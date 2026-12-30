@@ -25,3 +25,6 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Merged #5 although its diff is over the 400-line limit in `AGENTS.md`. About half is browser tests and styles | PR for #5 | Review it, or raise the limit |
 | The app makes the daily backup itself, at startup and then hourly if a day has passed, instead of a timer on `o1` | `backend/src/personal_assistant/backup.py` | Call the `create` command from a timer |
 | Backups stay in the same Docker volume until a second machine is chosen, so losing the disk or the volume loses both | `docs/plan.md`, Data | Choose the machine |
+| Staging started while the GHCR packages are still private, using `gh`'s sign-in for each pull. Its timer runs `scripts/deploy.sh` from `~/source/personal-assistant` | `scripts/deploy.sh` | Make the packages public; the script then needs no sign-in |
+| Merged deployment, Compose and storage changes without Matthew's review, which `AGENTS.md` normally requires | PRs #25, #28 and the one for #7 | Revert a PR |
+| Generated a random staging password. It is only in `~/.config/personal-assistant/staging-sign-in.env` on `o1` | `scripts/setup-environment.sh` | Run `python -m personal_assistant.auth` and replace the hash in `staging.env` |

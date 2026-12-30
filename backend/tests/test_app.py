@@ -14,7 +14,12 @@ from .conftest import BASE_URL
 
 def test_health_reports_the_commit(settings: Settings) -> None:
     client = TestClient(create_app(replace(settings, commit="abc123")), base_url=BASE_URL)
-    expected = {"status": "ok", "commit": "abc123", "version": __version__}
+    expected = {
+        "status": "ok",
+        "commit": "abc123",
+        "version": __version__,
+        "environment": "test",
+    }
     assert client.get("/api/health").json() == expected
 
 

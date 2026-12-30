@@ -1,0 +1,34 @@
+# Serves both environments. Start it with scripts/deploy.sh, which fills in the variables.
+name: ${PA_PROJECT:?use scripts/deploy.sh}
+services:
+  app:
+    image: ${PA_IMAGE:?}
+    # Not -p: see Networking in docs/plan.md. The app listens on 127.0.0.1 only.
+    network_mode: host
+    env_file:
+      - path: ${PA_ENV_FILE:?}
+        format: raw
+    environment:
+      PA_ENVIRONMENT: ${PA_ENVIRONMENT:?}
+      UVICORN_PORT: ${PA_PORT:?}
+      UVICORN_HOST: 127.0.0.1
+    volumes:
+      - data:/data
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 256
+    mem_limit: 2g
+    restart: unless-stopped
+    stop_grace_period: 15s
+    logging:
+      options:
+        max-size: 10m
+        max-file: "3"
+volumes:
+  data:
