@@ -8,13 +8,14 @@ The plan is in `docs/plan.md`; milestones are in `docs/milestones.md`.
    starts an implementation thread. Any other thread: send it there and stop.
 2. No code without an open issue labelled `ready`. Only Matthew decides that an
    issue is ready; never add the label without his explicit say-so.
-3. One implementation at a time: one issue, branch, worktree and PR.
+3. Each implementation has its own issue, branch, worktree and PR. Several may be open at once.
 4. Never weaken a check, ruleset, permission or test to get a pass.
 5. Never commit, print or paste secrets, personal data, chats, .env or logs.
 6. Never touch pipecat-voice-assistant or its deployments.
 
 ## Implementation
-1. Run `scripts/status.sh`. If another implementation is active, stop and say which.
+1. Run `scripts/status.sh`. If another open PR or claimed issue changes the same files, say so and
+   agree on an order first.
 2. Claim the issue with `scripts/claim.sh <number>`, which creates
    `issue/<number>` on GitHub from `main`. If it exists, stop. Work on that
    branch in your own worktree.
@@ -23,9 +24,13 @@ The plan is in `docs/plan.md`; milestones are in `docs/milestones.md`.
    say in its description why it wasn't split.
 4. Test as described below. Open one PR with `Closes #<number>`, and keep using
    it for every fix.
-5. Squash-merge when `ci` is green and the branch is current, unless the change
-   is sensitive. Then remove the worktree and branch. Confirm the merge by PR
-   state, because git cannot recognise a squashed branch as merged.
+5. Unless the change is sensitive, turn on auto-merge: `gh pr merge <number> --auto --squash`. It merges
+   when `ci` is green and the branch is up to date with `main`.
+6. When another PR merges first, yours falls behind, and auto-merge doesn't update it. Run
+   `gh pr update-branch <number>`, or merge `main` in your worktree if there are conflicts, and let CI run
+   again. Never force-push.
+7. After the merge, remove the worktree and branch. Confirm the merge by PR state, because git cannot
+   recognise a squashed branch as merged.
 
 ## Sensitive changes: Matthew approves before merge
 Sign-in, permissions, stored data or migrations, secrets, GitHub settings, CI,
@@ -37,8 +42,7 @@ major upgrades.
 - Stay inside that worktree, except for the documented scripts.
 - Planner and reviewer agents are read-only.
 - Do not weaken or work around the deny rules in `.claude/settings.json`.
-- One coding agent and one open PR at a time. When M1a is working and stable,
-  ask Matthew whether to allow two on independent areas. Never loosen this unasked.
+- Several may work in parallel, each on its own issue. Matthew decided this on 2026-12-30.
 
 ## Helpers
 Up to three planners or reviewers at once, using the read-only agents in
@@ -53,7 +57,8 @@ Tests run in the prebuilt test container. Do not install test tools on the host.
   `make test-e2e T=smoke`
 - Before pushing, run `make check` once.
 - Before merge, the full suite must pass in CI: `make check`, all browser tests,
-  the production image test and the dependency audit.
+  the production image test and the dependency audit. A PR that changes only documents runs
+  `make check-documents` instead; `scripts/documents.sh` lists what counts.
 - Run `make evals` if a model, instructions, tool description, permission rule
   or agent library changed.
 - A bug fix needs a test that fails without it. Add tests for realistic failures,
@@ -119,7 +124,8 @@ at deployed data.
 
 Staging
 - Never deploy a branch or local build to it. Merge, then let the timer update it.
-- After a merge, confirm staging runs your commit and passes its checks.
+- After a merge, confirm staging runs your commit, or a newer one that contains it, and passes its checks.
+  A merge of only documents publishes no image, so staging stays as it is.
   If the update failed, fix that before starting other work.
 - Use test accounts or read-only connectors. Never copy production data or
   secrets into it.
