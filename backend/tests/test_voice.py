@@ -234,14 +234,16 @@ def test_a_conversation_through_an_https_proxy(
     ) as client:
         signed_in = client.post("/api/sign-in", json={"password": PASSWORD})
         cookie = signed_in.headers["set-cookie"].split(";")[0]
-        connecting = client.websocket_connect(
-            "ws://pa.example/api/voice?id=a", headers={"origin": origin, "cookie": cookie}
+        connecting, voice = call(
+            client, url="ws://pa.example/api/voice", headers={"origin": origin, "cookie": cookie}
         )
         if opens:
-            with connecting as socket:
-                socket.close(1000)
+            with connecting.connection:
+                caller = Caller(client, connecting, voice)
+                caller.wait(lambda: caller.messages)
+                caller.close()
         else:
-            with pytest.raises(WebSocketDisconnect), connecting:
+            with pytest.raises(WebSocketDisconnect), connecting.connection:
                 pass
 
 
