@@ -87,6 +87,10 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Voice was tested with recordings in a real browser, never with a person, a real microphone and speakers | `frontend/e2e/voice.spec.ts` | Try it on staging |
 | Labelled #62 (M4) `ready`, from the overnight go-ahead | Issue #62 | Remove the label |
 | Checked offline use with a separate copy of the app that has no network, not by cutting off the internet of `o1` | `scripts/test-offline.sh` | Unplug `o1` and open both addresses |
+| Labelled #16 (M6) `ready`, from the overnight go-ahead | Issue #16 | Remove the label |
+| A server's question closes as Cancel after 4 minutes, or when the page closes or the reply stops. One call may ask up to 10 questions | `backend/src/personal_assistant/questions.py` | Change the numbers at the top |
+| What you answer goes to the server, and isn't saved in the chat. If the server repeats it in its result, the model and the chat see it | `backend/src/personal_assistant/questions.py` | Save it in `ask` |
+| Named `jsonschema` and `referencing` as direct dependencies. The MCP library already installed them | `backend/pyproject.toml` | Remove the lines |
 
 ## Restore normal rules after the MVP
 
@@ -96,9 +100,9 @@ these rules, because agents use Matthew's own account.
 
 | Relaxed on 2026-12-29 | Rule that returns when the row is deleted |
 |---|---|
-| Agents merged sensitive changes without Matthew's review: sign-in, stored data, CI, dependencies, licenses, deploy scripts and Compose (#17, #20, #24, #25, #27, #28, #29, #30, #32, #35, #36, #42, #43, #45, #46, #49, #53 to #56, #59, #60 and the one for #58) | `AGENTS.md`, Sensitive changes: Matthew approves before merge |
+| Agents merged sensitive changes without Matthew's review: sign-in, stored data, CI, dependencies, licenses, deploy scripts and Compose (#17, #20, #24, #25, #27, #28, #29, #30, #32, #35, #36, #42, #43, #45, #46, #49, #53 to #56, #59 to #61, #63 and the one for #16) | `AGENTS.md`, Sensitive changes: Matthew approves before merge |
 | Agents may deploy production without a request for that deploy | `AGENTS.md`, Production: deploy only on Matthew's explicit request |
-| Agents labelled issues `ready` (#1 to #9, #18, #31, #33, #34, #37 to #41, #47, #48, #50 to #52, #57, #58) | `AGENTS.md`, Hard rule 2: only Matthew decides that an issue is ready |
+| Agents labelled issues `ready` (#1 to #9, #18, #31, #33, #34, #37 to #41, #47, #48, #50 to #52, #57, #58, #62, #16) | `AGENTS.md`, Hard rule 2: only Matthew decides that an issue is ready |
 | Agents changed GitHub settings (the ruleset and CodeQL) | `AGENTS.md`, Sensitive changes: GitHub settings |
 | Agents went past the 400-line limit (#27, #35, #36 and most later ones) and prepared the next issue while a PR was in CI | `AGENTS.md`, Stop and report when; Hard rule 3 |
 | Agents may delete or reset any personal-assistant data, because all of it was throwaway. **Production has held a chat since that evening, so agents no longer delete anything there** | `AGENTS.md`, Data: deleting real data needs Matthew's OK. Delete this row before entering real data |

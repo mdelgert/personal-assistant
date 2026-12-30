@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { read } from "../api";
 import type { Approval, ToolInfo } from "../api-types";
 import { useProgress } from "./progress";
+import { Question } from "./Question";
+import { useQuestion } from "./questions";
 import { splitResult } from "./toolResult";
 import { chooseSetting, readTools } from "./useTools";
 
@@ -28,12 +30,12 @@ const asText = (value: unknown) =>
 const detailsOf = (args: Record<string, unknown>) =>
   Object.entries(args ?? {}).map(([label, value]) => ({ label, value: asText(value) }));
 
-type Question = "loading" | "closed" | Approval;
+type Request = "loading" | "closed" | Approval;
 
 /** Asks the owner about one call. The server decides what may be offered, and checks the answer. */
 function Prompt({ toolCallId, args, tool, name, answer }: PromptProps) {
   const chat = useAuiState((s) => s.threadListItem.remoteId);
-  const [question, setQuestion] = useState<Question>("loading");
+  const [question, setQuestion] = useState<Request>("loading");
   const [error, setError] = useState("");
   useEffect(() => {
     if (!chat) return;
@@ -100,6 +102,7 @@ export function ToolCall(props: ToolCallMessagePartProps) {
   const name = tool?.title ?? toolName;
   const live = status.type === "running";
   const progress = useProgress(toolCallId);
+  const asked = useQuestion(toolCallId);
 
   if (approval && approval.approved === undefined && result === undefined)
     return (
@@ -158,6 +161,7 @@ export function ToolCall(props: ToolCallMessagePartProps) {
           ))}
         </dl>
       </details>
+      {live && asked && <Question key={asked.id} question={asked} />}
       {pictures.map((picture) => (
         <img
           key={picture}

@@ -17,6 +17,7 @@ import type { ChatMessages, ChatSummary, Suggestions } from "../api-types";
 import { conversation } from "../voice/conversation";
 import { imageAttachments, partsOf } from "./images";
 import { onProgress } from "./progress";
+import { onQuestion } from "./questions";
 import { localSpeech } from "./speech";
 
 const TITLE_LENGTH = 60;
@@ -128,7 +129,10 @@ function useThread() {
   return useChatRuntime({
     transport,
     adapters,
-    onData: onProgress,
+    onData: (part) => {
+      onProgress(part);
+      onQuestion(part);
+    },
     // Every waiting tool call has its answer, so the reply can go on.
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     // An edited message keeps its id, which tells the server to replace it and what followed.

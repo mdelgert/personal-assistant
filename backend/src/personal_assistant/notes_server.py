@@ -1,8 +1,8 @@
 """A small MCP server for tests and staging. It needs no outside service.
 
 It has a tool of each kind the permission core must handle: read-only, write, destructive and one
-that says nothing about itself. Two more return a picture with data, and show progress. Its notes
-are in one file, so a test can see what really ran.
+that says nothing about itself. Three more return a picture with data, show progress, and ask the
+owner a question. Its notes are in one file, so a test can see what really ran.
 
     python -m personal_assistant.notes_server FILE [PORT]
 
@@ -16,15 +16,25 @@ import struct
 import sys
 import zlib
 from pathlib import Path
+from typing import Annotated, Literal
 
 from mcp.server import MCPServer
-from mcp.server.mcpserver import Context
+from mcp.server.mcpserver import Context, Elicit, ElicitationResult, Resolve
 from mcp.types import CallToolResult, ImageContent, ToolAnnotations
+from pydantic import BaseModel, Field
 
 FIRST_NOTES = {"shopping": "milk and eggs", "garage": "The spare key is on the hook"}
 
 
 pause = asyncio.sleep
+
+
+class Printing(BaseModel):
+    """What the server asks the owner before it prints."""
+
+    copies: int = Field(1, title="Copies", ge=1, le=9)
+    paper: Literal["A4", "Letter"] = Field(title="Paper")
+    both_sides: bool = Field(False, title="Print on both sides")
 
 
 def bars(lengths: list[int]) -> bytes:
@@ -99,6 +109,20 @@ def notes_server(path: Path) -> MCPServer:
             await context.report_progress(number, len(names), name)
             await pause(1)
         return f"There are {len(names)} notes."
+
+    def ask_how(name: str) -> Elicit[Printing]:
+        return Elicit(f"How should {name} be printed?", Printing)
+
+    @server.tool(title="Print a note", annotations=reads)
+    def print_note(  # pyright: ignore[reportUnusedFunction]
+        name: str, answer: Annotated[ElicitationResult[Printing], Resolve(ask_how)]
+    ) -> str:
+        """Pretend to print a note. The server asks the owner how."""
+        if answer.action != "accept":
+            return f"Nothing was printed. The owner's answer was {answer.action}."
+        how = answer.data
+        sides = "both sides" if how.both_sides else "one side"
+        return f"Printed {name}: {how.copies} on {how.paper}, {sides}."
 
     # It has no hints on purpose, like many real tools.
     @server.tool(title="Tidy notes")

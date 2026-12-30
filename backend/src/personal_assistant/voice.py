@@ -57,6 +57,7 @@ IDLE_SECONDS = 600
 """The conversation ends after this long without a word."""
 
 ASK_ON_SCREEN = "I need your approval for that. Please answer on the screen."
+ANSWER_ON_SCREEN = "There is a question for you. Please answer on the screen."
 WENT_WRONG = "Sorry, something went wrong. The details are on the screen."
 
 
@@ -182,6 +183,8 @@ class Conversation(FrameProcessor):
                 await self.speak(speaking, done=True)
             case "tool-approval-request":
                 await self.announce(speaking, ASK_ON_SCREEN)
+            case "data-question":
+                await self.announce(speaking, ANSWER_ON_SCREEN)
             case "error":
                 await self.announce(speaking, WENT_WRONG)
             case _:

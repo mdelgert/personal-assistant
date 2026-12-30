@@ -115,7 +115,11 @@ empty. An admin screen comes later.
 
 **Server questions** use either the 2026-07-28 flow (`InputRequiredResult`, then a second call) or
 the legacy flow (the server waits mid-call). A server's question never replaces an approval, and an
-approval never answers the question. Until M6 the app doesn't declare support.
+approval never answers the question. The library turns both flows into one callback, and `questions.py`
+passes it on to the page beside the reply, in the chat, with Answer, Decline and Cancel. A question can
+come only from a call that was allowed, isn't saved, and ends with its reply. With no answer in 4 minutes
+the server gets Cancel. That time doesn't count towards the 2 minutes a call may take. A link must be
+a web address, is shown in full and opens only on a click.
 
 **Servers** are added in the app by name and web address, and kept in `app.db`. One that doesn't answer
 is asked again every 30 seconds, and the others go on working. A server can ask for a sign-in with

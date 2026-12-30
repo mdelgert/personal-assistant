@@ -164,3 +164,29 @@ test("a slow tool shows how far it is", async ({ page }) => {
   await expect(reply(page)).toContainText(/The tool said: There are \d+ notes/);
   await expect(page.getByText("ran Count notes slowly", { exact: true })).toBeVisible();
 });
+
+test("a server's question is answered in the chat", async ({ page }) => {
+  const ask = 'Use print_note {"name": "shopping"}';
+  await send(page, ask);
+  const question = page.getByRole("form", { name: "notes has a question" });
+  await expect(question).toContainText("How should shopping be printed?");
+  await expect(button(page, "Allow once")).toHaveCount(0);
+  await button(page, "Answer").click();
+  // The browser points at the field that is still empty.
+  await expect(question.getByLabel("Paper *")).toBeFocused();
+  await question.getByLabel("Copies").fill("3");
+  await question.getByLabel("Paper *").selectOption("A4");
+  await question.getByLabel("Print on both sides").check();
+  await button(page, "Answer").click();
+  await expect(reply(page)).toContainText("Printed shopping: 3 on A4, both sides.");
+  await expect(question).toBeHidden();
+
+  await send(page, ask);
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(reply(page)).toContainText("The owner's answer was cancel.");
+
+  await send(page, ask);
+  await expect(question).toBeVisible();
+  await button(page, "Stop generating").click();
+  await expect(question).toBeHidden();
+});

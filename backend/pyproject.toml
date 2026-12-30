@@ -8,6 +8,7 @@ dependencies = [
     "fastapi==0.168.4",
     "fastmcp-slim[client]==4.2.11",
     "httpx2==2.18.1",
+    "jsonschema==4.26.0",
     "mcp==2.4.1",
     "numpy==2.5.5",
     "onnx-asr==0.13.0",
@@ -15,6 +16,7 @@ dependencies = [
     "pipecat-ai==1.19.0",
     "pydantic-ai-harness==1.0.0",
     "pydantic-ai-slim[mcp,openai,ui]==2.84.0",
+    "referencing==0.37.0",
     "uvicorn==0.58.0",
 ]
 

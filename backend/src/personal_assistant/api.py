@@ -21,6 +21,7 @@ from personal_assistant.connectors import Connectors, Server, notes, stop
 from personal_assistant.database import Database
 from personal_assistant.models import Models, OllamaModels
 from personal_assistant.permissions import LockFile
+from personal_assistant.questions import question_routes
 from personal_assistant.replies import Replies, reply_routes
 from personal_assistant.security import SecurityMiddleware, cookie_name, session_token
 from personal_assistant.server_sign_in import CALLBACK, SignIns
@@ -135,6 +136,7 @@ def create_app(
     app.include_router(reply_routes(replies))
     app.include_router(voice_routes(voices))
     app.include_router(tool_routes(connectors))
+    app.include_router(question_routes(connectors.questions))
     app.include_router(server_routes(connectors, saved, cookie_name(settings.environment)))
     if static := settings.static_dir:
 

@@ -4,17 +4,19 @@ import asyncio
 import logging
 import re
 import sys
-from collections.abc import Callable, Iterable
-from contextlib import suppress
+from collections.abc import Callable, Generator, Iterable
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass
 from functools import partial
 from pathlib import Path
 from typing import Any
 
 from anyio.to_thread import run_sync
+from fastmcp.client.elicitation import ElicitationHandler
 from fastmcp.client.transports import ClientTransport, StdioTransport, StreamableHttpTransport
 from mcp.client.oauth import AuthorizationRequiredError, UserAuth
 from mcp.shared.exceptions import MCPError
+from mcp.types import ElicitRequestParams, ElicitResult
 from mcp.types import Tool as McpTool
 from pydantic_ai import RunContext, ToolDefinition
 from pydantic_ai.exceptions import ApprovalRequired, ToolFailed
@@ -25,6 +27,14 @@ from pydantic_ai.toolsets.external import TOOL_SCHEMA_VALIDATOR
 
 from personal_assistant.approvals import Approvals, Call
 from personal_assistant.permissions import Decision, LockFile, Mode, decide
+from personal_assistant.questions import (
+    ANSWER_SECONDS,
+    QUESTIONS_PER_CALL,
+    Questions,
+    ShowQuestion,
+    question_from,
+    show_no_question,
+)
 from personal_assistant.results import content_of, error_of
 from personal_assistant.server_sign_in import sign_in_needed
 from personal_assistant.tools import Definition, Hints, Tools
@@ -33,6 +43,8 @@ REFRESH_SECONDS = 600
 RETRY_SECONDS = 30
 CONNECT_SECONDS = 20
 CALL_SECONDS = 120
+"""Without the time that the owner takes to answer a question."""
+LONGEST_CALL = QUESTIONS_PER_CALL * (ANSWER_SECONDS + CALL_SECONDS)
 LARGEST_ANSWER = 20 * 1024 * 1024
 """In bytes. The library's own limit is 1 MiB, which a picture passes easily."""
 
@@ -64,7 +76,8 @@ class Server:
     def model_name(self, tool: str) -> str:
         return f"{self.name}_{re.sub(r'[^A-Za-z0-9_-]', '_', tool)}"[:64]
 
-    def session(self) -> MCPToolset[None]:
+    def session(self, asks: ElicitationHandler[Any, Any] | None = None) -> MCPToolset[None]:
+        """The server may ask the owner questions only if there is something to pass them on."""
         return MCPToolset(
             self.connect(),
             id=self.name,
@@ -72,6 +85,7 @@ class Server:
             tool_error_behavior="failed",
             init_timeout=CONNECT_SECONDS,
             read_timeout=CALL_SECONDS,
+            elicitation_handler=asks,
         )
 
 
@@ -120,6 +134,7 @@ class Connectors:
         self.tools = tools
         self.approvals = approvals
         self.locks = locks
+        self.questions = Questions()
         self.offered: dict[str, list[Definition]] = {}
         """What each server offered when last asked. A server that never answered isn't here."""
         self.failing: set[str] = set()
@@ -184,26 +199,57 @@ class Connectors:
                 await asyncio.gather(*map(self.check, again))
 
     def toolsets(
-        self, *, sees_images: bool = True, show: ShowProgress = show_nothing
+        self,
+        *,
+        sees_images: bool = True,
+        show: ShowProgress = show_nothing,
+        show_question: ShowQuestion = show_no_question,
     ) -> list[AbstractToolset[None]]:
         """For one reply. A server that hasn't answered yet has no tools."""
         return [
-            GuardedTools(self, server, sees_images, show)
+            GuardedTools(self, server, sees_images, show, show_question)
             for server in self.servers.values()
             if server.name in self.offered
         ]
+
+
+class CallLimit:
+    """How long a call may take. The clock stops while the owner thinks about a question."""
+
+    def __init__(self) -> None:
+        self.timeout = asyncio.timeout(CALL_SECONDS)
+        self.open = 0
+
+    @contextmanager
+    def paused(self) -> Generator[None]:
+        self.open += 1
+        self.timeout.reschedule(None)
+        try:
+            yield
+        finally:
+            self.open -= 1
+            # The call can have ended meanwhile, and then there is nothing left to limit.
+            if not self.open:
+                with suppress(RuntimeError):
+                    self.timeout.reschedule(asyncio.get_running_loop().time() + CALL_SECONDS)
 
 
 class GuardedTools(AbstractToolset[None]):
     """One server's tools. Every call is decided here, just before it would run."""
 
     def __init__(
-        self, connectors: Connectors, server: Server, sees_images: bool, show: ShowProgress
+        self,
+        connectors: Connectors,
+        server: Server,
+        sees_images: bool,
+        show: ShowProgress,
+        show_question: ShowQuestion,
     ) -> None:
         self.connectors = connectors
         self.server = server
         self.sees_images = sees_images
         self.show = show
+        self.show_question = show_question
         self.tools = {server.model_name(d.name): d for d in connectors.offered[server.name]}
         # Auto isn't available until its checker passes the evals, so nothing can choose it yet.
         self.mode: Mode = "manual"
@@ -232,8 +278,22 @@ class GuardedTools(AbstractToolset[None]):
     ) -> Any:
         wanted = self.tools[name].name
         reached = False
+        limit = CallLimit()
+        asked = 0
+
+        async def pass_on(
+            _message: str, _type: object, question: ElicitRequestParams, _context: object
+        ) -> ElicitResult:
+            nonlocal asked
+            asked += 1
+            if not reached or asked > QUESTIONS_PER_CALL:
+                return ElicitResult(action="cancel")
+            mine = question_from(self.server.name, ctx.tool_call_id or "", question)
+            with limit.paused():
+                return await self.connectors.questions.ask(mine, self.show_question)
+
         try:
-            async with self.server.session() as session:
+            async with self.server.session(pass_on) as session:
                 # The tool as it is now, which may not be what the model or the owner saw.
                 offered = await self.connectors.ask(self.server, session)
                 if wanted not in offered:
@@ -244,9 +304,14 @@ class GuardedTools(AbstractToolset[None]):
                 async def report(progress: float, total: float | None, message: str | None) -> None:
                     self.show(ctx.tool_call_id or "", progress, total, message)
 
-                result = await session.client.call_tool(
-                    wanted, tool_args, progress_handler=report, raise_on_error=False
-                )
+                async with limit.timeout:
+                    result = await session.client.call_tool(
+                        wanted,
+                        tool_args,
+                        progress_handler=report,
+                        raise_on_error=False,
+                        timeout=LONGEST_CALL,
+                    )
                 if result.is_error:
                     raise ToolFailed(error_of(result))
                 return await run_sync(partial(content_of, result, sees_images=self.sees_images))
