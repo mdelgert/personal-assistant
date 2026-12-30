@@ -30,6 +30,7 @@ allowed = [
 # Shipped packages that leave their license text out of the download.
 [texts]
 "@ai-sdk/provider-utils" = "Apache-2.0.txt"
+"@pipecat-ai/client-js" = "pipecat-client.txt"
 "fastmcp-slim" = "Apache-2.0.txt"
 "loguru" = "loguru.txt"
 "sentencex" = "sentencex.txt"

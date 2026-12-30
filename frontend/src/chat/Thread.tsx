@@ -10,6 +10,7 @@ import { ArrowDownIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
+import { conversation } from "../voice/conversation";
 import { Composer, EditComposer } from "./Composer";
 import { Greeting } from "./Greeting";
 import { AssistantMessage, UserMessage } from "./Messages";
@@ -60,6 +61,8 @@ function Announcement() {
     const before = was.current;
     was.current = { running, chat };
     if (running) setText("");
+    // The reply is being read aloud already.
+    if (conversation.id()) return;
     if (running || !before.running || before.chat !== chat) return;
     // The page is still typing out the end of the reply when the last of it has arrived.
     const wait = setInterval(() => {

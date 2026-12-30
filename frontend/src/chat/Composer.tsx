@@ -1,11 +1,12 @@
 import { AuiIf, ComposerPrimitive, MessagePrimitive, useAuiState } from "@assistant-ui/react";
-import { ArrowUpIcon, MicIcon, PlusIcon, SquareIcon } from "lucide-react";
+import { ArrowUpIcon, PlusIcon, SquareIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ComposerAttachments } from "@/components/assistant-ui/elements/attachment.aui";
 import { ContextDisplay } from "@/components/assistant-ui/elements/context-display.aui";
 import { ModelSelector } from "@/components/assistant-ui/elements/model-selector.aui";
 import { ModeSelector } from "./ModeSelector";
 import { useModels } from "./useModels";
+import { VoiceBar, VoiceButton } from "./Voice";
 
 const iconButtonClass =
   "text-muted-foreground hover:text-foreground rounded-control grid size-7 shrink-0 place-items-center transition-colors disabled:opacity-40";
@@ -40,6 +41,7 @@ export function Composer() {
         disabled={!model?.images}
         className="border-foreground/10 bg-muted/30 focus-within:border-foreground/25 data-[dragging=true]:border-foreground/25 rounded-thread flex flex-col border transition-colors"
       >
+        <VoiceBar />
         <div className="px-3 pt-3 has-[>:empty]:hidden">
           <ComposerAttachments />
         </div>
@@ -82,15 +84,7 @@ export function Composer() {
                 className="text-muted-foreground hover:text-foreground rounded-control h-7 px-2 text-[12px] hover:bg-transparent"
               />
             )}
-            <button
-              type="button"
-              disabled
-              aria-label="Start voice input"
-              title="Voice is not available yet"
-              className={iconButtonClass}
-            >
-              <MicIcon className="size-4" />
-            </button>
+            <VoiceButton className={iconButtonClass} />
             <AuiIf condition={(s) => !s.thread.isRunning}>
               <ComposerPrimitive.Send asChild>
                 <button

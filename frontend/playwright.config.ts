@@ -1,3 +1,4 @@
+import { resolve } from "node:path";
 import { defineConfig } from "@playwright/test";
 import { PASSWORD } from "./e2e/helpers";
 
@@ -8,7 +9,17 @@ export default defineConfig({
   retries: 0,
   timeout: 15_000,
   reporter: "list",
-  use: { baseURL: "http://localhost:8730" },
+  use: {
+    baseURL: "http://localhost:8730",
+    launchOptions: {
+      // The browser's own made-up microphone. It hears a recorded question, once.
+      args: [
+        "--use-fake-device-for-media-stream",
+        "--use-fake-ui-for-media-stream",
+        `--use-file-for-fake-audio-capture=${resolve("../backend/tests/recordings/question.wav")}%noloop`,
+      ],
+    },
+  },
   webServer: [
     {
       command: "../scripts/dev-server.sh 8730",

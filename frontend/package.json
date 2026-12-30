@@ -22,6 +22,8 @@
     "@base-ui/react": "1.10.0",
     "@fontsource-variable/jetbrains-mono": "5.3.1",
     "@fontsource-variable/public-sans": "5.3.1",
+    "@pipecat-ai/client-js": "1.20.0",
+    "@pipecat-ai/websocket-transport": "1.9.1",
     "ai": "7.1.17",
     "assistant-stream": "0.3.64",
     "class-variance-authority": "0.7.1",

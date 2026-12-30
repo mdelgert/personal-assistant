@@ -4,7 +4,8 @@ A personal assistant for one owner: a FastAPI and
 [Pydantic AI](https://pydantic.dev/docs/ai/) backend with an
 [assistant-ui](https://www.assistant-ui.com/) front end.
 
-**Status:** early. Typed chat with a local Ollama model works. Tools, images and voice come later.
+**Status:** early. Chat with local Ollama models, images, MCP tools with approvals, and voice
+work. Offline chat and a desktop client come later.
 
 ## Run it
 
@@ -13,6 +14,7 @@ You need Docker, Git, Make, and [Ollama](https://ollama.com/) with `qwen3.5:4b`.
 ```sh
 make dev     # throwaway run at http://localhost:5173, password "development"
 make check   # lint, types, tests and build
+scripts/get-speech-models.sh   # once, for voice: 1 GB
 make help    # everything else
 ```
 

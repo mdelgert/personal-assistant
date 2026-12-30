@@ -27,30 +27,13 @@ from personal_assistant.settings import Settings
 from .caller import SOCKET_URL, Caller, call
 from .conftest import BASE_URL
 from .fake_models import FakeModels
+from .fake_speech import FakeSpeech
 from .test_connectors import Notes, server, wait_for_tools, waiting
 from .test_replies import client_for
 
 __all__ = ["server"]
 
 SENTENCES = [f"This is sentence number {number}. " for number in range(1, 9)]
-
-
-class FakeSpeech:
-    says_at = 24000
-
-    def __init__(self) -> None:
-        self.word = "words"
-        self.spoken: list[str] = []
-
-    def hear(self, sound: bytes) -> str:
-        """One word for each stretch of speech. A pause can split a sentence into two."""
-        assert len(sound) > 16000
-        return self.word
-
-    def say(self, text: str) -> bytes:
-        """A steady tone, a second for each sentence."""
-        self.spoken.append(text)
-        return b"\x00\x10\x00\xf0" * (self.says_at // 2)
 
 
 class Talker:

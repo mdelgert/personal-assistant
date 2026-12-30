@@ -51,6 +51,8 @@ from personal_assistant.speech import HEARS_AT, Speech, spoken
 assert pipecat_setup  # noqa: S101
 log = logging.getLogger(__name__)
 
+PAGE_RATE = 24000
+"""Pipecat's client for the page doesn't pass on the rate of the sound. It expects this one."""
 IDLE_SECONDS = 600
 """The conversation ends after this long without a word."""
 
@@ -261,9 +263,7 @@ class VoiceSession:
         )
         self.worker = PipelineWorker(
             pipeline,
-            params=PipelineParams(
-                audio_in_sample_rate=HEARS_AT, audio_out_sample_rate=speech.says_at
-            ),
+            params=PipelineParams(audio_in_sample_rate=HEARS_AT, audio_out_sample_rate=PAGE_RATE),
             enable_rtvi=True,
             idle_timeout_secs=IDLE_SECONDS,
         )

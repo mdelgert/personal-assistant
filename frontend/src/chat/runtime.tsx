@@ -14,12 +14,13 @@ import { createAssistantStream } from "assistant-stream";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { ApiError, api, checkedFetch, read } from "../api";
 import type { ChatMessages, ChatSummary, Suggestions } from "../api-types";
+import { conversation } from "../voice/conversation";
 import { imageAttachments, partsOf } from "./images";
 import { onProgress } from "./progress";
 import { localSpeech } from "./speech";
 
 const TITLE_LENGTH = 60;
-const path = (id: string) => `chats/${encodeURIComponent(id)}`;
+export const path = (id: string) => `chats/${encodeURIComponent(id)}`;
 
 const toThread = (chat: ChatSummary) => ({
   remoteId: chat.id,
@@ -68,6 +69,8 @@ const transport = new AssistantChatTransport<UIMessage>({
       trigger: "submit-message",
       messages: messages.slice(-1),
       model: (body?.config as { modelName?: string } | undefined)?.modelName,
+      // The reply is also read aloud while a voice conversation is open.
+      voice: conversation.id(),
     },
   }),
 });
@@ -141,6 +144,8 @@ function useThread() {
 const chatInAddress = () => new URLSearchParams(location.search).get("chat") ?? undefined;
 
 export function ChatRuntime({ children }: { children: ReactNode }) {
+  // Signing out ends it too.
+  useEffect(() => conversation.end, []);
   const [threadId, setThreadId] = useState(chatInAddress);
   useEffect(() => {
     const follow = () => setThreadId(chatInAddress());

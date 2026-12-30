@@ -23,6 +23,7 @@ from personal_assistant.api import create_app
 from personal_assistant.settings import Settings
 
 from .fake_models import FakeModels
+from .fake_speech import FakeSpeech
 
 RICH = """**Bold** and `code`.
 
@@ -38,6 +39,9 @@ print("hello")
 
 ![A cat](https://example.com/cat.png) and [a bad link](javascript:alert(1))
 """
+
+NUMBERS = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"]
+COUNT = " ".join(f"This is sentence number {number}." for number in NUMBERS)
 
 failed: set[str] = set()
 
@@ -76,6 +80,8 @@ async def answer(messages: list[ModelMessage], _: AgentInfo) -> AsyncIterator[st
     if question == "Rich":
         for start in range(0, len(RICH), 7):
             yield RICH[start : start + 7]
+    elif question.startswith("Count"):
+        yield COUNT
     elif question == "Never finish":
         yield "The beginning"
         await asyncio.Event().wait()
@@ -98,4 +104,6 @@ def app() -> FastAPI:
         "first-model": FunctionModel(follow_ups, stream_function=answer),
         "second-model": FunctionModel(follow_ups, stream_function=second_answer),
     }
-    return create_app(Settings.from_env(), FakeModels(models, blind="second-model"))
+    speech = FakeSpeech()
+    speech.word = "Count"
+    return create_app(Settings.from_env(), FakeModels(models, blind="second-model"), speech=speech)
