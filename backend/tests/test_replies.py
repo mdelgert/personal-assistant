@@ -2,13 +2,15 @@ import asyncio
 import json
 from collections.abc import AsyncGenerator, AsyncIterator, Callable
 from typing import Any
+from uuid import uuid4
 
 import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from pydantic_ai import Agent
 from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
-from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 
 from personal_assistant.api import create_app
 from personal_assistant.settings import Settings
@@ -241,3 +243,46 @@ async def test_shutdown_saves_what_was_written(
             await slow[1].wait()
         assert texts(await saved_soon(client, 2)) == ["one", "the first part"]
         await browser.leave()
+
+
+@pytest.fixture
+def looping(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> TestClient:
+    """A model that never stops calling a tool, unless the question is "quick"."""
+
+    async def again(
+        messages: list[ModelMessage], _: AgentInfo
+    ) -> AsyncIterator[str | DeltaToolCalls]:
+        if prompts(messages)[-1] == "quick":
+            yield "done"
+        else:
+            yield {0: DeltaToolCall(name="again", json_args="{}", tool_call_id=str(uuid4()))}
+
+    def with_tool() -> Agent:
+        agent = Agent()
+        agent.tool_plain(name="again")(lambda: "once more")
+        return agent
+
+    monkeypatch.setattr("personal_assistant.api.create_agent", with_tool)
+    models = FakeModels({"first": FunctionModel(stream_function=again)})
+    return client_for(create_app(settings, models))
+
+
+def test_a_reply_that_never_ends_is_stopped(looping: TestClient) -> None:
+    sent = events(looping.post("/api/chat", json=body(user("loop"))).text)
+    assert [e["errorText"] for e in sent if e["type"] == "error"] == [
+        "it stopped after 20 steps without finishing"
+    ]
+    assert len([e for e in sent if e["type"] == "tool-output-available"]) == 20
+    # The next question gets its own allowance.
+    assert reply_in(looping.post("/api/chat", json=body(user("quick"))).text) == "done"
+
+
+def test_a_chat_ends_after_its_last_request(
+    looping: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr("personal_assistant.replies.REQUESTS_PER_CHAT", 20)
+    # Requests made by a reply that failed count too.
+    looping.post("/api/chat", json=body(user("loop")))
+    response = looping.post("/api/chat", json=body(user("quick")))
+    assert response.status_code == 409
+    assert response.json() == {"detail": "This chat is too long. Start a new one"}

@@ -112,12 +112,23 @@ class Chats:
         conversation = await self.store.load(chat_id, scope=OWNER)
         return conversation.messages if conversation else None
 
-    async def save_unfinished(self, chat_id: str, messages: list[ModelMessage]) -> None:
+    async def requests(self, chat_id: str) -> int:
+        """How often this chat has asked a model, including replies that were replaced."""
+        conversation = await self.store.load(chat_id, scope=OWNER)
+        return conversation.usage.requests if conversation else 0
+
+    async def save_unfinished(
+        self, chat_id: str, messages: list[ModelMessage], reply_id: str
+    ) -> None:
         """The library saves only completed replies, so this saves the others."""
         stored = await self.store.load(chat_id, scope=OWNER)
         conversation = Conversation(messages=messages, conversation_id=chat_id)
         if stored:
             conversation.usage, conversation.revision = stored.usage, stored.revision
+        for message in messages:
+            if isinstance(message, ModelResponse) and message.run_id == reply_id:
+                conversation.usage.requests += 1
+                conversation.usage.incr(message.usage)
         await self.store.save(conversation, scope=OWNER)
 
     async def after_reply(self, chat_id: str, messages: list[ModelMessage], model: str) -> None:
