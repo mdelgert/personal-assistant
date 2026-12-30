@@ -1,14 +1,18 @@
 """The real app with a fake model, for the browser tests. The question picks the answer."""
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 
 from fastapi import FastAPI
-from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
+from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, TextPart, UserPromptPart
+from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from personal_assistant.api import create_app
 from personal_assistant.settings import Settings
+
+from .fake_models import FakeModels
 
 RICH = """**Bold** and `code`.
 
@@ -52,5 +56,17 @@ async def answer(messages: list[ModelMessage], _: AgentInfo) -> AsyncIterator[st
         yield " / ".join(questions)
 
 
+def follow_ups(_: list[ModelMessage], __: AgentInfo) -> ModelResponse:
+    return ModelResponse(parts=[TextPart(json.dumps({"messages": ["Tell me more", "Why?"]}))])
+
+
+async def second_answer(_: list[ModelMessage], __: AgentInfo) -> AsyncIterator[str]:
+    yield "The second model answered"
+
+
 def app() -> FastAPI:
-    return create_app(Settings.from_env(), FunctionModel(stream_function=answer))
+    models: dict[str, Model] = {
+        "first-model": FunctionModel(follow_ups, stream_function=answer),
+        "second-model": FunctionModel(follow_ups, stream_function=second_answer),
+    }
+    return create_app(Settings.from_env(), FakeModels(models))

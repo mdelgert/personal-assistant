@@ -4,12 +4,11 @@ The usual generator, openapi-typescript, doesn't support the TypeScript version 
 This covers only what the API uses, and stops on anything else.
 """
 
+import json
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any
-
-from pydantic_ai.models.test import TestModel
 
 from personal_assistant.api import create_app
 from personal_assistant.settings import Settings
@@ -24,6 +23,8 @@ def type_of(schema: dict[str, Any]) -> str:
             return ref.rsplit("/", 1)[1]
         case {"anyOf": options}:
             return " | ".join(type_of(option) for option in options)
+        case {"enum": values}:
+            return " | ".join(json.dumps(value) for value in values)
         case {"type": "null"}:
             return "null"
         case {"type": "array", "items": items}:
@@ -37,11 +38,14 @@ def type_of(schema: dict[str, Any]) -> str:
 
 def generate() -> str:
     with tempfile.TemporaryDirectory() as folder:
-        api = create_app(Settings(data_dir=Path(folder)), TestModel()).openapi()
+        api = create_app(Settings(data_dir=Path(folder))).openapi()
     lines = ["// Made by `make api-types` from the backend. Don't edit it."]
     for name, schema in sorted(api["components"]["schemas"].items()):
         # FastAPI's own description of a refused request, which the front end doesn't read.
         if name in {"HTTPValidationError", "ValidationError"}:
+            continue
+        if "properties" not in schema:
+            lines += ["", f"export type {name} = {type_of(schema)};"]
             continue
         lines += ["", f"export type {name} = {{"]
         required = schema.get("required", [])

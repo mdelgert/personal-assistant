@@ -1,32 +1,38 @@
 """Saved chats. The server's copy is the only one that counts."""
 
 import asyncio
+import time
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, cast
 
-from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
-from pydantic_ai.conversation_store import ConversationStore
-from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
+from pydantic_ai.conversation import Conversation
+from pydantic_ai.conversation_store import ConversationRecord, ConversationStore
+from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, UserPromptPart
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter
+from pydantic_ai.ui.vercel_ai.request_types import StepStartUIPart, UIMessage
 from pydantic_ai_harness.conversation_store import SqliteConversationStore
 
+from personal_assistant.database import Database
 from personal_assistant.settings import Settings
 
 OWNER = "owner"
 SDK_VERSION = 7
 TITLE_LENGTH = 60
+MOST_LISTED = 1000
+
+type Rating = Literal["positive", "negative"]
 
 
 class ChatSummary(BaseModel):
     id: str
     title: str
     updated_at: datetime
-
-
-class ChatMessages(BaseModel):
-    messages: list[dict[str, Any]]
+    archived: bool = False
+    pinned: bool = False
+    model: str | None = None
 
 
 def open_store(data_dir: Path) -> ConversationStore:
@@ -45,35 +51,115 @@ def title_of(messages: list[ModelMessage]) -> str:
     return "New chat"
 
 
-def chat_routes(store: ConversationStore) -> APIRouter:
-    router = APIRouter(prefix="/api")
+def summary_of(record: ConversationRecord) -> ChatSummary:
+    kept = record.metadata or {}
+    return ChatSummary(
+        id=record.conversation_id,
+        title=record.title or "New chat",
+        updated_at=record.updated_at,
+        archived=kept.get("archived", False),
+        pinned=kept.get("pinned", False),
+        model=kept.get("model"),
+    )
 
-    @router.get("/chats")
-    async def list_chats() -> list[ChatSummary]:  # pyright: ignore[reportUnusedFunction]
+
+def usage_of(response: ModelResponse) -> dict[str, int]:
+    """In the browser library's names. The input is the whole chat so far."""
+    usage = response.usage
+    return {
+        "inputTokens": usage.input_tokens,
+        "outputTokens": usage.output_tokens,
+        "totalTokens": usage.input_tokens + usage.output_tokens,
+    }
+
+
+def browser_messages(messages: list[ModelMessage]) -> list[UIMessage]:
+    """The messages as the browser saw them live: one per reply, named after its run."""
+    marked = [
+        replace(m, metadata={**(m.metadata or {}), "reply": m.run_id, "usage": usage_of(m)})
+        if isinstance(m, ModelResponse)
+        else m
+        for m in messages
+    ]
+    shown: list[UIMessage] = []
+    for message in VercelAIAdapter.dump_messages(marked, sdk_version=SDK_VERSION):
+        if message.role == "assistant":
+            metadata = cast(dict[str, Any], message.metadata)
+            message.id = metadata.pop("reply") or message.id
+            if shown and shown[-1].id == message.id:
+                # A reply with tool calls is several responses from the model.
+                message.parts = [*shown.pop().parts, StepStartUIPart(), *message.parts]
+        shown.append(message)
+    return shown
+
+
+class Chats:
+    def __init__(self, store: ConversationStore, database: Database) -> None:
+        self.store = store
+        self.database = database
+        self.changing = asyncio.Lock()
+
+    async def listed(self) -> list[ChatSummary]:
         """Most recent first."""
-        return [
-            ChatSummary(
-                id=record.conversation_id,
-                title=record.title or "New chat",
-                updated_at=record.updated_at,
+        records = await self.store.list_conversations(scope=OWNER, limit=MOST_LISTED)
+        return [summary_of(record) for record in records]
+
+    async def summary(self, chat_id: str) -> ChatSummary | None:
+        record = await self.store.read_record(chat_id)
+        return summary_of(record) if record and record.scope == OWNER else None
+
+    async def messages(self, chat_id: str) -> list[ModelMessage] | None:
+        conversation = await self.store.load(chat_id, scope=OWNER)
+        return conversation.messages if conversation else None
+
+    async def save_unfinished(self, chat_id: str, messages: list[ModelMessage]) -> None:
+        """The library saves only completed replies, so this saves the others."""
+        stored = await self.store.load(chat_id, scope=OWNER)
+        conversation = Conversation(messages=messages, conversation_id=chat_id)
+        if stored:
+            conversation.usage, conversation.revision = stored.usage, stored.revision
+        await self.store.save(conversation, scope=OWNER)
+
+    async def after_reply(self, chat_id: str, messages: list[ModelMessage], model: str) -> None:
+        """Name a new chat, and remember which model it uses."""
+        summary = await self.summary(chat_id)
+        record = await self.store.read_record(chat_id)
+        if summary and record and record.title is None:
+            await self.store.update(chat_id, title=title_of(messages), scope=OWNER)
+        if summary and summary.model != model:
+            await self.change(chat_id, {"model": model})
+
+    async def change(
+        self, chat_id: str, kept: dict[str, Any], title: str | None = None
+    ) -> ChatSummary | None:
+        # The store replaces all of these details at once, so two changes must not overlap.
+        async with self.changing:
+            record = await self.store.read_record(chat_id)
+            if record is None or record.scope != OWNER:
+                return None
+            if kept:
+                details = {**(record.metadata or {}), **kept}
+                record = await self.store.update(chat_id, metadata=details, scope=OWNER)
+            if title:
+                record = await self.store.update(chat_id, title=title, scope=OWNER)
+            return summary_of(record)
+
+    async def delete(self, chat_id: str) -> None:
+        await self.store.delete(chat_id, scope=OWNER)
+        with self.database.connect() as connection:
+            connection.execute("DELETE FROM feedback WHERE chat_id = ?", (chat_id,))
+
+    def rate(self, chat_id: str, reply_id: str, rating: Rating) -> None:
+        with self.database.connect() as connection:
+            connection.execute(
+                "INSERT OR REPLACE INTO feedback VALUES (?, ?, ?, ?)",
+                (chat_id, reply_id, rating, time.time()),
             )
-            for record in await store.list_conversations(scope=OWNER, limit=200)
-        ]
 
-    @router.get("/chats/{chat_id}")
-    async def read_chat(chat_id: str) -> ChatMessages:  # pyright: ignore[reportUnusedFunction]
-        conversation = await store.load(chat_id, scope=OWNER)
-        if conversation is None:
-            raise HTTPException(404, "This chat doesn't exist")
-        messages = VercelAIAdapter.dump_messages(conversation.messages, sdk_version=SDK_VERSION)
-        return ChatMessages(
-            messages=[
-                message.model_dump(mode="json", by_alias=True, exclude_none=True)
-                for message in messages
-            ]
-        )
-
-    return router
+    def ratings(self, chat_id: str) -> dict[str, Rating]:
+        with self.database.connect() as connection:
+            query = "SELECT reply_id, rating FROM feedback WHERE chat_id = ?"
+            return dict(connection.execute(query, (chat_id,)).fetchall())
 
 
 async def check_chats(store: ConversationStore) -> int:
@@ -82,7 +168,7 @@ async def check_chats(store: ConversationStore) -> int:
     for record in records:
         conversation = await store.load(record.conversation_id, scope=OWNER)
         assert conversation  # noqa: S101
-        VercelAIAdapter.dump_messages(conversation.messages, sdk_version=SDK_VERSION)
+        browser_messages(conversation.messages)
     return len(records)
 
 

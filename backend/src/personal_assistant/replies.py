@@ -2,20 +2,22 @@
 
 import asyncio
 from collections.abc import AsyncGenerator, AsyncIterable
+from uuid import uuid4
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic_ai import Agent, CancellationToken, capture_run_messages
 from pydantic_ai.agent import AgentRunResult
-from pydantic_ai.conversation import Conversation
-from pydantic_ai.conversation_store import ConversationStore
 from pydantic_ai.exceptions import RunCancelled
 from pydantic_ai.messages import ModelMessage
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter
+from pydantic_ai.ui.vercel_ai.response_types import BaseChunk, MessageMetadataChunk
 from pydantic_ai.usage import UsageLimits
 from starlette.responses import StreamingResponse
 from starlette.types import Receive, Scope, Send
 
-from personal_assistant.chats import OWNER, SDK_VERSION, title_of
+from personal_assistant.chats import OWNER, SDK_VERSION, Chats, usage_of
+from personal_assistant.models import Models, ModelsUnavailable
+from personal_assistant.suggestions import suggest
 
 type Chunk = str | bytes | memoryview
 type Body = AsyncIterable[Chunk]
@@ -27,16 +29,21 @@ NO_REQUEST_LIMIT = UsageLimits(request_limit=None)
 class Reply:
     """One reply. It runs in its own task, so losing the browser can't interrupt saving."""
 
-    def __init__(self, store: ConversationStore) -> None:
-        self.store = store
+    def __init__(self, chats: Chats, model: str) -> None:
+        self.chats = chats
+        self.model = model
+        self.id = str(uuid4())
         self.token = CancellationToken()
         self.chunks: asyncio.Queue[Chunk | None] = asyncio.Queue()
         self.task: asyncio.Task[None] | None = None
         self.saved = False
 
-    async def completed(self, result: AgentRunResult[str]) -> None:
+    async def completed(self, result: AgentRunResult[str]) -> AsyncGenerator[BaseChunk]:
         self.saved = True
-        await self.add_title(result.conversation.conversation_id, result.all_messages())
+        yield MessageMetadataChunk(message_metadata={"usage": usage_of(result.response)})
+        await self.chats.after_reply(
+            result.conversation.conversation_id, result.all_messages(), self.model
+        )
 
     async def cancelled(self, cancelled: RunCancelled) -> None:
         self.saved = True
@@ -44,18 +51,8 @@ class Reply:
             await self.save(chat_id, cancelled.all_messages())
 
     async def save(self, chat_id: str, messages: list[ModelMessage]) -> None:
-        """The library saves only completed replies, so this saves the others."""
-        stored = await self.store.load(chat_id, scope=OWNER)
-        conversation = Conversation(messages=messages, conversation_id=chat_id)
-        if stored:
-            conversation.usage, conversation.revision = stored.usage, stored.revision
-        await self.store.save(conversation, scope=OWNER)
-        await self.add_title(chat_id, messages)
-
-    async def add_title(self, chat_id: str, messages: list[ModelMessage]) -> None:
-        record = await self.store.read_record(chat_id)
-        if record and record.title is None:
-            await self.store.update(chat_id, title=title_of(messages), scope=OWNER)
+        await self.chats.save_unfinished(chat_id, messages)
+        await self.chats.after_reply(chat_id, messages, self.model)
 
     async def run(self, body: Body) -> None:
         try:
@@ -93,18 +90,43 @@ class ReplyResponse(StreamingResponse):
 
 
 class Replies:
-    def __init__(self, store: ConversationStore, agent: Agent) -> None:
-        self.store = store
+    def __init__(self, chats: Chats, agent: Agent, models: Models) -> None:
+        self.chats = chats
         self.agent = agent
+        self.models = models
         self.active: dict[str, Reply] = {}
+        self.suggesting: set[asyncio.Task[list[str]]] = set()
+
+    async def model_for(self, chat_id: str, asked: object) -> str:
+        """The model the owner picked, else the one this chat used last, else the default."""
+        chat = await self.chats.summary(chat_id)
+        wanted = asked or (chat and chat.model) or self.models.default
+        available = {model.name for model in await self.models.available()}
+        if asked and asked not in available:
+            raise HTTPException(422, "This model isn't available")
+        # A chat can remember a model that was removed since.
+        return str(wanted) if wanted in available else self.models.default
 
     async def answer(self, request: Request) -> Response:
-        reply = Reply(self.store)
+        try:
+            body = await request.json()
+            chat_id, asked = str(body["id"]), body.get("model")
+        except ValueError, KeyError, TypeError, AttributeError:
+            raise HTTPException(422, "Not a chat request") from None
+        try:
+            model = await self.model_for(chat_id, asked)
+        except ModelsUnavailable:
+            raise HTTPException(503, "Ollama isn't answering") from None
+        reply = Reply(self.chats, model)
         response = await VercelAIAdapter.dispatch_request(
             request,
             agent=self.agent,
+            model=self.models.open(model),
             sdk_version=SDK_VERSION,
-            conversation_store=self.store,
+            # The browser and the saved chat know the reply by the same name.
+            run_id=reply.id,
+            server_message_id=reply.id,
+            conversation_store=self.chats.store,
             conversation_scope=OWNER,
             allowed_file_url_schemes=frozenset(),
             usage_limits=NO_REQUEST_LIMIT,
@@ -114,20 +136,43 @@ class Replies:
         )
         if not isinstance(response, StreamingResponse):
             return response
-        chat_id = str((await request.json()).get("id"))
+        # The model answers one request at a time, and a reply matters more than suggestions.
+        for task in self.suggesting:
+            task.cancel()
         # One reply per chat, so two never save it at once. It also covers sending again straight
         # after Stop, while the stopped reply is still being saved.
-        while running := self.active.get(chat_id):
-            await running.stop()
+        await self.stop_chat(chat_id)
         self.active[chat_id] = reply
         reply.task = asyncio.create_task(self.run(chat_id, reply, response.body_iterator))
         return ReplyResponse(reply, response)
+
+    async def suggest(self, chat_id: str) -> list[str]:
+        """What the owner might send next, or nothing."""
+        messages = await self.chats.messages(chat_id)
+        if not messages or chat_id in self.active:
+            return []
+        try:
+            model = self.models.open(await self.model_for(chat_id, None))
+        except ModelsUnavailable:
+            return []
+        task = asyncio.create_task(suggest(model, messages))
+        self.suggesting.add(task)
+        try:
+            await asyncio.wait([task])
+            return [] if task.cancelled() else task.result()
+        finally:
+            task.cancel()
+            self.suggesting.discard(task)
 
     async def run(self, chat_id: str, reply: Reply, body: Body) -> None:
         try:
             await reply.run(body)
         finally:
             del self.active[chat_id]
+
+    async def stop_chat(self, chat_id: str) -> None:
+        while running := self.active.get(chat_id):
+            await running.stop()
 
     async def stop(self) -> None:
         """Stop every reply and wait until they are saved."""

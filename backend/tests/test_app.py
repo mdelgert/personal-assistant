@@ -34,5 +34,5 @@ def test_page_is_served_without_hiding_the_api(settings: Settings) -> None:
 
 @pytest.mark.anyio
 async def test_agent_runs_with_a_fake_model() -> None:
-    result = await create_agent(TestModel(custom_output_text="hello")).run("hi")
+    result = await create_agent().run("hi", model=TestModel(custom_output_text="hello"))
     assert result.output == "hello"
