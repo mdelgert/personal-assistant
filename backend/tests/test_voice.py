@@ -23,6 +23,7 @@ from personal_assistant.api import create_app
 from personal_assistant.chats import keep_heard
 from personal_assistant.connectors import Server
 from personal_assistant.settings import Settings
+from personal_assistant.voice import VoiceSession
 
 from .caller import SOCKET_URL, Caller, call
 from .conftest import BASE_URL
@@ -210,12 +211,30 @@ def test_a_stranger_cannot_open_a_conversation(client: TestClient) -> None:
 def test_voice_is_off_without_the_speech_models(settings: Settings, tmp_path: Path) -> None:
     for folder in (None, tmp_path):
         with client_for(create_app(replace(settings, speech_dir=folder))) as client:
-            assert client.get("/api/voice").json() == {"available": False}
+            assert client.get("/api/voice").json()["available"] is False
             with (
                 pytest.raises(WebSocketDisconnect),
                 client.websocket_connect(f"{SOCKET_URL}?id=a", headers={"origin": BASE_URL}),
             ):
                 pass
+
+
+def test_the_chosen_voice_speaks(client: TestClient, speech: FakeSpeech) -> None:
+    preview = client.get("/api/voice/preview/bm_george")
+    assert preview.content.startswith(b"RIFF") and speech.voice == "bm_george"
+    assert client.get("/api/voice/preview/nobody").status_code == 404
+    connecting, voice = call(client, "&voice=bf_emma")
+    with connecting.connection:
+        caller = Caller(client, connecting, voice)
+        caller.ask("Count")
+        caller.wait(lambda: bool(caller.sound))
+        caller.close()
+    assert speech.voice == "bf_emma"
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect(f"{SOCKET_URL}?id=a&voice=nobody", headers={"origin": BASE_URL}),
+    ):
+        pass
 
 
 def test_only_text_that_was_heard_is_kept() -> None:
@@ -236,3 +255,82 @@ def test_only_text_that_was_heard_is_kept() -> None:
     ]
     none = keep_heard(messages, "reply", 0)
     assert [m.parts for m in none if isinstance(m, ModelResponse)] == [before.parts, [call]]
+
+
+def test_the_owners_instructions_come_with_every_message(
+    client: TestClient, talker: Talker, visitor: TestClient
+) -> None:
+    def save(text: str) -> int:
+        return client.put("/api/instructions", json={"text": text}).status_code
+
+    assert save("Use metric units.") == 204
+    assert client.get("/api/instructions").json() == {"text": "Use metric units."}
+    with conversation(client) as caller:
+        caller.say("question")
+        caller.wait(lambda: caller.said)
+        caller.ask(caller.said[0])
+    spoken = str(talker.instructions[0])
+    assert spoken.index("helpful") < spoken.index("Use metric units.") < spoken.index("read aloud")
+    # Without any, only the app's own are left.
+    assert save("  ") == 204
+    with conversation(client) as caller:
+        caller.say("question")
+        caller.wait(lambda: caller.said)
+        caller.ask(caller.said[0])
+    assert "metric" not in str(talker.instructions[1])
+    assert save("x" * 6001) == 422
+    assert client.get("/api/instructions").json() == {"text": ""}
+    assert visitor.get("/api/instructions").status_code == 401
+    assert visitor.put("/api/instructions", json={"text": "x"}).status_code == 401
+
+
+def test_hush_silences_the_reply_but_keeps_all_of_it(
+    client: TestClient, speech: FakeSpeech, talker: Talker
+) -> None:
+    talker.finish.clear()
+    with conversation(client) as caller:
+        caller.say("question")
+        caller.wait(lambda: caller.said)
+        asking = threading.Thread(target=caller.ask, args=(caller.said[0],))
+        asking.start()
+        caller.wait(lambda: caller.sound)
+        caller.message("client-message", {"t": "hush"})
+        caller.wait(lambda: any(m["type"] == "bot-stopped-speaking" for m in caller.messages))
+        spoken = len(speech.spoken)
+        talker.finish.set()
+        asking.join()
+        time.sleep(0.5)
+        assert len(speech.spoken) == spoken < len(SENTENCES)
+        # The next reply is spoken again.
+        caller.ask("And now?")
+        caller.wait(lambda: len(speech.spoken) == spoken + len(SENTENCES))
+    assert saved(client)[:2] == [caller.said[0], "".join(SENTENCES)]
+
+
+def test_the_page_knows_whether_it_may_connect_again(client: TestClient) -> None:
+    def over(caller: Caller) -> bool:
+        return client.get(f"/api/voice/ended/{caller.voice}").json()
+
+    with conversation(client) as lost:
+        pass
+    assert not over(lost)
+    with conversation(client) as first, conversation(client) as second:
+        assert first.ended.wait(10)
+        assert over(first) and not over(second)
+
+
+def test_a_conversation_is_over_before_its_connection_closes(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The page asks at once. Told otherwise, it would take the conversation back."""
+    run = VoiceSession.run
+
+    async def slow_to_clean_up(self: VoiceSession) -> None:
+        await run(self)
+        await asyncio.sleep(1)
+
+    monkeypatch.setattr(VoiceSession, "run", slow_to_clean_up)
+    with conversation(client) as first, conversation(client):
+        assert first.closed.wait(10)
+        assert not first.ended.is_set()
+        assert client.get(f"/api/voice/ended/{first.voice}").json()

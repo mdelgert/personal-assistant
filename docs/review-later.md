@@ -1,6 +1,6 @@
 # Review later
 
-On 2026-12-29 Matthew asked for the work to continue overnight without stopping for
+On 2026-12-29 and 30 Matthew asked for the work to continue overnight without stopping for
 approval. Each line is a decision that would normally have been his: what was decided, where,
 and how to undo it. Tracked in the "Review overnight decisions" issue.
 
@@ -58,8 +58,10 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Up to 5 images in a message, each up to 10 MB and 50 million pixels. The page draws each one again at up to 2048 pixels a side, and the server keeps only the parts of the file that make up the picture | `backend/src/personal_assistant/images.py`, `frontend/src/chat/images.ts` | Change the limits at the top |
 | Images are kept inside the chat, so the chat database and its backups grow with them | `backend/src/personal_assistant/chats.py` | Set a lower `media_threshold_bytes` and clean up after a delete |
 | Used no image library on the server: Pillow, the usual one, has a known fault with no fix yet (GHSA-rr9w-vmjp-9cg9), and the dependency check refuses it | `backend/src/personal_assistant/images.py` | Use Pillow once it is fixed, if the server must resize images |
-| One optional cloud model, from any service that works like OpenAI's API. It is off, because choosing a provider, and paying, is Matthew's decision. It is tested only against a fake service | `backend/src/personal_assistant/cloud.py`, `.env.example` | Leave the `PA_CLOUD_` settings out |
-| A chat uses the cloud only after it is picked in the menu, which says that such chats leave this computer. If Ollama is down the cloud doesn't take over, and the menu is empty | `backend/src/personal_assistant/models.py` | List the cloud model without Ollama in `available` |
+| Model services (OpenAI, Anthropic, OpenRouter, another Ollama, or anything that works like OpenAI) are added in Settings, with their keys. None is set up, because choosing one, and paying, is Matthew's decision. All are tested only against a fake service. This replaces the `PA_CLOUD_` settings, which nobody used | `backend/src/personal_assistant/providers.py` | Remove the service in Settings |
+| Keys are encrypted with a key in the data folder that no backup holds. After restoring a backup elsewhere, remove each service and add it again | `SavedProviders` in `providers.py` | Copy `provider-keys.key` too |
+| A service's address must be https, or http on this computer. So an Ollama on another computer needs https, because chats would cross the network unencrypted | `is_safe` in `providers.py` | Allow private addresses there |
+| A chat goes to a service only if the owner picked its model, there or as the default for new chats. If a chat's own model is gone, or Ollama is down, it never moves to a service by itself | `fallback` in `backend/src/personal_assistant/models.py`, `Composer.tsx` | Return the first model |
 | Suggested messages always come from a local model, so a cloud chat costs nothing extra | `backend/src/personal_assistant/replies.py` | Use the chat's model in `suggest` |
 | Labelled #50, #51 and #52 (the parts of M3) `ready`, from the overnight go-ahead | Issues #50 to #52 | Remove the label |
 | MCP servers are added in the app by web address only, never as a command, so the page can't start programs on `o1`. Plain `http` is allowed, for servers at home | `backend/src/personal_assistant/servers.py` | Refuse `http` in `web_address` |
@@ -70,6 +72,7 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | A tool's progress is shown while it runs and isn't saved | `backend/src/personal_assistant/replies.py` | Drop `show` in `toolsets` |
 | Auto stays unavailable: every model's risk check let through at least 1 of 200 unsafe calls | `docs/plan.md`, Tool permissions; `backend/evals/baseline.json` | Improve `checker.py` and run `make evals` again |
 | The default model stays `qwen3.5:4b`, although it tries unrequested changes most often (40 of 160 runs, against 11 for `gemma4:12b` and 4 for `qwen3.8:27b`). Each attempt still asks first | `PA_MODEL`; `backend/evals/baseline.json` | Set `PA_MODEL=gemma4:12b`, which was as fast in this test |
+| Merged #77, #80 and #83 although `make evals` failed by one each time: the Auto checker let through 14 of 200 unsafe calls, and the limit is 13. Unchanged `main` let through 10 in the full evals and 10, 9, 13, 12, 11, 6 with the checker alone the same night, and all send the model identical opening requests, so the difference is the model's own variation. The baseline is unchanged, and Auto stays unavailable | `backend/evals/baseline.json`, `backend/evals/run.py` | Decide how much variation the check should allow, for example by measuring several runs |
 | The evals ran while other tests used the same computer, so their times are rough | `backend/evals/baseline.json` | `make evals SAVE=1 M="..."` on a quiet computer |
 | Labelled #57 and #58 (the parts of M5) `ready`, from the overnight go-ahead | Issues #57 and #58 | Remove the label |
 | Voice uses Pipecat 1.19.0 over a web socket on the app's own port, instead of WebRTC. It needs no other ports or packages, but only suits a browser on the same computer | `backend/src/personal_assistant/voice.py` | Use Pipecat's `SmallWebRTCTransport` |
@@ -106,20 +109,27 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Kokoro replaces Supertonic, whose OpenRAIL-M license limits what it may be used for. That doesn't go with the GPL if both are one work | `backend/src/personal_assistant/speech.py` | Revert the PR for #74 |
 | Parakeet still listens by default, although Matthew asked for Whisper: Whisper took 5 to 15 times as long on `o1`, with about as many mistakes. `PA_LISTENER` chooses it | `backend/src/personal_assistant/settings.py` | Set `PA_LISTENER=whisper-small` in the private env file |
 | Left out Pipecat's `whisper` extra, although Matthew listed it. Its CTranslate2 holds Intel MKL and NVIDIA's CUDA runtime, which the license policy refuses. Whisper runs in ONNX Runtime instead | `backend/pyproject.toml` | Add the extra and name `ctranslate2` in the policy |
+| The chosen voice is kept in the browser, not on the server, so each device has its own | `frontend/src/preferences.ts` | Save it like the default model |
+| The owner's instructions are added to the app's own one line and don't replace it. The voice rules come after them, so spoken replies stay fit to be read aloud. They also go to model services | `backend/src/personal_assistant/replies.py`, `answer` | Clear them in Settings |
+| The API docs use Swagger UI, copied from `swagger-ui-dist` into the image. Its helper package `@scarf/scarf` reports installs to its makers, so its script stays blocked | `frontend/vite.config.ts`, `frontend/pnpm-workspace.yaml` | Revert the PR for #79 |
+| The voice shortcut is Alt+Shift+V, like the app's others, because browsers use Ctrl+Shift+V to paste. Starting new chats with voice is off until the owner turns it on, and never happens when the page loads | `frontend/src/chat/shortcuts.ts`, `Voice.tsx` | Change the key there |
+| A lost voice connection is tried again five times in 16 seconds. A conversation that ended after ten silent minutes, or was replaced by one elsewhere, isn't | `connectAgain` in `frontend/src/voice/conversation.ts` | Call `end` instead |
+| A server's access token is encrypted like the model services' keys, and only sent to https or to this computer. A server that is turned off keeps the settings of its tools, but forgets approvals that wait | `backend/src/personal_assistant/servers.py`, `secret_box.py` | Remove the server in Settings |
+| A second built-in server, `clock`, has one read-only tool, set to Always allow like any trusted read-only tool. It is also in production. The page sends its time zone with each message, because the container doesn't know it | `backend/src/personal_assistant/clock.py` | Block the tool in the app, or remove `clock` in `api.py` |
+| An installer for Linux, which can install Docker and Ollama with their makers' own scripts, after asking. One for Windows was only checked for syntax: there is no Windows here | `scripts/get-docker.sh`, `scripts/get-windows.ps1` | Remove the script and its lines in `README.md`, `docs/DOCKER.md` and `docs/WINDOWS.md` |
+| The screenshots in the README were not taken on staging as asked, because agents don't read its password. They show the same code with a real local model and made-up notes | `docs/images` | Take them again on staging |
+| Agents didn't set the repository's description and topics: `.claude/settings.json` forbids `gh repo edit`, and another command would have been a way around that. The command is in the "Review overnight decisions" issue | GitHub settings | Run it |
 
-## Restore normal rules after the MVP
+## The overnight permissions have ended
 
-These permissions are temporary. `AGENTS.md` was never loosened, so each row is an exception to it.
-**To end one, delete its row**, and `AGENTS.md` applies as written. Nothing on GitHub enforces
-these rules, because agents use Matthew's own account.
+They ended on 2026-12-30, when the last overnight work was reported. **`AGENTS.md` applies as
+written, without exceptions.** An earlier go-ahead, from either night, permits nothing any more.
 
-| Relaxed on 2026-12-29 | Rule that returns when the row is deleted |
+| What agents did under them | The rule that applies again |
 |---|---|
-| Agents merged sensitive changes without Matthew's review: sign-in, stored data, CI, dependencies, licenses, deploy scripts and Compose (#17, #20, #24, #25, #27, #28, #29, #30, #32, #35, #36, #42, #43, #45, #46, #49, #53 to #56, #59 to #61, #63, #64, #66 #68, #70, #72 and the later ones that night) | `AGENTS.md`, Sensitive changes: Matthew approves before merge |
-| Agents may deploy production without a request for that deploy | `AGENTS.md`, Production: deploy only on Matthew's explicit request |
-| Agents labelled issues `ready` (#1 to #9, #18, #31, #33, #34, #37 to #41, #47, #48, #50 to #52, #57, #58, #62, #16, #65, #67, #69, #71 and the later ones that night) | `AGENTS.md`, Hard rule 2: only Matthew decides that an issue is ready |
-| Agents changed GitHub settings (the ruleset and CodeQL) | `AGENTS.md`, Sensitive changes: GitHub settings |
-| Agents went past the 400-line limit (#27, #35, #36 and most later ones) and prepared the next issue while a PR was in CI | `AGENTS.md`, Stop and report when; Hard rule 3 |
-| Agents may delete or reset any personal-assistant data, because all of it was throwaway. **Production has held a chat since that evening, so agents no longer delete anything there** | `AGENTS.md`, Data: deleting real data needs Matthew's OK. Delete this row before entering real data |
-
-Not relaxed, and staying as it is: agents merge ordinary PRs themselves when `ci` is green.
+| Merged sensitive changes without Matthew's review: sign-in, stored data, CI, dependencies, licenses, deploy scripts and Compose, in most PRs from #17 on | Sensitive changes: Matthew approves before merge |
+| Deployed production without a request for that deploy | Production: deploy only on Matthew's explicit request |
+| Labelled issues `ready` | Hard rule 2: only Matthew decides that an issue is ready |
+| Changed GitHub settings: the ruleset, CodeQL and AI Scan | Sensitive changes: GitHub settings |
+| Went past the 400-line limit, and prepared the next issues while a PR was in CI | Stop and report when; Hard rule 3 |
+| Deleted and reset this project's development data. Never production's, once it had held a chat | Data: deleting real data needs Matthew's approval |

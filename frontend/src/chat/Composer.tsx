@@ -1,5 +1,5 @@
 import { AuiIf, ComposerPrimitive, MessagePrimitive, useAuiState } from "@assistant-ui/react";
-import { ArrowUpIcon, PlusIcon, SquareIcon } from "lucide-react";
+import { ArrowUpIcon, CloudIcon, PlusIcon, SquareIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ComposerAttachments } from "@/components/assistant-ui/elements/attachment.aui";
 import { ContextDisplay } from "@/components/assistant-ui/elements/context-display.aui";
@@ -11,14 +11,19 @@ import { VoiceBar, VoiceButton } from "./Voice";
 const iconButtonClass =
   "text-muted-foreground hover:text-foreground rounded-control grid size-7 shrink-0 place-items-center transition-colors disabled:opacity-40";
 
-/** The model picked here, else the one this chat used last, else the server's default. */
+/**
+ * The model picked here, else the one this chat used last, else the default for new chats. If that
+ * one is gone, a model on this computer: a chat never moves to the cloud by itself.
+ */
 function useModel() {
   const models = useModels();
   const chat = useAuiState((s) => s.threadListItem.id);
   const saved = useAuiState((s) => s.threadListItem.custom?.model);
   const [picked, setPicked] = useState<Record<string, string>>({});
+  const wanted = picked[chat] ?? saved;
   const model =
-    models.find((each) => each.name === (picked[chat] ?? saved)) ?? (models[0] || undefined);
+    models.find((each) => (wanted ? each.name === wanted : each.default)) ??
+    models.find((each) => !each.cloud);
   const pick = (name: string) => setPicked((before) => ({ ...before, [chat]: name }));
   return { models, model, pick };
 }
@@ -110,6 +115,12 @@ export function Composer() {
           </div>
         </div>
       </ComposerPrimitive.AttachmentDropzone>
+      {model?.cloud && (
+        <p className="text-muted-foreground mt-2 flex items-center justify-center gap-1.5 text-xs">
+          <CloudIcon className="size-3.5" />
+          This model is not on this computer. What you send goes to {model.name.split("/")[0]}.
+        </p>
+      )}
     </ComposerPrimitive.Root>
   );
 }

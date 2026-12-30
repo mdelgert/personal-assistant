@@ -1,4 +1,4 @@
-"""The models the owner can pick for a chat: those Ollama has here, and perhaps one in the cloud."""
+"""The models the owner can pick for a chat: those Ollama has here, and those of added services."""
 
 from abc import ABC, abstractmethod
 from typing import Any
@@ -6,9 +6,11 @@ from typing import Any
 import httpx2
 from pydantic import BaseModel
 from pydantic_ai.models import Model
+from pydantic_ai.providers.ollama import OllamaProvider
 
 from personal_assistant.agent import ollama_model
-from personal_assistant.cloud import Cloud, cloud_model
+from personal_assistant.preferences import Preferences
+from personal_assistant.providers import SavedProviders, service_model
 
 
 class ModelInfo(BaseModel):
@@ -19,6 +21,8 @@ class ModelInfo(BaseModel):
     """Whether it can see pictures."""
     cloud: bool = False
     """Whether chats with it leave this computer."""
+    default: bool = False
+    """Whether new chats start with it."""
 
 
 class ModelsUnavailable(Exception):
@@ -35,24 +39,14 @@ class Models(ABC):
     @abstractmethod
     def open(self, name: str) -> Model: ...
 
-    async def listed(self) -> list[ModelInfo]:
-        """The default first, then by name. The page starts with the first, so never the cloud's."""
-        return sorted(
-            await self.available(), key=lambda m: (m.cloud, m.name != self.default, m.name)
-        )
-
 
 class OllamaModels(Models):
-    def __init__(
-        self, default: str, url: str, transport: Any = None, cloud: Cloud | None = None
-    ) -> None:
+    def __init__(self, default: str, url: str, transport: Any = None) -> None:
         super().__init__(default)
         self.url = url
         self.client = httpx2.AsyncClient(
             base_url=url.removesuffix("/").removesuffix("/v1"), timeout=5, transport=transport
         )
-        self.cloud = cloud
-        self.cloud_client = httpx2.AsyncClient(transport=transport) if transport else None
         self.loaded: dict[str, int] = {}
 
     async def available(self) -> list[ModelInfo]:
@@ -62,7 +56,7 @@ class OllamaModels(Models):
             # Ollama gives a model less context than it supports, to fit the graphics card, and
             # says how much only while the model is loaded.
             self.loaded |= {m["name"]: m["context_length"] for m in running}
-            local = [
+            return [
                 ModelInfo(
                     name=m["name"],
                     context=self.loaded.get(m["name"]) or m["details"].get("context_length") or 0,
@@ -73,11 +67,61 @@ class OllamaModels(Models):
             ]
         except (httpx2.HTTPError, KeyError, TypeError, ValueError) as error:
             raise ModelsUnavailable from error
-        if not self.cloud:
-            return local
-        return [*local, ModelInfo(name=self.cloud.name, context=0, images=True, cloud=True)]
 
     def open(self, name: str) -> Model:
-        if self.cloud and name == self.cloud.name:
-            return cloud_model(self.cloud, self.cloud_client)
-        return ollama_model(name, self.url)
+        return ollama_model(name, OllamaProvider(base_url=self.url))
+
+
+class AllModels:
+    """Those on this computer, and those the owner chose from services.
+
+    A service's models are named after it, such as openrouter/some-model.
+    """
+
+    def __init__(
+        self,
+        local: Models,
+        saved: SavedProviders,
+        preferences: Preferences,
+        transport: Any = None,
+    ) -> None:
+        self.local = local
+        self.saved = saved
+        self.preferences = preferences
+        self.client = httpx2.AsyncClient(timeout=600, transport=transport)
+
+    @property
+    def default(self) -> str:
+        """For new chats."""
+        return self.preferences.get("model") or self.local.default
+
+    async def available(self) -> list[ModelInfo]:
+        """The default first, then those on this computer, then by name."""
+        added = [
+            ModelInfo(name=f"{each.name}/{model}", context=0, images=True, cloud=not each.local)
+            for each in self.saved.all()
+            for model in each.models
+        ]
+        try:
+            models = [*await self.local.available(), *added]
+        except ModelsUnavailable:
+            if not added:
+                raise
+            models = added
+        default = self.default
+        for model in models:
+            model.default = model.name == default
+        return sorted(models, key=lambda m: (not m.default, m.cloud, m.name))
+
+    def open(self, name: str) -> Model:
+        # Ollama's own names can hold a slash too.
+        service, _, model = name.partition("/")
+        for each in self.saved.all():
+            if each.name == service and model in each.models:
+                return service_model(each, model, self.client)
+        return self.local.open(name)
+
+
+def fallback(models: list[ModelInfo], new_chat: bool) -> ModelInfo | None:
+    """For a chat whose own model is gone. It never moves to the cloud without the owner."""
+    return next((m for m in models if (new_chat and m.default) or not m.cloud), None)

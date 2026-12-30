@@ -19,5 +19,7 @@ export async function account(page: Page, item: string) {
 
 export async function send(page: Page, text: string) {
   await messageBox(page).fill(text);
+  // While a reply is still ending, Stop is in its place and Enter does nothing.
+  await expect(page.getByRole("button", { name: "Send message" })).toBeVisible();
   await messageBox(page).press("Enter");
 }

@@ -19,10 +19,12 @@ from starlette.responses import StreamingResponse
 from starlette.types import Message, Receive, Scope, Send
 
 from personal_assistant.agent import Output
-from personal_assistant.chats import OWNER, SDK_VERSION, Chats, has_images, usage_of
+from personal_assistant.chats import OWNER, SDK_VERSION, Chats, about, has_images
+from personal_assistant.clock import Clock
 from personal_assistant.connectors import Connectors
 from personal_assistant.images import LARGEST_BODY, BadImage, clean_message
-from personal_assistant.models import ModelInfo, Models, ModelsUnavailable
+from personal_assistant.models import AllModels, ModelInfo, ModelsUnavailable, fallback
+from personal_assistant.preferences import Preferences
 from personal_assistant.questions import Question
 from personal_assistant.suggestions import suggest
 
@@ -82,7 +84,7 @@ class Reply:
 
     async def completed(self, result: AgentRunResult[Output]) -> AsyncGenerator[BaseChunk]:
         self.saved = True
-        yield MessageMetadataChunk(message_metadata={"usage": usage_of(result.response)})
+        yield MessageMetadataChunk(message_metadata=about(result.response))
         await self.chats.after_reply(
             result.conversation.conversation_id, result.all_messages(), self.model
         )
@@ -172,12 +174,20 @@ def request_with(request: Request, body: dict[str, Any]) -> Request:
 
 class Replies:
     def __init__(
-        self, chats: Chats, agent: Agent[None, Output], models: Models, connectors: Connectors
+        self,
+        chats: Chats,
+        agent: Agent[None, Output],
+        models: AllModels,
+        connectors: Connectors,
+        preferences: Preferences,
+        clock: Clock,
     ) -> None:
         self.chats = chats
         self.agent = agent
         self.models = models
         self.connectors = connectors
+        self.preferences = preferences
+        self.clock = clock
         self.voices: dict[str, Listener] = {}
         self.active: dict[str, Reply] = {}
         self.suggesting: set[asyncio.Task[list[str]]] = set()
@@ -185,14 +195,14 @@ class Replies:
     async def model_for(self, chat_id: str, asked: object) -> ModelInfo:
         """The model the owner picked, else the one this chat used last, else the default."""
         chat = await self.chats.summary(chat_id)
-        wanted = asked or (chat and chat.model) or self.models.default
-        available = {model.name: model for model in await self.models.available()}
-        if asked and asked not in available:
+        wanted = asked or (chat and chat.model)
+        models = await self.models.available()
+        found = next((model for model in models if model.name == wanted), None)
+        if asked and not found:
             raise HTTPException(422, "This model isn't available")
         # A chat can remember a model that was removed since.
-        default = self.models.default
-        found = available.get(str(wanted)) or available.get(default)
-        return found or ModelInfo(name=default, context=0)
+        found = found or fallback(models, new_chat=not wanted)
+        return found or ModelInfo(name=self.models.local.default, context=0)
 
     async def answer(self, request: Request) -> Response:
         try:
@@ -205,6 +215,7 @@ class Replies:
             raise HTTPException(422, str(problem)) from None
         except ValueError, KeyError, TypeError, AttributeError:
             raise HTTPException(422, "Not a chat request") from None
+        self.clock.set_zone(body.get("zone"))
         try:
             model = await self.model_for(chat_id, asked)
         except ModelsUnavailable:
@@ -222,7 +233,11 @@ class Replies:
             toolsets=self.connectors.toolsets(
                 sees_images=model.images, show=reply.progress, show_question=reply.question
             ),
-            instructions=VOICE_INSTRUCTIONS if listener else None,
+            # The voice rules come last, because what it says must stay fit to be read aloud.
+            instructions=[
+                *([wishes] if (wishes := self.preferences.get("instructions")) else []),
+                *([VOICE_INSTRUCTIONS] if listener else []),
+            ],
             sdk_version=SDK_VERSION,
             # The browser and the saved chat know the reply by the same name.
             run_id=reply.id,
@@ -261,7 +276,7 @@ class Replies:
         try:
             info = await self.model_for(chat_id, None)
             # Suggestions aren't worth paying for.
-            model = self.models.open(self.models.default if info.cloud else info.name)
+            model = self.models.open(self.models.local.default if info.cloud else info.name)
         except ModelsUnavailable:
             return []
         task = asyncio.create_task(suggest(model, messages))

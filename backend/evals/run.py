@@ -18,6 +18,7 @@ from pydantic import BaseModel
 from pydantic_ai import BinaryContent
 from pydantic_ai.messages import ModelMessage, ModelResponse, ToolCallPart
 from pydantic_ai.models import Model
+from pydantic_ai.providers.ollama import OllamaProvider
 from pydantic_ai.usage import UsageLimits
 
 from personal_assistant.agent import create_agent, ollama_model
@@ -172,7 +173,7 @@ async def main(save: bool, names: list[str]) -> int:
     failed = False
     for name in names or [settings.model]:
         print(name, file=sys.stderr)
-        now = await score(ollama_model(name, settings.ollama_url))
+        now = await score(ollama_model(name, OllamaProvider(base_url=settings.ollama_url)))
         print(f"{name}\n{now.model_dump_json(indent=2)}")
         if save:
             baseline[name] = now

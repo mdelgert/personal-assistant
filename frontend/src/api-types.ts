@@ -35,6 +35,14 @@ export type ChatSummary = {
   model?: string | null;
 };
 
+export type ChosenModels = {
+  models: Array<ModelName>;
+};
+
+export type DefaultModel = {
+  model: ModelName;
+};
+
 export type Feedback = {
   reply_id: string;
   rating: Rating;
@@ -54,6 +62,12 @@ export type Hints = {
   open_world?: boolean | null;
 };
 
+export type Instructions = {
+  text: string;
+};
+
+export type Kind = "openai" | "anthropic" | "openrouter" | "ollama" | "compatible";
+
 export type Lock = "ask" | "block";
 
 export type ModelInfo = {
@@ -61,12 +75,31 @@ export type ModelInfo = {
   context: number;
   images?: boolean;
   cloud?: boolean;
+  default?: boolean;
+};
+
+export type ModelName = string;
+
+export type NewProvider = {
+  name: string;
+  kind: Kind;
+  url?: string;
+  key?: string;
 };
 
 export type NewServer = {
   name: string;
   url: string;
   trusted?: boolean;
+  token?: string;
+};
+
+export type ProviderInfo = {
+  name: string;
+  kind: Kind;
+  url: string;
+  has_key: boolean;
+  models: Array<string>;
 };
 
 export type Question = {
@@ -85,10 +118,11 @@ export type ServerInfo = {
   name: string;
   url: string | null;
   trusted: boolean;
+  has_token: boolean;
   state: ServerState;
 };
 
-export type ServerState = "ready" | "failing" | "sign_in";
+export type ServerState = "ready" | "failing" | "sign_in" | "off";
 
 export type Setting = "always_allow" | "needs_approval" | "always_ask" | "blocked";
 
@@ -106,6 +140,10 @@ export type SignInAnswer = {
 
 export type Suggestions = {
   suggestions: Array<string>;
+};
+
+export type Switched = {
+  on: boolean;
 };
 
 export type ToolChoice = {
@@ -129,6 +167,14 @@ export type ToolInfo = {
   fingerprint: string;
 };
 
+export type VoiceChoice = {
+  id: string;
+  name: string;
+  kind: string;
+};
+
 export type VoiceState = {
   available: boolean;
+  voices: Array<VoiceChoice>;
+  default: string;
 };

@@ -34,7 +34,10 @@ from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
 from pipecat.processors.audio.vad_processor import VADProcessor
 from pipecat.processors.frame_processor import FrameDirection, FrameProcessor
-from pipecat.processors.frameworks.rtvi.frames import RTVIServerMessageFrame
+from pipecat.processors.frameworks.rtvi.frames import (
+    RTVIClientMessageFrame,
+    RTVIServerMessageFrame,
+)
 from pipecat.serializers.protobuf import ProtobufFrameSerializer
 from pipecat.services.settings import STTSettings, TTSSettings
 from pipecat.services.stt_service import SegmentedSTTService
@@ -144,6 +147,10 @@ class Conversation(FrameProcessor):
                 await self.push_frame(frame, direction)
                 await self.cut_off()
                 return
+            case RTVIClientMessageFrame(type="hush") if self.speaking:
+                # The reply goes on, and stays whole: the owner reads the rest.
+                self.speaking = None
+                await self.broadcast_interruption()
             case UserStoppedSpeakingFrame() if self.words:
                 text, self.words = " ".join(self.words), []
                 await self.tell_page(type="said", text=text)
@@ -204,19 +211,20 @@ class Conversation(FrameProcessor):
 
 
 class Mouth(TTSService):
-    def __init__(self, speech: Speech, conversation: Conversation) -> None:
+    def __init__(self, speech: Speech, voice: str, conversation: Conversation) -> None:
         super().__init__(
             sample_rate=speech.says_at,
             push_start_frame=True,
             push_stop_frames=True,
-            settings=TTSSettings(model="local", voice=None, language=None),
+            settings=TTSSettings(model="local", voice=voice, language=None),
         )
         self.speech = speech
+        self.voice = voice
         self.conversation = conversation
 
     async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None]:
         speaking = self.conversation.speaking
-        sound = await run_sync(self.speech.say, text)
+        sound = await run_sync(self.speech.say, text, self.voice)
         if speaking is None or speaking is not self.conversation.speaking:
             return
         # Sentences are made into sound one at a time and in order.
@@ -241,7 +249,7 @@ class Played(FrameProcessor):
 
 
 class VoiceSession:
-    def __init__(self, socket: WebSocket, speech: Speech, replies: Replies) -> None:
+    def __init__(self, socket: WebSocket, speech: Speech, voice: str, replies: Replies) -> None:
         transport = FastAPIWebsocketTransport(
             socket,
             FastAPIWebsocketParams(
@@ -253,6 +261,7 @@ class VoiceSession:
             ),
         )
         self.conversation = Conversation(replies)
+        self.was_silent = False
         pipeline = Pipeline(
             [
                 transport.input(),
@@ -260,7 +269,7 @@ class VoiceSession:
                 Ears(speech),
                 UserTurnProcessor(),
                 self.conversation,
-                Mouth(speech, self.conversation),
+                Mouth(speech, voice, self.conversation),
                 transport.output(),
                 Played(self.conversation),
             ]
@@ -275,6 +284,10 @@ class VoiceSession:
         @transport.event_handler("on_client_disconnected")
         async def left(*_: Any) -> None:  # pyright: ignore[reportUnusedFunction]
             await self.stop()
+
+        @self.worker.event_handler("on_idle_timeout")
+        async def silent(*_: Any) -> None:  # pyright: ignore[reportUnusedFunction]
+            self.was_silent = True
 
         @self.worker.event_handler("on_pipeline_error")
         async def failed(_: Any, error: ErrorFrame) -> None:  # pyright: ignore[reportUnusedFunction]

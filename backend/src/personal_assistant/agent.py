@@ -18,11 +18,11 @@ def create_agent() -> Agent[None, Output]:
     return Agent(instructions=INSTRUCTIONS, output_type=[str, DeferredToolRequests])
 
 
-def ollama_model(name: str, url: str) -> Model:
+def ollama_model(name: str, provider: OllamaProvider) -> Model:
     # Small models think at length about simple questions, which delays every reply. The library's
     # general `thinking=False` setting has no effect on Ollama.
     return OllamaModel(
         name,
-        provider=OllamaProvider(base_url=url),
+        provider=provider,
         settings=OpenAIChatModelSettings(openai_reasoning_effort="none"),
     )

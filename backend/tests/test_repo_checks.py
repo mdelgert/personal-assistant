@@ -45,6 +45,11 @@ def test_unpinned_images_fail(image: str) -> None:
     assert compose_problems(f"services:\n  a:\n    image: {image}\n")
 
 
+def test_a_long_image_name_is_refused() -> None:
+    """A careless pattern would try every way to divide it, and never finish."""
+    assert dockerfile_problems(f"FROM {'!/' * 60}\n")
+
+
 def test_pinned_images_and_stages_pass() -> None:
     assert not dockerfile_problems(
         f"FROM r.io/a/node:26.1@{DIGEST} AS x\nFROM x\nCOPY --from=x /a /b\n"
@@ -84,6 +89,14 @@ def test_page_that_loads_a_remote_file_fails(tmp_path: Path) -> None:
     assert offline_problems(tmp_path)
     page.write_text('<script src="/a.js"></script>')
     assert not offline_problems(tmp_path)
+
+
+def test_hosts_reviewed_for_one_library_are_new_elsewhere(tmp_path: Path) -> None:
+    text = 'open("https://twitter.com/someone")'
+    (tmp_path / "swagger-ui-bundle.js").write_text(text)
+    assert not offline_problems(tmp_path)
+    (tmp_path / "index.js").write_text(text)
+    assert offline_problems(tmp_path)
 
 
 @pytest.mark.parametrize(

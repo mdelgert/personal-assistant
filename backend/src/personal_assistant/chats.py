@@ -117,22 +117,27 @@ def keep_heard(messages: list[ModelMessage], reply_id: str, heard: int) -> list[
     return kept
 
 
-def usage_of(response: ModelResponse) -> dict[str, int]:
+def about(message: ModelMessage) -> dict[str, Any]:
     """In the browser library's names. The input is the whole chat so far."""
-    usage = response.usage
+    if isinstance(message, ModelRequest):
+        return {"custom": {"at": message.timestamp.isoformat()}} if message.timestamp else {}
+    usage = message.usage
     return {
-        "inputTokens": usage.input_tokens,
-        "outputTokens": usage.output_tokens,
-        "totalTokens": usage.input_tokens + usage.output_tokens,
+        "usage": {
+            "inputTokens": usage.input_tokens,
+            "outputTokens": usage.output_tokens,
+            "totalTokens": usage.input_tokens + usage.output_tokens,
+        },
+        "custom": {"at": message.timestamp.isoformat(), "model": message.model_name},
     }
 
 
 def browser_messages(messages: list[ModelMessage]) -> list[UIMessage]:
     """The messages as the browser saw them live: one per reply, named after its run."""
     marked = [
-        replace(m, metadata={**(m.metadata or {}), "reply": m.run_id, "usage": usage_of(m)})
+        replace(m, metadata={**(m.metadata or {}), "reply": m.run_id, **about(m)})
         if isinstance(m, ModelResponse)
-        else m
+        else replace(m, metadata={**(m.metadata or {}), **about(m)})
         for m in messages
     ]
     shown: list[UIMessage] = []

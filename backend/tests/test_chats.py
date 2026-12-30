@@ -130,6 +130,10 @@ def test_reply_has_the_same_id_and_usage_live_and_after_a_reload(client: TestCli
     assert reply["id"] == start
     assert metadata["usage"]["totalTokens"] > metadata["usage"]["outputTokens"] > 0
     assert reply["metadata"]["usage"] == metadata["usage"]
+    assert reply["metadata"]["custom"] == metadata["custom"]
+    assert reply["metadata"]["custom"]["model"].startswith("function:")
+    asked = messages(client)[0]["metadata"]["custom"]["at"]
+    assert asked <= reply["metadata"]["custom"]["at"]
 
 
 def test_feedback_is_kept(client: TestClient) -> None:
@@ -206,7 +210,7 @@ def test_ollama_models_are_listed_with_the_context_in_use() -> None:
     expected = [ModelInfo(name="z", context=9000), ModelInfo(name="a", context=100)]
     # Ollama unloads a model after a few minutes. Its context is still known.
     for _ in range(2):
-        assert asyncio.run(models.listed()) == expected
+        assert asyncio.run(models.available()) == expected
 
 
 @pytest.mark.parametrize("answer", [httpx2.Response(500), httpx2.Response(200, json={})])

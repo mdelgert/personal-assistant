@@ -56,6 +56,10 @@ export function Shell({ onSignOut }: { onSignOut: (() => void) | undefined }): R
       } else requestAnimationFrame(focusComposer);
       return;
     }
+    if (command === "voice") {
+      rootRef.current?.querySelector<HTMLButtonElement>("[data-voice-button]")?.click();
+      return;
+    }
     const state = aui.threads.getState();
     const item = state.threadItems.find((item) => item.id === state.mainThreadId);
     if (command === "rename") {

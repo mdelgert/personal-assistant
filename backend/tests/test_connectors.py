@@ -33,7 +33,8 @@ async def obedient(
     asked = [str(part.content) for part in last.parts if isinstance(part, UserPromptPart)]
     if asked and " " in asked[0]:
         name, arguments = asked[0].split(" ", 1)
-        yield {0: DeltaToolCall(f"notes_{name}", arguments, tool_call_id=str(uuid4()))}
+        full = name if name.startswith("clock_") else f"notes_{name}"
+        yield {0: DeltaToolCall(full, arguments, tool_call_id=str(uuid4()))}
     else:
         yield " ".join(results) or "Hello"
 
@@ -77,9 +78,9 @@ def tools(client: TestClient) -> dict[str, dict[str, Any]]:
     return {tool["name"]: tool for tool in client.get("/api/tools").json()}
 
 
-def wait_for_tools(client: TestClient) -> None:
+def wait_for_tools(client: TestClient, name: str = "read_note") -> None:
     for _ in range(500):
-        if tools(client):
+        if name in tools(client):
             return
         time.sleep(0.01)
     raise AssertionError("The server's tools never arrived")
@@ -318,7 +319,7 @@ def test_the_built_in_server_runs_as_its_own_process(settings: Settings) -> None
     models = FakeModels({"first": FunctionModel(stream_function=obedient)})
     with client_for(create_app(settings, models)) as client:
         wait_for_tools(client)
-        assert len(tools(client)) == 8
+        assert len(tools(client)) == 9
         ask(client, SAVE)
         answer(client, approved=True)
         assert "new" in json.loads((settings.data_dir / "test-notes.json").read_text())

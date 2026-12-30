@@ -58,6 +58,8 @@ class Caller:
         self.waiting = b""
         self.lock = threading.Lock()
         self.over = threading.Event()
+        self.closed = threading.Event()
+        """The server closed the connection. It may still be cleaning up, until `ended`."""
         self.threads = [
             threading.Thread(target=run, daemon=True) for run in (self.send, self.receive)
         ]
@@ -92,6 +94,7 @@ class Caller:
             except ClosedResourceError, EndOfStream, CancelledError:
                 return
             if message["type"] != "websocket.send":
+                self.closed.set()
                 return
             frame = protocol.Frame.FromString(message["bytes"])
             if frame.WhichOneof("frame") == "audio":
@@ -135,9 +138,9 @@ class Caller:
         assert self.ended.wait(10)
 
 
-def call(client: TestClient) -> tuple[Call, str]:
+def call(client: TestClient, more: str = "") -> tuple[Call, str]:
     voice = str(uuid4())
-    address = f"{SOCKET_URL}?id={voice}"
+    address = f"{SOCKET_URL}?id={voice}{more}"
     connection = client.websocket_connect(address, headers={"origin": BASE_URL})
     app, ended = connection.app, threading.Event()
 

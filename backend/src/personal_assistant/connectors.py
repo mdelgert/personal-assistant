@@ -6,7 +6,7 @@ import re
 import sys
 from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager, suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 from pathlib import Path
 from typing import Any
@@ -68,6 +68,8 @@ class Server:
     url: str | None = None
     """Where it is, for a server the owner added. Built-in servers have none."""
     auth: UserAuth | None = None
+    has_token: bool = False
+    enabled: bool = True
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-z0-9-]{1,20}", self.name):
@@ -101,11 +103,25 @@ def notes(folder: Path) -> Server:
     return Server("notes", trusted=True, connect=connect)
 
 
-def web(name: str, url: str, auth: UserAuth, *, trusted: bool) -> Server:
-    def connect() -> ClientTransport:
-        return StreamableHttpTransport(url, auth=auth, max_sse_event_size=LARGEST_ANSWER)
+def web(
+    name: str,
+    url: str,
+    auth: UserAuth,
+    *,
+    trusted: bool,
+    token: str | None = None,
+    enabled: bool = True,
+) -> Server:
+    """With a token, the owner never signs in."""
 
-    return Server(name, trusted, connect, url, auth)
+    def connect() -> ClientTransport:
+        if token is None:
+            return StreamableHttpTransport(url, auth=auth, max_sse_event_size=LARGEST_ANSWER)
+        headers = {"Authorization": f"Bearer {token}"}
+        return StreamableHttpTransport(url, headers=headers, max_sse_event_size=LARGEST_ANSWER)
+
+    signs_in = auth if token is None else None
+    return Server(name, trusted, connect, url, signs_in, token is not None, enabled)
 
 
 def definition_of(tool: McpTool) -> Definition:
@@ -147,23 +163,35 @@ class Connectors:
 
     def remove(self, name: str) -> None:
         """Forget the server, its tools and any approvals that wait for them."""
+        self.forget_answers(name)
         del self.servers[name]
+        self.tools.forget(name)
+
+    def switch(self, server: Server, on: bool) -> Server:
+        """Off, it has no tools and is never contacted, but their settings are kept."""
+        self.forget_answers(server.name)
+        # A call that is under way holds the old one, and stops when it sees that.
+        self.servers[server.name] = switched = replace(server, enabled=on)
+        return switched
+
+    def forget_answers(self, name: str) -> None:
         self.offered.pop(name, None)
         self.failing.discard(name)
         self.locked.pop(name, None)
-        self.tools.forget(name)
         self.approvals.forget_server(name)
 
     async def ask(self, server: Server, session: MCPToolset[None]) -> dict[str, Definition]:
         found = [definition_of(tool) for tool in await session.list_tools()]
         if self.servers.get(server.name) is not server:
-            raise ToolFailed("The owner removed this server, so nothing was done.")
+            raise ToolFailed("The owner removed this server or turned it off, so nothing was done.")
         self.tools.learn(server.name, found, trusted=server.trusted)
         self.offered[server.name] = found
         return {definition.name: definition for definition in found}
 
     async def check(self, server: Server) -> bool:
         """Ask one server for its tools. Whether it answered."""
+        if not server.enabled:
+            return True
         try:
             async with server.session() as session:
                 await self.ask(server, session)
