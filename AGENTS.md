@@ -3,8 +3,6 @@
 Matthew's instructions for a task win over this file. This repository is public.
 The plan is in `docs/plan.md`; milestones are in `docs/milestones.md`.
 
-Not built yet: `make evals` (M1b).
-
 ## Hard rules
 1. All coding requests go through Dev Bot, which never writes code. Only Dev Bot
    starts an implementation thread. Any other thread: send it there and stop.
@@ -54,8 +52,8 @@ Tests run in the prebuilt test container. Do not install test tools on the host.
 - Before pushing, run `make check` once.
 - Before merge, the full suite must pass in CI: `make check`, all browser tests,
   the production image test and the dependency audit.
-- From M1b, when it is built: run `make evals` if a model, instructions, tool
-  description, permission rule or agent library changed.
+- Run `make evals` if a model, instructions, tool description, permission rule
+  or agent library changed.
 - A bug fix needs a test that fails without it. Add tests for realistic failures,
   not to raise a count. Never retry a flaky test into passing: fix it or report it.
 - Report the command and its result, not just "tests pass".
