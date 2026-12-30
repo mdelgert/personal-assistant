@@ -1,7 +1,10 @@
 import {
   type AppendMessage,
+  type Attachment,
   type AttachmentAdapter,
+  type CompleteAttachment,
   CompositeAttachmentAdapter,
+  type PendingAttachment,
   SimpleTextAttachmentAdapter,
 } from "@assistant-ui/react";
 import type { FileUIPart, TextUIPart } from "ai";
@@ -127,6 +130,18 @@ export const useAttachments = () =>
     },
     () => (sees ? allAttachments : textAttachments),
   );
+
+/** The files that can go with a message now. The others stay in the message box. */
+export async function readyToSend(waiting: readonly Attachment[]): Promise<CompleteAttachment[]> {
+  const ready = await Promise.all(
+    waiting.map(async (attachment) => {
+      if (attachment.status.type === "complete") return attachment as CompleteAttachment;
+      if (attachment.type === "image" && !sees) return undefined;
+      return allAttachments.send(attachment as PendingAttachment).catch(() => undefined);
+    }),
+  );
+  return ready.filter((attachment) => attachment !== undefined);
+}
 
 /** The text and files of a message, in the form the AI SDK sends. */
 export function partsOf({ content, attachments = [] }: AppendMessage): (TextUIPart | FileUIPart)[] {

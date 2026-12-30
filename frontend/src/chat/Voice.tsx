@@ -7,6 +7,7 @@ import { cn } from "@/lib/utils";
 import { read } from "../api";
 import type { ChatMessages } from "../api-types";
 import { conversation } from "../voice/conversation";
+import { readyToSend } from "./attachments";
 import { path } from "./runtime";
 import { onSpeechChange, voiceState } from "./speech";
 import { useStartWithVoice } from "./useStartWithVoice";
@@ -23,7 +24,16 @@ function useSpokenMessages() {
     conversation.attach(async (message) => {
       if (message.type === "said") {
         if (aui.thread.getState().isRunning) aui.thread.cancelRun();
-        aui.thread.append(message.text);
+        // The files in the message box go along. Text typed there stays.
+        const waiting = () => aui.composer.getState().attachments;
+        const files = (await readyToSend(waiting())).filter(({ id }) =>
+          waiting().some((each) => each.id === id),
+        );
+        for (const { id } of files) void aui.composer.attachment({ id }).remove();
+        aui.thread.append({
+          content: [{ type: "text", text: message.text }],
+          attachments: files,
+        });
       } else if (chat && aui.threadListItem.getState().remoteId === message.chat) {
         // The server kept only the part of the reply that was heard.
         await chat.stop();

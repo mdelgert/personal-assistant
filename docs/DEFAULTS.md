@@ -70,8 +70,8 @@ first unless you set its tool to Always allow.
 |---|---|---|---|---|
 | Text files | 256 KB each, 10 in a message | [`texts.py:7`](../backend/src/personal_assistant/texts.py#L7) | Code only | Code |
 | Images | 10 MB each, 5 in a message, 50 million pixels | [`images.py:16`](../backend/src/personal_assistant/images.py#L16) | Code only | Code |
-| The same limits in the page | 10 MB and 256 KB. Images are drawn again at up to 2048 pixels | [`attachments.ts:11`](../frontend/src/chat/attachments.ts#L11) | Code only | Code |
-| Which files count as text | By ending, such as `.md`, `.csv` and `.py` | [`attachments.ts:74`](../frontend/src/chat/attachments.ts#L74) | Code only | Code |
+| The same limits in the page | 10 MB and 256 KB. Images are drawn again at up to 2048 pixels | [`attachments.ts:14`](../frontend/src/chat/attachments.ts#L14) | Code only | Code |
+| Which files count as text | By ending, such as `.md`, `.csv` and `.py` | [`attachments.ts:77`](../frontend/src/chat/attachments.ts#L77) | Code only | Code |
 
 ### Voice
 

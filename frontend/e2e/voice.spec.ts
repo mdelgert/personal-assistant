@@ -98,6 +98,42 @@ test("talking over a reply silences it and keeps only what was heard", async ({ 
   await expect(first).toHaveText(kept);
 });
 
+test("files in the message box go with what is said, and typed text stays", async ({ page }) => {
+  await page.addInitScript(fakeMicrophone);
+  await open(page);
+  const add = async (name: string, mimeType: string, buffer: Buffer) => {
+    const chooser = page.waitForEvent("filechooser");
+    await button(page, "Add files").click();
+    await (await chooser).setFiles({ name, mimeType, buffer });
+  };
+  const pixel =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  await add("notes.md", "text/markdown", Buffer.from("The code is blue."));
+  await add("dot.png", "image/png", Buffer.from(pixel, "base64"));
+  await add("broken.png", "image/png", Buffer.from("not a picture"));
+  await expect(page.getByLabel("Preview broken.png, upload failed")).toBeVisible();
+  await messageBox(page).fill("Not yet");
+  await start(page);
+  const asked = page.waitForRequest("**/api/chat");
+  await say(page, "question");
+  const { parts } = (await asked).postDataJSON().messages[0];
+  expect(parts.map((part: { mediaType?: string }) => part.mediaType ?? "said")).toEqual([
+    "said",
+    "text/plain",
+    "image/png",
+  ]);
+  await expect(questions(page).getByLabel("File attachment notes.md")).toBeVisible();
+  await expect(questions(page).locator("img")).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Remove / })).toHaveCount(1);
+  await expect(page.getByRole("alert")).toHaveText("This image can't be opened");
+  await expect(messageBox(page)).toHaveValue("Not yet");
+  await expect(reply(page)).toContainText(COUNTED);
+
+  await say(page, "question");
+  await expect(questions(page)).toHaveCount(2);
+  await expect(questions(page).last().getByLabel("File attachment notes.md")).toHaveCount(0);
+});
+
 test("the microphone is used only between the two presses, and not while muted", async ({
   page,
 }) => {
