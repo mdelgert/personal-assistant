@@ -7,9 +7,9 @@ from uuid import uuid4
 from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic_ai import Agent, CancellationToken, capture_run_messages
 from pydantic_ai.agent import AgentRunResult
-from pydantic_ai.exceptions import RunCancelled
+from pydantic_ai.exceptions import RunCancelled, UsageLimitExceeded
 from pydantic_ai.messages import ModelMessage
-from pydantic_ai.ui.vercel_ai import VercelAIAdapter
+from pydantic_ai.ui.vercel_ai import VercelAIAdapter, VercelAIEventStream
 from pydantic_ai.ui.vercel_ai.response_types import BaseChunk, MessageMetadataChunk
 from pydantic_ai.usage import UsageLimits
 from starlette.responses import StreamingResponse
@@ -22,8 +22,28 @@ from personal_assistant.suggestions import suggest
 type Chunk = str | bytes | memoryview
 type Body = AsyncIterable[Chunk]
 
-# The library's default stops a conversation after 50 model requests in total.
-NO_REQUEST_LIMIT = UsageLimits(request_limit=None)
+# A reply that uses tools asks the model again after each one. These stop it going round forever.
+REQUESTS_PER_REPLY = 20
+REQUESTS_PER_CHAT = 1000
+
+
+class ReplyEvents(VercelAIEventStream[None, str]):
+    async def on_error(self, error: Exception) -> AsyncGenerator[BaseChunk]:
+        if isinstance(error, UsageLimitExceeded):
+            error = RuntimeError(f"it stopped after {REQUESTS_PER_REPLY} steps without finishing")
+        async for chunk in super().on_error(error):
+            yield chunk
+
+
+class ReplyAdapter(VercelAIAdapter[None, str]):
+    def build_event_stream(self) -> ReplyEvents:
+        return ReplyEvents(
+            self.run_input,
+            accept=self.accept,
+            sdk_version=self.sdk_version,
+            server_message_id=self.server_message_id,
+            manage_system_prompt=self.manage_system_prompt,
+        )
 
 
 class Reply:
@@ -51,7 +71,7 @@ class Reply:
             await self.save(chat_id, cancelled.all_messages())
 
     async def save(self, chat_id: str, messages: list[ModelMessage]) -> None:
-        await self.chats.save_unfinished(chat_id, messages)
+        await self.chats.save_unfinished(chat_id, messages, self.id)
         await self.chats.after_reply(chat_id, messages, self.model)
 
     async def run(self, body: Body) -> None:
@@ -117,8 +137,11 @@ class Replies:
             model = await self.model_for(chat_id, asked)
         except ModelsUnavailable:
             raise HTTPException(503, "Ollama isn't answering") from None
+        used = await self.chats.requests(chat_id)
+        if used >= REQUESTS_PER_CHAT:
+            raise HTTPException(409, "This chat is too long. Start a new one")
         reply = Reply(self.chats, model)
-        response = await VercelAIAdapter.dispatch_request(
+        response = await ReplyAdapter.dispatch_request(
             request,
             agent=self.agent,
             model=self.models.open(model),
@@ -129,7 +152,8 @@ class Replies:
             conversation_store=self.chats.store,
             conversation_scope=OWNER,
             allowed_file_url_schemes=frozenset(),
-            usage_limits=NO_REQUEST_LIMIT,
+            # The library counts from the start of the chat.
+            usage_limits=UsageLimits(request_limit=used + REQUESTS_PER_REPLY),
             cancellation_token=reply.token,
             on_complete=reply.completed,
             on_cancel=reply.cancelled,
