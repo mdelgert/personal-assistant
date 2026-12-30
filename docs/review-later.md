@@ -49,6 +49,10 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Labelled #37 to #41 (the parts of M1b) `ready`, from the overnight go-ahead | Issues #37 to #41 | Remove the label |
 | A trusted server's hints set each tool's first setting, once. A tool it adds or changes later is Unreviewed, even from a trusted server | `backend/src/personal_assistant/tools.py` | Change `learn` |
 | A tool that says it makes changes, but not whether they are destructive, counts as destructive, as the MCP specification says. It starts as Always ask | `backend/src/personal_assistant/tools.py` | Change `first_setting` |
+| Staging offers the assistant a built-in test server with notes. Production has no tools until servers can be added (M3) | `backend/src/personal_assistant/api.py`, `connectors.py` | Pass `servers=[]` |
+| An approval expires after an hour | `backend/src/personal_assistant/approvals.py` | Change `APPROVAL_SECONDS` |
+| The app starts a new session with the server for each call and checks the tool's definition first. It is slower by up to half a second for a local server, and a changed tool can't slip through | `backend/src/personal_assistant/connectors.py` | Keep one session per reply |
+| Named `mcp` and `fastmcp-slim` as direct dependencies. Pydantic AI already installed them | `backend/pyproject.toml` | Remove the lines |
 
 ## Restore normal rules after the MVP
 
