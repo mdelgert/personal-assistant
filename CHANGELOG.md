@@ -11,6 +11,8 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
   voice, and a lost connection comes back by itself.
 - **Model services:** add OpenAI, Anthropic, OpenRouter, another Ollama or a similar service in
   Settings, with its key encrypted. The `PA_CLOUD_` settings are gone.
+- **Model services** can have a plain `http://` address, for example an Ollama on your network. The page
+  warns that the connection isn't encrypted.
 - **Instructions** for the assistant can be edited in Settings.
 - **MCP servers** can have an access token, and can be turned off.
 - **Chats:** deleting asks first, messages show their time, and replies their model. The assistant

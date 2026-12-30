@@ -49,5 +49,9 @@ or anything that works like OpenAI's API. Enter its key, then choose which of it
   The page says so for as long as that model is chosen.
 - A chat never moves from a local model to a service by itself.
 - The key is encrypted on the server and never shown again. A backup doesn't hold what opens it.
-- The address must start with `https://`, except on this computer.
+- Ollama's address is `http://<host>:11434/v1`: 11434 is its usual port, and `/v1` is always the end.
+- Use an `https://` address if you can. Plain `http://` works too, also on your own network, such as
+  `http://192.168.1.20:11434/v1` for Ollama. Your chats and the key then travel unencrypted, and the page
+  warns you. An SSH tunnel is safer: `ssh -N -L 11435:localhost:11434 user@host`, and the address
+  `http://localhost:11435/v1`.
 - So far this is tested against a stand-in, not against the real services.

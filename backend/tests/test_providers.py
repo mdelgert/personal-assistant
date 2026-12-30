@@ -59,6 +59,8 @@ def names(client: TestClient) -> list[tuple[str, bool]]:
         ("anthropic", "", "https://api.anthropic.com/v1/messages"),
         ("openrouter", "", "https://openrouter.ai/api/v1/chat/completions"),
         ("ollama", "https://box.example", "https://box.example/v1/chat/completions"),
+        ("ollama", "http://192.168.1.20:11434", "http://192.168.1.20:11434/v1/chat/completions"),
+        ("compatible", "http://box.lan/v1", "http://box.lan/v1/chat/completions"),
         ("compatible", ADDRESS, f"{ADDRESS}/chat/completions"),
     ],
 )
@@ -108,9 +110,9 @@ def test_a_key_is_encrypted_and_never_sent_to_the_page(
         ({"key": "wrong", "kind": "openrouter"}, 422, "The service didn't accept the key"),
         ({"key": "", "kind": "openai"}, 422, "This service needs a key"),
         ({"url": "https://down.example/v1"}, 422, "The service can't be reached"),
-        ({"url": "http://models.example/v1"}, 422, "The address must start with https://"),
-        ({"url": "https://me:secret@models.example"}, 422, "The address must start with https://"),
-        ({"url": ""}, 422, "The address must start with https://"),
+        ({"url": "ftp://models.example/v1"}, 422, "This needs a web address"),
+        ({"url": "http://me:secret@models.example"}, 422, "This needs a web address"),
+        ({"url": ""}, 422, "This needs a web address"),
     ],
 )
 def test_a_service_that_does_not_work_is_not_saved(

@@ -11,7 +11,7 @@ from personal_assistant.providers import (
     Kind,
     Provider,
     ProviderProblem,
-    is_safe,
+    is_address,
     offered,
 )
 
@@ -78,8 +78,11 @@ def provider_routes(models: AllModels) -> APIRouter:
         url = ADDRESSES.get(new.kind) or new.url.rstrip("/")
         if new.kind == "ollama" and not url.endswith("/v1"):
             url += "/v1"
-        if not is_safe(url):
-            raise HTTPException(422, "The address must start with https://, or http://localhost")
+        if not is_address(url):
+            raise HTTPException(
+                422,
+                "This needs a web address that starts with https:// or http://, and no password",
+            )
         if new.kind in ADDRESSES and not new.key:
             raise HTTPException(422, "This service needs a key")
         if any(each.name == new.name for each in saved.all()):

@@ -48,6 +48,46 @@ test("a service is added, used and removed", async ({ page }) => {
   await expect(messageBox(page)).toBeVisible();
 });
 
+test("a service without encryption can be added, with a warning", async ({ page }) => {
+  await page.goto("/");
+  await account(page, "Settings");
+  const settings = page.getByRole("region", { name: "Models" });
+  await settings.getByLabel("Kind of service").click();
+  const option = page.getByRole("option", { name: "Ollama on another computer" });
+  // The whole name can be read.
+  const menu = page.getByRole("listbox");
+  expect(await menu.evaluate((list) => list.scrollWidth <= list.clientWidth)).toBe(true);
+  await expect(option).toBeInViewport({ ratio: 1 });
+  await option.click();
+  const address = settings.getByLabel("Service address");
+  await expect(address).toHaveAttribute("placeholder", /^http:\/\/<host>:11434\/v1/);
+  const warning = settings.getByRole("status");
+  for (const safe of ["https://box.example/v1", "http://localhost:11434/v1"]) {
+    await address.fill(safe);
+    await expect(warning).toHaveCount(0);
+  }
+  // What is wrong is said at the address, until it is edited.
+  await address.fill("https://down.example/v1");
+  await settings.getByRole("button", { name: "Add" }).click();
+  const problem = settings.getByRole("alert");
+  await expect(problem).toHaveText("The service can't be reached");
+  await expect(address).toHaveAttribute("aria-invalid", "true");
+  const field = await address.boundingBox();
+  const shown = await problem.boundingBox();
+  expect((shown?.y ?? 0) - ((field?.y ?? 0) + (field?.height ?? 0))).toBeLessThan(20);
+  await address.fill("");
+  await expect(problem).toHaveCount(0);
+  await address.fill("http://192.168.1.20:11434/v1");
+  await expect(warning).toContainText("This connection isn't encrypted");
+  await expect(warning).not.toContainText("key");
+  await settings.getByLabel("Key").fill("secret-service-key");
+  await expect(warning).toContainText("Your key will be sent unencrypted too.");
+  await settings.getByRole("button", { name: "Add" }).click();
+  await expect(settings.getByRole("group", { name: "ollama" })).toBeVisible();
+  await settings.getByRole("button", { name: "Remove ollama" }).click();
+  await expect(settings.getByRole("group", { name: "ollama" })).toHaveCount(0);
+});
+
 test("instructions are saved", async ({ page }) => {
   await page.goto("/");
   await account(page, "Settings");

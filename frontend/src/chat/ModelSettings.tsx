@@ -13,6 +13,7 @@ import {
   ComboboxValue,
   useComboboxAnchor,
 } from "@/components/ui/combobox";
+import { Field, FieldError } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -24,6 +25,18 @@ import {
 import { api, read } from "../api";
 import type { ModelInfo, NewProvider, ProviderInfo } from "../api-types";
 import { MODELS_CHANGED } from "./useModels";
+
+const ADDRESS_HINTS: Partial<Record<NewProvider["kind"], string>> = {
+  ollama: "http://<host>:11434/v1, or https://…",
+  compatible: "https://… or http://…, ending in /v1",
+};
+
+/** What goes there can be read on the way. */
+function isPlain(address: string) {
+  if (!URL.canParse(address)) return false;
+  const { protocol, hostname } = new URL(address);
+  return protocol === "http:" && !["localhost", "127.0.0.1", "[::1]"].includes(hostname);
+}
 
 type Change = (request: Promise<unknown>) => Promise<boolean>;
 
@@ -182,28 +195,56 @@ function AddService({ change, busy }: { change: Change; busy: boolean }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [key, setKey] = useState("");
+  const [error, setError] = useState("");
+  const [checking, setChecking] = useState(false);
   const elsewhere = kind === "ollama" || kind === "compatible";
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const added = { name: name || kind, kind, url: elsewhere ? url : "", key };
-    if (!(await change(api("providers", added)))) return;
-    setName("");
-    setUrl("");
-    setKey("");
+    setError("");
+    setChecking(true);
+    try {
+      await api("providers", added);
+      setName("");
+      setUrl("");
+      setKey("");
+      await change(Promise.resolve());
+    } catch (reason) {
+      setError((reason as Error).message);
+    } finally {
+      setChecking(false);
+    }
   };
+  /** Next to what has to change. */
+  const wrong = /\bname$/.test(error)
+    ? "name"
+    : /\bkey$/.test(error) || !elsewhere
+      ? "key"
+      : "address";
+  const problem = (field: typeof wrong) =>
+    error && wrong === field ? <FieldError className="text-[13px]">{error}</FieldError> : null;
+  const invalid = (field: typeof wrong) => Boolean(error) && wrong === field;
   return (
-    <form onSubmit={submit} aria-label="Add a service" className="flex flex-col gap-2">
+    <form
+      onSubmit={submit}
+      onChange={() => setError("")}
+      aria-label="Add a service"
+      className="flex flex-col gap-2"
+    >
       <h4 className="text-[13px] font-medium">Add a service</h4>
       <div className="flex flex-wrap gap-2">
         <Select
           items={KINDS}
           value={kind}
-          onValueChange={(next) => next && setKind(next as NewProvider["kind"])}
+          onValueChange={(next) => {
+            if (next) setKind(next as NewProvider["kind"]);
+            setError("");
+          }}
         >
           <SelectTrigger aria-label="Kind of service" className="data-[size=default]:h-9">
             <SelectValue />
           </SelectTrigger>
-          <SelectContent>
+          <SelectContent className="w-max">
             {Object.entries(KINDS).map(([value, label]) => (
               <SelectItem key={value} value={value}>
                 {label}
@@ -211,40 +252,56 @@ function AddService({ change, busy }: { change: Change; busy: boolean }) {
             ))}
           </SelectContent>
         </Select>
-        <Input
-          aria-label="Service name"
-          placeholder={`Name: ${kind}`}
-          title="Up to 20 small letters, digits and hyphens"
-          pattern="[a-z0-9\-]{1,20}"
-          value={name}
-          onChange={(event) => setName(event.target.value)}
-          className="min-w-32 flex-1"
-        />
-        {elsewhere && (
+        <Field data-invalid={invalid("name")} className="w-auto min-w-32 flex-1">
           <Input
-            aria-label="Service address"
-            type="url"
-            placeholder="https://… ending in /v1"
-            required
-            value={url}
-            onChange={(event) => setUrl(event.target.value)}
-            className="w-full"
+            aria-label="Service name"
+            aria-invalid={invalid("name")}
+            placeholder={`Name: ${kind}`}
+            title="Up to 20 small letters, digits and hyphens"
+            pattern="[a-z0-9\-]{1,20}"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
           />
+          {problem("name")}
+        </Field>
+        {elsewhere && (
+          <Field data-invalid={invalid("address")}>
+            <Input
+              aria-label="Service address"
+              aria-invalid={invalid("address")}
+              type="url"
+              placeholder={ADDRESS_HINTS[kind]}
+              required
+              value={url}
+              onChange={(event) => setUrl(event.target.value)}
+            />
+            {problem("address")}
+          </Field>
         )}
-        <Input
-          aria-label="Key"
-          type="password"
-          autoComplete="off"
-          placeholder={elsewhere ? "Key, if it needs one" : "Key"}
-          required={!elsewhere}
-          value={key}
-          onChange={(event) => setKey(event.target.value)}
-          className="min-w-52 flex-1"
-        />
-        <Button type="submit" disabled={busy} className="h-9">
-          {busy ? "Checking…" : "Add"}
+        <Field data-invalid={invalid("key")} className="w-auto min-w-52 flex-1">
+          <Input
+            aria-label="Key"
+            aria-invalid={invalid("key")}
+            type="password"
+            autoComplete="off"
+            placeholder={elsewhere ? "Key, if it needs one" : "Key"}
+            required={!elsewhere}
+            value={key}
+            onChange={(event) => setKey(event.target.value)}
+          />
+          {problem("key")}
+        </Field>
+        <Button type="submit" disabled={busy || checking} className="h-9">
+          {busy || checking ? "Checking…" : "Add"}
         </Button>
       </div>
+      {elsewhere && isPlain(url) && (
+        <p role="status" className="text-[13px] text-amber-500">
+          This connection isn't encrypted, so others on the network could read your chats.
+          {key && <strong> Your key will be sent unencrypted too.</strong>} An address with https,
+          or an SSH tunnel to this computer, is safer.
+        </p>
+      )}
       <p className="text-muted-foreground text-xs">
         Chats with a service's models leave this computer, and the service may charge for them. The
         key is encrypted on the server and never shown again.

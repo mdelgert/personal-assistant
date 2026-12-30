@@ -58,18 +58,23 @@ class Provider:
         return urlsplit(self.url).hostname in {"localhost", "127.0.0.1", "::1"}
 
 
-def is_safe(url: str) -> bool:
-    """Keys and chats may leave this computer only encrypted."""
+def is_address(url: str) -> bool:
+    """A web address with nothing secret in it. It may be plain http, which the page warns about."""
     try:
         parts = urlsplit(url)
         named = bool(parts.hostname) and parts.port != 0
     except ValueError:
         return False
-    plain = (
-        parts.username is None and parts.password is None and not (parts.query or parts.fragment)
-    )
-    local = parts.hostname in {"localhost", "127.0.0.1", "::1"}
-    return named and plain and (parts.scheme == "https" or (parts.scheme == "http" and local))
+    bare = parts.username is None and parts.password is None and not (parts.query or parts.fragment)
+    return named and bare and parts.scheme in {"http", "https"}
+
+
+def is_safe(url: str) -> bool:
+    """What is sent there is encrypted, or stays on this computer."""
+    if not is_address(url):
+        return False
+    parts = urlsplit(url)
+    return parts.scheme == "https" or parts.hostname in {"localhost", "127.0.0.1", "::1"}
 
 
 class SavedProviders:
