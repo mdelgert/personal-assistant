@@ -19,6 +19,7 @@ from personal_assistant.chat_routes import chat_routes
 from personal_assistant.chats import Chats, open_store
 from personal_assistant.connectors import Connectors, Server, notes, stop
 from personal_assistant.database import Database
+from personal_assistant.docs_routes import docs_routes
 from personal_assistant.instruction_routes import instruction_routes
 from personal_assistant.models import AllModels, Models, OllamaModels
 from personal_assistant.permissions import LockFile
@@ -135,7 +136,7 @@ def create_app(
         await replies.stop()
         await stop(fresh)
 
-    # Built-in API docs load scripts from a public CDN, so they stay off.
+    # The built-in API docs load scripts from a public CDN. docs_routes.py has its own.
     app = FastAPI(
         title="personal-assistant",
         docs_url=None,
@@ -160,6 +161,7 @@ def create_app(
     app.include_router(reply_routes(replies))
     app.include_router(provider_routes(every_model))
     app.include_router(instruction_routes(preferences))
+    app.include_router(docs_routes())
     app.include_router(voice_routes(voices))
     app.include_router(tool_routes(connectors))
     app.include_router(question_routes(connectors.questions))

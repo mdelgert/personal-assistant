@@ -86,6 +86,14 @@ def test_page_that_loads_a_remote_file_fails(tmp_path: Path) -> None:
     assert not offline_problems(tmp_path)
 
 
+def test_hosts_reviewed_for_one_library_are_new_elsewhere(tmp_path: Path) -> None:
+    text = 'open("https://twitter.com/someone")'
+    (tmp_path / "swagger-ui-bundle.js").write_text(text)
+    assert not offline_problems(tmp_path)
+    (tmp_path / "index.js").write_text(text)
+    assert offline_problems(tmp_path)
+
+
 @pytest.mark.parametrize(
     ("part", "problem"),
     [
