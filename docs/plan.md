@@ -265,6 +265,6 @@ If another machine is used later, production moves there. It never becomes a thi
 |---|---|
 | Before the first production deploy | Which other machine holds the second backup |
 | During M1b | Which model checks risk in Auto |
-| Before M2 | Which cloud model provider, if any |
+| Any time | Which cloud model provider, if any. The app is ready for one: see `.env.example` |
 | Later, optional | Domain names, with HTTPS and a proxy, to reach the app from other devices. Not part of any milestone |
 | When M1a is working and stable | Whether to allow two parallel coding agents on independent areas, such as backend and frontend. The cost is more merge conflicts and review. Until then: one agent, one open PR |

@@ -215,7 +215,9 @@ class Replies:
             # It waits for the owner to allow a tool call.
             return []
         try:
-            model = self.models.open((await self.model_for(chat_id, None)).name)
+            info = await self.model_for(chat_id, None)
+            # Suggestions aren't worth paying for.
+            model = self.models.open(self.models.default if info.cloud else info.name)
         except ModelsUnavailable:
             return []
         task = asyncio.create_task(suggest(model, messages))
