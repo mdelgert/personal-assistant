@@ -48,6 +48,8 @@ class Voices:
         self.speech = speech
         self.loading = asyncio.Lock()
         self.session: VoiceSession | None = None
+        self.ended = ""
+        """The last conversation that ended here, and not because the connection was lost."""
 
     @property
     def available(self) -> bool:
@@ -68,13 +70,17 @@ class Voices:
         from personal_assistant.voice import VoiceSession
 
         # There is one owner, so a new conversation ends the one left open elsewhere.
-        await self.stop()
+        if self.session:
+            self.session.ended_on_purpose = True
+            await self.stop()
         self.session = session = VoiceSession(socket, speech, voice, self.replies)
         self.replies.voices[voice_id] = session.conversation
         try:
             await session.run()
         finally:
             del self.replies.voices[voice_id]
+            if session.ended_on_purpose:
+                self.ended = voice_id
             if self.session is session:
                 self.session = None
 
@@ -117,6 +123,11 @@ def voice_routes(voices: Voices) -> APIRouter:
         speech = await voices.ready()
         sound = await run_sync(speech.say, PREVIEW, voice)
         return Response(as_wav(sound, speech.says_at), media_type="audio/wav")
+
+    @router.get("/voice/ended/{id}")
+    def ended(id: str) -> bool:  # pyright: ignore[reportUnusedFunction]
+        """Whether the conversation is over. Otherwise the page may connect again."""
+        return voices.ended == id
 
     @router.websocket("/voice")
     async def talk(  # pyright: ignore[reportUnusedFunction]

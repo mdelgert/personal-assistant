@@ -112,6 +112,8 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | The chosen voice is kept in the browser, not on the server, so each device has its own | `frontend/src/preferences.ts` | Save it like the default model |
 | The owner's instructions are added to the app's own one line and don't replace it. The voice rules come after them, so spoken replies stay fit to be read aloud. They also go to model services | `backend/src/personal_assistant/replies.py`, `answer` | Clear them in Settings |
 | The API docs use Swagger UI, copied from `swagger-ui-dist` into the image. Its helper package `@scarf/scarf` reports installs to its makers, so its script stays blocked | `frontend/vite.config.ts`, `frontend/pnpm-workspace.yaml` | Revert the PR for #79 |
+| The voice shortcut is Alt+Shift+V, like the app's others, because browsers use Ctrl+Shift+V to paste. Starting new chats with voice is off until the owner turns it on, and never happens when the page loads | `frontend/src/chat/shortcuts.ts`, `Voice.tsx` | Change the key there |
+| A lost voice connection is tried again five times in 16 seconds. A conversation that ended after ten silent minutes, or was replaced by one elsewhere, isn't | `connectAgain` in `frontend/src/voice/conversation.ts` | Call `end` instead |
 
 ## Restore normal rules after the MVP
 

@@ -12,6 +12,7 @@ import {
   ComboboxLabel,
   ComboboxList,
 } from "@/components/ui/combobox";
+import { Switch } from "@/components/ui/switch";
 import { checkedFetch, read } from "../api";
 import type { VoiceChoice, VoiceState } from "../api-types";
 import { prefer, preferences } from "../preferences";
@@ -32,6 +33,11 @@ function usePlayer() {
     sound.start();
   };
 }
+
+const CHOICES = [
+  ["startWithVoice", "Start new chats with voice"],
+  ["startMuted", "Start with the microphone muted"],
+] as const;
 
 export function VoiceSettings() {
   const [state, setState] = useState<VoiceState>();
@@ -114,6 +120,17 @@ export function VoiceSettings() {
           </Button>
         </div>
       )}
+      {state?.available &&
+        CHOICES.map(([name, label]) => (
+          <div key={name} className="flex items-center justify-between gap-2 py-1 text-[13px]">
+            <label htmlFor={name}>{label}</label>
+            <Switch
+              id={name}
+              defaultChecked={preferences()[name] ?? false}
+              onCheckedChange={(on) => prefer({ [name]: on })}
+            />
+          </div>
+        ))}
       <p className="text-muted-foreground text-xs">
         Used from the next voice conversation on. Kept in this browser.
       </p>

@@ -281,3 +281,38 @@ def test_the_owners_instructions_come_with_every_message(
     assert client.get("/api/instructions").json() == {"text": ""}
     assert visitor.get("/api/instructions").status_code == 401
     assert visitor.put("/api/instructions", json={"text": "x"}).status_code == 401
+
+
+def test_hush_silences_the_reply_but_keeps_all_of_it(
+    client: TestClient, speech: FakeSpeech, talker: Talker
+) -> None:
+    talker.finish.clear()
+    with conversation(client) as caller:
+        caller.say("question")
+        caller.wait(lambda: caller.said)
+        asking = threading.Thread(target=caller.ask, args=(caller.said[0],))
+        asking.start()
+        caller.wait(lambda: caller.sound)
+        caller.message("client-message", {"t": "hush"})
+        caller.wait(lambda: any(m["type"] == "bot-stopped-speaking" for m in caller.messages))
+        spoken = len(speech.spoken)
+        talker.finish.set()
+        asking.join()
+        time.sleep(0.5)
+        assert len(speech.spoken) == spoken < len(SENTENCES)
+        # The next reply is spoken again.
+        caller.ask("And now?")
+        caller.wait(lambda: len(speech.spoken) == spoken + len(SENTENCES))
+    assert saved(client)[:2] == [caller.said[0], "".join(SENTENCES)]
+
+
+def test_the_page_knows_whether_it_may_connect_again(client: TestClient) -> None:
+    def over(caller: Caller) -> bool:
+        return client.get(f"/api/voice/ended/{caller.voice}").json()
+
+    with conversation(client) as lost:
+        pass
+    assert not over(lost)
+    with conversation(client) as first, conversation(client) as second:
+        assert first.ended.wait(10)
+        assert over(first) and not over(second)
