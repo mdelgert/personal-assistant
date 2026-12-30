@@ -197,9 +197,8 @@ instructions again, and turn **Start in voice mode** off if you don't want it.
 
 ## Cheat sheet
 
-81 more prompts to copy. Each has a short name and the text to send, so both can also go into the starter
-editor once there is one ([issue 135](https://github.com/mdelgert/personal-assistant/issues/135)). What you do yourself is next to
-the name. Say them or type them.
+81 more prompts to copy. Each has a short name and the text to send, so both can also go into
+**Settings**, **Starters**. What you do yourself is next to the name. Say them or type them.
 
 ### Code
 

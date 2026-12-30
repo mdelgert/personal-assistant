@@ -163,6 +163,12 @@ export type SavedInstructions = {
   default: string;
 };
 
+export type SavedStarters = {
+  starters: Array<Starter>;
+  default: Array<Starter>;
+  most: number;
+};
+
 export type ServerInfo = {
   name: string;
   url: string | null;
@@ -186,6 +192,15 @@ export type SignInAddress = {
 
 export type SignInAnswer = {
   url: string;
+};
+
+export type Starter = {
+  label: string;
+  prompt: string;
+};
+
+export type Starters = {
+  starters: Array<Starter>;
 };
 
 export type Suggestions = {
