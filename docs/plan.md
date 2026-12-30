@@ -342,13 +342,20 @@ If another machine is used later, production moves there. It never becomes a thi
 
 ## Versions
 
-`0.x` until voice works. Each production release is tagged.
+Each production release is tagged with its date and a number, such as `v2026.12.30.5`. Settings, About shows
+what runs, and nothing is edited by hand:
+- An image from `main` says `main@<commit>`, and one built elsewhere `dev@<commit>`. Staging shows that.
+- Production runs the image that staging tested, so `scripts/deploy.sh production` picks the next tag before it
+  deploys and passes it to the app. It also notes the tag in its state folder, for a restart or for going back
+  to that version.
 
 ## Decisions
 
 **Settled**
 - Public repository, GPL-3.0-only since 2026-12-30. Matthew chose it so the voice stack can use GPL parts.
 - Agents merge green PRs for `ready` issues, except sensitive changes.
+- Several agents may work and have PRs open at once, since 2026-12-30. A branch must be up to date with `main`
+  before it merges, so conflicts and broken combinations show up in CI first.
 - Production deploys only when Matthew asks. Staging updates by itself.
 - Coding agents use T3's full-access mode, one worktree each, with no sandbox.
 - Staging and production are reached at `localhost` on `o1`, with no domain names for now.
@@ -364,4 +371,3 @@ If another machine is used later, production moves there. It never becomes a thi
 | Before the first production deploy | Which other machine holds the second backup |
 | During M1b | Which model checks risk in Auto |
 | Any time | Which model service, if any. Add it in Settings, with its key |
-| When M1a is working and stable | Whether to allow two parallel coding agents on independent areas, such as backend and frontend. The cost is more merge conflicts and review. Until then: one agent, one open PR |

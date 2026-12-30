@@ -5,6 +5,8 @@ SHELL := /bin/bash
 USER_ARGS := --user $(shell id -u):$(shell id -g) -e HOME=/tmp
 MOUNT_RO := -v $(CURDIR):/work:ro --tmpfs /tmp:exec,mode=1777
 IMAGE ?= personal-assistant:local
+# publish.yml says main.
+BUILT_FROM ?= dev
 # Offline, read-only source. Pulls or builds the test image only when it changed.
 TEST_RUN = docker run --rm --init --network none $(USER_ARGS) $(MOUNT_RO) $$(scripts/test-image.sh)
 
@@ -39,7 +41,8 @@ licenses: ## Only the license check from `make check`
 	$(TEST_RUN) python scripts/licenses.py check
 
 image: ## Build the production image. GPU=1 for the one that can use an NVIDIA GPU
-	docker build --build-arg GPU=$(GPU) --build-arg COMMIT=$$(git rev-parse HEAD) -t $(IMAGE) .
+	docker build --build-arg GPU=$(GPU) --build-arg COMMIT=$$(git rev-parse HEAD) \
+	  --build-arg VERSION=$(BUILT_FROM)@$$(git rev-parse --short=7 HEAD) -t $(IMAGE) .
 
 smoke: ## Start the production image with no network and check it
 	scripts/smoke.sh $(IMAGE)
