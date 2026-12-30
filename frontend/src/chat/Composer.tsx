@@ -1,5 +1,5 @@
 import { AuiIf, ComposerPrimitive, MessagePrimitive, useAuiState } from "@assistant-ui/react";
-import { ArrowUpIcon, PlusIcon, SquareIcon } from "lucide-react";
+import { ArrowUpIcon, CloudIcon, PlusIcon, SquareIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ComposerAttachments } from "@/components/assistant-ui/elements/attachment.aui";
 import { ContextDisplay } from "@/components/assistant-ui/elements/context-display.aui";
@@ -115,6 +115,12 @@ export function Composer() {
           </div>
         </div>
       </ComposerPrimitive.AttachmentDropzone>
+      {model?.cloud && (
+        <p className="text-muted-foreground mt-2 flex items-center justify-center gap-1.5 text-xs">
+          <CloudIcon className="size-3.5" />
+          This model is not on this computer. What you send goes to {model.name.split("/")[0]}.
+        </p>
+      )}
     </ComposerPrimitive.Root>
   );
 }

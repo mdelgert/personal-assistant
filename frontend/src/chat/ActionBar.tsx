@@ -20,6 +20,7 @@ import {
 import { type ReactNode, useSyncExternalStore } from "react";
 import { MessageTiming } from "@/components/assistant-ui/elements/message-timing.aui";
 import { cn } from "@/lib/utils";
+import { Made } from "./Made";
 import { canSpeak, onVoicesChange } from "./speech";
 import { actionButtonClass, menuContentClass, menuItemClass } from "./styles";
 
@@ -52,7 +53,7 @@ export function AssistantActionBar(): ReactNode {
     <ActionBarPrimitive.Root
       hideWhenRunning
       autohide="not-last"
-      className="flex items-center gap-1.5"
+      className="flex flex-wrap items-center gap-x-1.5"
     >
       <ActionBarPrimitive.Copy aria-label="Copy response" className={actionButtonClass}>
         <AuiIf condition={(s) => s.message.isCopied}>
@@ -113,6 +114,7 @@ export function AssistantActionBar(): ReactNode {
         side="bottom"
         className="text-muted-foreground hover:text-foreground ms-1 rounded-none p-1 text-[12px] hover:bg-transparent"
       />
+      <Made />
     </ActionBarPrimitive.Root>
   );
 }

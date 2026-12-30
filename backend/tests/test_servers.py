@@ -33,7 +33,7 @@ def web(tmp_path: Path) -> Iterator[WebServer]:
 
 def app_for(settings: Settings) -> FastAPI:
     models = FakeModels({"first": FunctionModel(stream_function=obedient)})
-    return create_app(replace(settings, environment="production"), models)
+    return create_app(replace(settings, environment="production"), models, [])
 
 
 @pytest.fixture
@@ -156,7 +156,7 @@ def test_names_are_used_once_and_built_in_servers_stay(settings: Settings, web: 
         assert add(client, f"{web.url}/mcp").status_code == 409
         assert client.delete("/api/servers/notes").status_code == 404
         assert client.post("/api/servers/notes/check").status_code == 404
-        assert [server["url"] for server in client.get("/api/servers").json()] == [None]
+        assert [server["url"] for server in client.get("/api/servers").json()] == [None, None]
 
 
 def test_visitors_get_nothing(visitor: TestClient) -> None:

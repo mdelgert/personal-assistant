@@ -29,6 +29,17 @@ test("a service is added, used and removed", async ({ page }) => {
 
   await send(page, "Hello");
   await expect(page.getByText("From afar")).toBeVisible();
+  await expect(page.getByText("What you send goes to work.")).toBeVisible();
+  const model = page.locator("[data-role=assistant] [data-model]");
+  await expect(model).toContainText("big");
+  // On a phone it moves to a line of its own.
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  const box = await model.boundingBox();
+  expect((box?.x ?? 999) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
+  if (desktop) await page.setViewportSize(desktop);
+  await page.reload();
+  await expect(model).toContainText("big");
 
   await account(page, "Settings");
   await settings.getByRole("button", { name: "Remove work" }).click();

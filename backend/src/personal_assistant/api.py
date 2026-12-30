@@ -17,6 +17,7 @@ from personal_assistant.auth import SESSION_SECONDS, WAIT_SECONDS, Auth, TooMany
 from personal_assistant.backup import Backups
 from personal_assistant.chat_routes import chat_routes
 from personal_assistant.chats import Chats, open_store
+from personal_assistant.clock import Clock
 from personal_assistant.connectors import Connectors, Server, notes, stop
 from personal_assistant.database import Database
 from personal_assistant.docs_routes import docs_routes
@@ -118,14 +119,17 @@ def create_app(
     )
     approvals = Approvals(database)
     chats = Chats(open_store(settings.data_dir), database, approvals)
+    clock = Clock()
     if servers is None:
+        servers = [clock.connector()]
         # The test server isn't useful for real work.
-        servers = [] if settings.environment == "production" else [notes(settings.data_dir)]
+        if settings.environment != "production":
+            servers.append(notes(settings.data_dir))
     connectors = Connectors(servers, Tools(database), approvals, LockFile(settings.lock_file))
     saved = SavedServers(database, SignIns(settings.data_dir), box)
     for server in saved.all():
         connectors.add(server)
-    replies = Replies(chats, create_agent(), every_model, connectors, preferences)
+    replies = Replies(chats, create_agent(), every_model, connectors, preferences, clock)
     voices = Voices(settings.speech_dir, settings.listener, replies, speech)
 
     @asynccontextmanager
