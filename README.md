@@ -26,7 +26,14 @@ speech recognition and speech all run on your own computer.
 
 ## Install
 
-You need an amd64 computer with [Docker](https://docs.docker.com/engine/install/) and
+On Linux, this installs the app and offers to install what is missing: Docker, Ollama, the language
+model and the speech models. It asks before each, and before it uses `sudo`. Run it again to update.
+
+```sh
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/mdelgert/personal-assistant/main/scripts/get-docker.sh)"
+```
+
+Or do it yourself. You need an amd64 computer with [Docker](https://docs.docker.com/engine/install/) and
 [Ollama](https://ollama.com/) with the default model: `ollama pull qwen3.5:4b`. Then:
 
 ```sh
@@ -36,9 +43,9 @@ docker run -d --name personal-assistant --pull always --network host -v personal
 Open http://localhost:8710. There is no password, so anyone who can use that computer can read the
 chats and approve tool calls. Other computers can't reach the app.
 
-Voice needs its speech models, and there are options for the port, the model and a password: see
-[Docker](docs/DOCKER.md). Tested on Linux. On [Windows](docs/WINDOWS.md) and with Docker Desktop it
-is not tested yet.
+Voice also needs its speech models, which the installer downloads. Options, updating and removing are
+under [Docker](docs/DOCKER.md). Tested on Linux. On [Windows](docs/WINDOWS.md) and with Docker
+Desktop it is not tested yet.
 
 <table>
   <tr>
