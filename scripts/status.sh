@@ -29,4 +29,12 @@ show() ( # in a subshell, because environment.sh sets the same names each time
   fi
 )
 show staging
+show production
 echo "Newest merged commit: $(git ls-remote origin refs/heads/main | cut -c1-7)"
+states=${PA_STATE_DIR:-$HOME/.local/state/personal-assistant}
+on_staging=$(cut -d' ' -f1 "$states/staging/current" 2>/dev/null || true)
+on_production=$(cut -d' ' -f1 "$states/production/current" 2>/dev/null || true)
+if [ -n "$on_production" ] && [ "$on_staging" != "$on_production" ]; then
+  echo "On staging, waiting for production:"
+  git log --format='  %h %s' "$on_production..$on_staging" || echo "  (run git fetch to list them)"
+fi

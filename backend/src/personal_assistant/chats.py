@@ -1,5 +1,6 @@
 """Saved chats. The server's copy is the only one that counts."""
 
+import asyncio
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -10,6 +11,8 @@ from pydantic_ai.conversation_store import ConversationStore
 from pydantic_ai.messages import ModelMessage, ModelRequest, UserPromptPart
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter
 from pydantic_ai_harness.conversation_store import SqliteConversationStore
+
+from personal_assistant.settings import Settings
 
 OWNER = "owner"
 SDK_VERSION = 7
@@ -71,3 +74,17 @@ def chat_routes(store: ConversationStore) -> APIRouter:
         )
 
     return router
+
+
+async def check_chats(store: ConversationStore) -> int:
+    """Opens every chat, as a deploy does with a copy of the data."""
+    records = await store.list_conversations(scope=OWNER)
+    for record in records:
+        conversation = await store.load(record.conversation_id, scope=OWNER)
+        assert conversation  # noqa: S101
+        VercelAIAdapter.dump_messages(conversation.messages, sdk_version=SDK_VERSION)
+    return len(records)
+
+
+if __name__ == "__main__":
+    print(f"{asyncio.run(check_chats(open_store(Settings.from_env().data_dir)))} chats open")

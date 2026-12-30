@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # Update an environment on this computer.
-#   scripts/deploy.sh staging      the newest merged commit; a timer runs this
+#   scripts/deploy.sh staging               the newest merged commit; a timer runs this
+#   scripts/deploy.sh production <commit>   only when Matthew asks, and only what passed on staging
 # If the new version fails its checks, the previous image and data come back, and
-# that commit isn't tried again.
+# staging doesn't try that commit again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[ $# -ge 1 ] || { sed -n '2,5s/^# //p' "$0" >&2; exit 2; }
+[[ ${1:-}:$# = staging:1 || ${1:-}:$# = *production:2 || ${1:-}:$# = test:2 ]] || { sed -n '2,6s/^# //p' "$0" >&2; exit 2; }
 # shellcheck source=scripts/environment.sh
 source scripts/environment.sh "$1"
 mkdir -p "$state"
@@ -29,10 +30,10 @@ fetch_main() {
   git fetch -q "https://github.com/$repository.git" main
 }
 
-pull() { # commit -> prints the image by digest; fails if it isn't published
-  local tag=$registry:$1
-  if [ "$environment" = test ]; then
-    tag=$PA_TEST_IMAGE:$1
+pull() { # :commit or @digest -> prints the image by digest; fails if it isn't published
+  local tag=$registry$1
+  if [[ $environment = test* ]]; then
+    tag=${PA_TEST_IMAGE%%:*}$1
   else
     # The package may be private, so borrow gh's sign-in for this one pull.
     export DOCKER_CONFIG=$work/docker
@@ -52,7 +53,7 @@ pull() { # commit -> prints the image by digest; fails if it isn't published
 compose() { # commit image arguments...
   local commit=$1 image=$2
   shift 2
-  if [ "$environment" = test ]; then
+  if [[ $environment = test* ]]; then
     cp compose.yaml "$work/compose.yaml"
   else
     git show "$commit:compose.yaml" >"$work/compose.yaml"
@@ -79,8 +80,10 @@ verify() { # commit
   [ "$(status_of "$url/api/sign-in" -H 'Content-Type: application/json' \
     -d '{"password":"not the password"}')" = 401 ] || { say "sign-in doesn't work"; return 1; }
   # Anything but the loopback address must be refused.
-  local address
-  for address in $(hostname -I); do
+  local address addresses
+  addresses=$(ip -o addr show scope global | awk '{sub("/.*", "", $4); print $4}')
+  [ -n "$addresses" ] || { say "this computer's network addresses can't be read"; return 1; }
+  for address in $addresses; do
     if curl -s -o /dev/null --max-time 2 "http://${address/#*:*/[$address]}:$port/"; then
       say "it can be reached at $address"
       return 1
@@ -122,28 +125,88 @@ replace_with() { # commit image ; the same steps for every environment
   fail "$commit failed its checks. Went back to $old_commit with its data"
 }
 
+rehearse() { # commit image ; starts the new version on a copy of the data, with no network
+  local image=$2 name=$project-rehearsal copy=${volume}_rehearsal backup
+  # From the running app, so nothing stops until this has passed.
+  backup=$(docker exec "$project-app-1" python -m personal_assistant.backup create) \
+    || fail "the backup failed, so nothing was changed"
+  say "backed up as $backup. Trying the new version on a copy"
+  forget_rehearsal() {
+    docker rm -f "$name" >/dev/null 2>&1 || true
+    docker volume rm "$copy" >/dev/null 2>&1 || true
+  }
+  forget_rehearsal
+  docker run --rm --network none -v "$volume:/from:ro" -v "$copy:/data" "$image" \
+    sh -c "mkdir -p /data/backups && cp -r '/from/backups/$backup' /data/backups/" \
+    && docker run --rm --network none -v "$copy:/data" "$image" \
+      python -m personal_assistant.backup restore "$backup" >/dev/null \
+    && docker run -d --name "$name" --network none --read-only --tmpfs /tmp --cap-drop ALL \
+      -v "$copy:/data" "$image" >/dev/null \
+    && wait_until_healthy "$name" \
+    && docker exec "$name" python -m personal_assistant.chats || {
+    docker logs --tail 20 "$name" 2>&1 || true
+    forget_rehearsal
+    fail "$1 can't open a copy of the data, so nothing was changed"
+  }
+  forget_rehearsal
+}
+
+wait_until_healthy() { # container
+  local state
+  for _ in $(seq 60); do
+    state=$(docker inspect -f '{{.State.Status}} {{.State.Health.Status}}' "$1")
+    [ "$state" != "running healthy" ] || return 0
+    [[ $state = running* ]] || return 1
+    sleep 0.5
+  done
+  return 1
+}
+
+release() { # commit
+  local day tag number=1
+  day=v$(date +%Y.%m.%d)
+  while gh release view "$day.$number" --repo "$repository" >/dev/null 2>&1; do number=$((number + 1)); done
+  tag=$day.$number
+  if gh release create "$tag" --repo "$repository" --target "$1" --generate-notes; then
+    say "tagged as $tag"
+  else
+    say "deployed, but the release couldn't be created. Make it by hand for $1"
+  fi
+}
+
 remove_old_images() {
   # Docker keeps any image a container uses, and GHCR has the rest.
   docker image ls -q --no-trunc "$registry" | sort -u | xargs -r docker image rm -f >/dev/null 2>&1 || true
 }
 
-case $environment in
-  staging | test)
-    if [ "$environment" = test ]; then
-      commit=$2
-    else
-      fetch_main
-      commit=$(git rev-parse FETCH_HEAD)
-    fi
-    [ "$commit" != "$(current_commit)" ] || exit 0
-    if grep -qx "$commit" "$state/failed" 2>/dev/null; then
-      say "$commit failed before, so it isn't tried again"
-      exit 0
-    fi
-    # Publishing takes a few minutes after a merge. The timer tries again.
-    image=$(pull "$commit") || { say "$commit isn't published yet"; exit 0; }
-    replace_with "$commit" "$image"
-    [ "$environment" = test ] || remove_old_images
-    ;;
-  *) fail "not available yet" ;;
-esac
+if [ -z "$tried_on" ]; then
+  if [ "$environment" = test ]; then
+    commit=$2
+  else
+    fetch_main
+    commit=$(git rev-parse FETCH_HEAD)
+  fi
+  [ "$commit" != "$(current_commit)" ] || exit 0
+  if grep -qx "$commit" "$state/failed" 2>/dev/null; then
+    say "$commit failed before, so it isn't tried again"
+    exit 0
+  fi
+  # Publishing takes a few minutes after a merge. The timer tries again.
+  image=$(pull ":$commit") || { say "$commit isn't published yet"; exit 0; }
+  replace_with "$commit" "$image"
+else
+  commit=$2
+  if [ "$environment" = production ]; then
+    fetch_main
+    commit=$(git rev-parse --verify --quiet "$2^{commit}") || fail "there is no commit $2"
+  fi
+  # The exact image that passed, never a new build.
+  image=$(grep "^$commit " "$states/$tried_on/passed" 2>/dev/null | tail -1 | cut -d' ' -f2) || true
+  [ -n "$image" ] || fail "$commit hasn't passed on $tried_on"
+  [ "$commit" != "$(current_commit)" ] || { say "already runs $commit"; exit 0; }
+  [[ $image != *@* ]] || pull "@${image#*@}" >/dev/null || fail "$image can't be pulled"
+  [ -z "$(current_image)" ] || rehearse "$commit" "$image"
+  replace_with "$commit" "$image"
+  [ "$environment" != production ] || release "$commit"
+fi
+[[ $environment = test* ]] || remove_old_images

@@ -172,7 +172,7 @@ Tests required as each feature arrives:
 
 ## Deployment
 
-Staging follows `main`. Production arrives with [#8](https://github.com/mdelgert/personal-assistant/issues/8).
+Staging follows `main`. Production changes only on request.
 
 | | Staging | Production |
 |---|---|---|
@@ -220,8 +220,13 @@ To set up staging on a computer, run `scripts/setup-environment.sh staging`. The
 1. Matthew asks, ideally naming the commit staging shows.
 2. `scripts/deploy.sh production <commit>` accepts only an image that passed on staging, and uses that
    digest without rebuilding.
-3. It backs up production and tests the migrations on a temporary copy. It stops if either fails.
-4. It deploys, verifies and tags the release. A failed deploy returns to the previous version.
+3. While production keeps running, it is backed up, and the new version starts on a temporary copy
+   with no network and opens every chat. If either fails, nothing changes.
+4. It stops production, backs up again, starts the new version, verifies it and tags a GitHub release.
+   A failed deploy returns to the previous version and data.
+
+In Claude Code, `/deploy` does this. Only Matthew can start it: the model can't call it.
+Before the first deploy, run `scripts/setup-environment.sh production`.
 
 If another machine is used later, production moves there. It never becomes a third copy.
 
