@@ -115,7 +115,8 @@ Rules
 There are exactly two, both on `o1`. Never add another without Matthew.
 - Staging, http://localhost:8711, follows `main` automatically. Its data is disposable.
 - Production, http://localhost:8710, changes only when Matthew asks for that deploy.
-Both listen on 127.0.0.1 only. Whether they need a password is Matthew's choice, made with
+Both listen on 127.0.0.1 only, unless Matthew has opened one to his reverse proxy with
+`scripts/setup-environment.sh <environment> --remote`: see `docs/REMOTE_ACCESS.md`. Whether they need a password is Matthew's choice, made with
 `scripts/setup-environment.sh`; never turn it off or on for him. Never open them to the network,
 or add a proxy or hostname, unless Matthew asks.
 They normally run different commits. Do not try to match them.
