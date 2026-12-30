@@ -140,6 +140,20 @@ test("one screen has every setting, and keeps what is half typed", async ({ page
   await expect(dialog.getByRole("textbox", { name: "Instructions" })).toBeHidden();
   await dialog.getByRole("tab", { name: "About" }).click();
   await expect(dialog.getByText(/^Version/)).toBeVisible();
+  // The section from before is gone at once, not a moment later.
+  const together = await dialog
+    .getByRole("tab", { name: "Voice" })
+    .evaluate(async (tab: HTMLElement) => {
+      let most = 0;
+      tab.click();
+      for (let frame = 0; frame < 20; frame++) {
+        await new Promise(requestAnimationFrame);
+        const panels = [...document.querySelectorAll<HTMLElement>("[role=tabpanel]")];
+        most = Math.max(most, panels.filter((panel) => panel.offsetHeight > 0).length);
+      }
+      return most;
+    });
+  expect(together).toBe(1);
   // On a phone every section can still be reached.
   await page.setViewportSize({ width: 320, height: 640 });
   await dialog.getByRole("tab", { name: "Instructions" }).click();

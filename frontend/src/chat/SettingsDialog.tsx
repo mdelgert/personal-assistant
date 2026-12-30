@@ -35,7 +35,7 @@ export function SettingsDialog(props: { open: boolean; onOpenChange: (open: bool
               key={name}
               value={name}
               keepMounted
-              className="min-h-0 overflow-y-auto p-1"
+              className="min-h-0 overflow-y-auto p-1 data-ending-style:hidden"
             >
               <Section />
             </TabsContent>
