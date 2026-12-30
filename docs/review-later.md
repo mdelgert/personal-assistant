@@ -98,6 +98,11 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Labelled #69 `ready`, because Matthew asked for it | Issue #69 | Remove the label |
 | `main` also publishes the app image as `latest`, so one command can always fetch the newest version. It has passed CI, but not staging | `.github/workflows/publish.yml` | Remove the two lines |
 | The command for other computers uses `--network host`, not `-p 127.0.0.1:8710:8710` as Matthew suggested. With `-p` the app would have to listen on every address inside the container, which it refuses without a password. It also couldn't reach an Ollama that listens only on `127.0.0.1` | `README.md` | Allow it in `security.py`, and set `OLLAMA_HOST` on that computer |
+| GPL-3.0-**only**, not "or later", to match `pipecat-voice-assistant`. Copies published before stay MIT, and none were deleted | `LICENSE` | Matthew is the only author, so he can change it |
+| `regex` keeps some code under Python 1.6's license, which the FSF calls incompatible with the GPL. Accepted by name, because Python has since published the same module under compatible terms. Pipecat needs it | `licenses/policy.toml` | Replace what needs `regex` |
+| CodeQL now scans the Python code too. Before, it only read TypeScript and the workflows | GitHub settings | Settings, Advanced Security |
+| A weekly check for new advisories and changed licenses, taken from `pipecat-voice-assistant`. It may open issues, and never blocks a PR | `.github/workflows/watch.yml` | Delete the file |
+| Turned on AI Scan for the whole repository, which costs nothing until someone starts a scan. Left AI Scan for pull requests off: it runs by itself and is billed to Matthew's account | GitHub settings | Settings, Advanced Security, Code scanning |
 
 ## Restore normal rules after the MVP
 
@@ -107,9 +112,9 @@ these rules, because agents use Matthew's own account.
 
 | Relaxed on 2026-12-29 | Rule that returns when the row is deleted |
 |---|---|
-| Agents merged sensitive changes without Matthew's review: sign-in, stored data, CI, dependencies, licenses, deploy scripts and Compose (#17, #20, #24, #25, #27, #28, #29, #30, #32, #35, #36, #42, #43, #45, #46, #49, #53 to #56, #59 to #61, #63, #64, #66 #68, #70 and the ones for #71 and the `AGENTS.md` sign-in wording) | `AGENTS.md`, Sensitive changes: Matthew approves before merge |
+| Agents merged sensitive changes without Matthew's review: sign-in, stored data, CI, dependencies, licenses, deploy scripts and Compose (#17, #20, #24, #25, #27, #28, #29, #30, #32, #35, #36, #42, #43, #45, #46, #49, #53 to #56, #59 to #61, #63, #64, #66 #68, #70, #72 and the later ones that night) | `AGENTS.md`, Sensitive changes: Matthew approves before merge |
 | Agents may deploy production without a request for that deploy | `AGENTS.md`, Production: deploy only on Matthew's explicit request |
-| Agents labelled issues `ready` (#1 to #9, #18, #31, #33, #34, #37 to #41, #47, #48, #50 to #52, #57, #58, #62, #16, #65, #67, #69, #71) | `AGENTS.md`, Hard rule 2: only Matthew decides that an issue is ready |
+| Agents labelled issues `ready` (#1 to #9, #18, #31, #33, #34, #37 to #41, #47, #48, #50 to #52, #57, #58, #62, #16, #65, #67, #69, #71 and the later ones that night) | `AGENTS.md`, Hard rule 2: only Matthew decides that an issue is ready |
 | Agents changed GitHub settings (the ruleset and CodeQL) | `AGENTS.md`, Sensitive changes: GitHub settings |
 | Agents went past the 400-line limit (#27, #35, #36 and most later ones) and prepared the next issue while a PR was in CI | `AGENTS.md`, Stop and report when; Hard rule 3 |
 | Agents may delete or reset any personal-assistant data, because all of it was throwaway. **Production has held a chat since that evening, so agents no longer delete anything there** | `AGENTS.md`, Data: deleting real data needs Matthew's OK. Delete this row before entering real data |

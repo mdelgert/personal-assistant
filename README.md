@@ -1,5 +1,7 @@
 # personal-assistant
 
+[![License: GPL v3](https://img.shields.io/badge/license-GPLv3-blue.svg)](LICENSE)
+
 A personal assistant for one owner: a FastAPI and
 [Pydantic AI](https://pydantic.dev/docs/ai/) backend with an
 [assistant-ui](https://www.assistant-ui.com/) front end.
@@ -51,4 +53,8 @@ read the chats and approve tool calls. Other computers can't reach the app: it l
 - [Repository setup](docs/setup.md)
 - [Rules for coding agents](AGENTS.md)
 
-[MIT license](LICENSE)
+## License
+
+[GNU General Public License, version 3 only](LICENSE). Copies up to commit `7c6f27f` were
+published under the MIT license and stay so. Other software in the image keeps its own license: see the third-party
+notices under About in the app.

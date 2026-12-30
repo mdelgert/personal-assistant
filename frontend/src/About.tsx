@@ -19,7 +19,20 @@ export function About() {
         </p>
       )}
       {failed && <p role="alert">Couldn't read the version. Is the server running?</p>}
-      <p>personal-assistant is free software under the MIT license.</p>
+      <p>
+        personal-assistant is free software under the GNU General Public License, version 3. It
+        comes with no warranty.
+      </p>
+      <p>
+        <a
+          href="https://github.com/mdelgert/personal-assistant"
+          target="_blank"
+          rel="noreferrer"
+          className="text-foreground underline underline-offset-2"
+        >
+          Source code
+        </a>
+      </p>
       <p>
         <a
           href="/third-party-notices.txt"

@@ -2,7 +2,7 @@
 name = "personal-assistant"
 version = "0.1.0"
 description = "Single-owner personal assistant backend"
-license = "MIT"
+license = "GPL-3.0-only"
 requires-python = "==3.14.*"
 dependencies = [
     "fastapi==0.168.4",

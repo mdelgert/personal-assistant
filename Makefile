@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
-.PHONY: help check test-backend test-frontend test-e2e evals audit image smoke test-deploy test-offline dev api-types fmt lock
+.PHONY: help check test-backend test-frontend test-e2e evals audit licenses image smoke test-deploy test-offline dev api-types fmt lock
 
 USER_ARGS := --user $(shell id -u):$(shell id -g) -e HOME=/tmp
 MOUNT_RO := -v $(CURDIR):/work:ro --tmpfs /tmp:exec,mode=1777
@@ -31,6 +31,9 @@ evals: ## Fixed prompts against real models. M="model model", SAVE=1 for a new b
 
 audit: ## Known vulnerabilities in locked dependencies (needs the network)
 	docker run --rm --init $(USER_ARGS) $(MOUNT_RO) $$(scripts/test-image.sh) scripts/audit.sh
+
+licenses: ## Only the license check from `make check`
+	$(TEST_RUN) python scripts/licenses.py check
 
 image: ## Build the production image
 	docker build --build-arg COMMIT=$$(git rev-parse HEAD) -t $(IMAGE) .

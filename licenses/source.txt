@@ -1,0 +1,14 @@
+personal-assistant is free software under the GNU General Public License, version 3 only.
+It comes with no warranty. The license text is in /app/LICENSE, and at
+https://www.gnu.org/licenses/gpl-3.0.html
+
+Its source: https://github.com/mdelgert/personal-assistant
+The page shows this copy's commit under About. The image has it in PA_COMMIT.
+
+Source of the other parts
+- Python packages: https://pypi.org, at the versions below.
+- npm packages: https://www.npmjs.com, at the versions below.
+- Debian packages: https://snapshot.debian.org. `dpkg-query -W` in the image lists their versions,
+  and /usr/share/doc/<package>/copyright holds each license.
+
+Third-party software in personal-assistant
