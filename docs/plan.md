@@ -302,7 +302,8 @@ volume and version differ.
 1. A merge builds one image, tests it and publishes it to GHCR, labelled with its commit.
    It is also `latest`, only for trying the app on another computer. Deployments never use that.
    A merge that changes only documents builds nothing, and staging stays on the newest commit that has an image.
-2. A timer on `o1` checks for a new image every five minutes, so GitHub needs no access to `o1`.
+2. A timer on `o1` checks for a new image every five minutes, so GitHub needs no access to `o1`. If the newest
+   merge isn't published yet, it takes the newest one that is.
 3. It stops staging, backs up its data, starts the image by digest, and checks the health, commit,
    sign-in (or, with no password set, that none is needed) and that other devices can't connect, unless the settings open it.
 4. On failure it restores the previous image and data, records the failure and doesn't retry it.

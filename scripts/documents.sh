@@ -17,6 +17,6 @@ only_documents() { # old new ; false too if git can't tell
   git diff --quiet --no-ext-diff "$1" "$2" -- "${everything_else[@]}"
 }
 
-newest_with_image() { # commit ; it, or the newest one before it that changed more than documents
-  git log -1 --format=%H "$1" -- "${everything_else[@]}"
+with_images() { # new [old] ; the commits after old that changed more than documents, newest first
+  git log -20 --format=%H ${2:+"^$2"} "$1" -- "${everything_else[@]}"
 }
