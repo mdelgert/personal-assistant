@@ -3,6 +3,27 @@
 The image is `ghcr.io/mdelgert/personal-assistant`, for amd64. `latest` is the newest commit on
 `main` that passed the tests; every commit also has a tag of its own.
 
+## The installer
+
+```sh
+bash -c "$(curl -fsSL https://raw.githubusercontent.com/mdelgert/personal-assistant/main/scripts/get-docker.sh)"
+```
+
+It asks before it installs anything or uses `sudo`. What it can do, added after ` -- `:
+
+| Add | To |
+|---|---|
+| nothing | Install, or update and keep the chats and options |
+| `stop`, `start` | Stop or start the app |
+| `uninstall` | Remove the app. It asks separately before deleting the chats |
+| `--port 8720`, `--model <name>`, `--ollama <address>` | Choose these. They are remembered |
+| `--no-voice`, `--no-open`, `--yes` | Skip the speech models, don't open the page, don't ask |
+
+If an update doesn't start, the version from before is started again. The app starts with the
+computer. The rest of this page is for doing it by hand.
+
+## By hand
+
 ```sh
 docker run -d --name personal-assistant --pull always --network host -v personal-assistant-data:/data ghcr.io/mdelgert/personal-assistant:latest
 ```

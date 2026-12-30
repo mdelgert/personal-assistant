@@ -116,6 +116,7 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | A lost voice connection is tried again five times in 16 seconds. A conversation that ended after ten silent minutes, or was replaced by one elsewhere, isn't | `connectAgain` in `frontend/src/voice/conversation.ts` | Call `end` instead |
 | A server's access token is encrypted like the model services' keys, and only sent to https or to this computer. A server that is turned off keeps the settings of its tools, but forgets approvals that wait | `backend/src/personal_assistant/servers.py`, `secret_box.py` | Remove the server in Settings |
 | A second built-in server, `clock`, has one read-only tool, set to Always allow like any trusted read-only tool. It is also in production. The page sends its time zone with each message, because the container doesn't know it | `backend/src/personal_assistant/clock.py` | Block the tool in the app, or remove `clock` in `api.py` |
+| An installer for Linux, which can install Docker and Ollama with their makers' own scripts, after asking. One for Windows was only checked for syntax: there is no Windows here | `scripts/get-docker.sh`, `scripts/get-windows.ps1` | Remove the script and its lines in `README.md`, `docs/DOCKER.md` and `docs/WINDOWS.md` |
 
 ## Restore normal rules after the MVP
 

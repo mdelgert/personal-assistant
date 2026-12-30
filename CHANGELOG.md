@@ -15,7 +15,8 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
 - **Chats:** deleting asks first, messages show their time, and replies their model. The assistant
   can tell the time.
 - **API documentation** at `/api/docs`.
-- **No password needed** on a computer of your own, and one command to run the app anywhere.
+- **No password needed** on a computer of your own, and an installer for Linux; one for
+  Windows is not tested yet.
 - **License:** GPL-3.0-only, instead of MIT.
 
 ## 2026-12-29

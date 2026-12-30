@@ -65,10 +65,10 @@ if (again) {
   await page.getByRole("button", { name: "New thread" }).click();
   await page.getByRole("button", { name: "Start voice conversation" }).click();
   const voice = page.getByRole("region", { name: "Voice conversation" });
-  await voice.getByText("Listening").waitFor();
+  await voice.getByText("Listening", { exact: true }).waitFor();
   await page.evaluate((sound) => window.say(sound), recording);
   await page.locator("[data-role=user]").filter({ hasText: /shopping list/i }).waitFor();
-  await voice.getByText("Speaking").waitFor();
+  await voice.getByText("Speaking", { exact: true }).waitFor();
   console.log("ok    heard a question and spoke the reply");
 }
 await context.storageState({ path: SAVED });
