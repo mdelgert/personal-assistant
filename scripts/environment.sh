@@ -19,6 +19,8 @@ env_file=$private/$environment.env
 locks=$private/locks/$environment
 # Both environments share these, and the app only reads them.
 speech=${PA_SPEECH_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/personal-assistant/speech}
+# Make this folder to let both use an NVIDIA GPU. scripts/deploy.sh fills it, about 2 GB.
+gpu=${PA_GPU_DIR:-${XDG_DATA_HOME:-$HOME/.local/share}/personal-assistant/gpu}
 states=${PA_STATE_DIR:-$HOME/.local/state/personal-assistant}
 state=$states/$environment
 volume=${project}_data

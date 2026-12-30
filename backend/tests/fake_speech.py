@@ -14,6 +14,9 @@ class FakeSpeech:
         assert len(sound) > 16000
         return self.word
 
+    def close(self) -> None:
+        pass
+
     def say(self, text: str, voice: str) -> bytes:
         """A steady, audible tone, a second for each sentence."""
         self.spoken.append(text)

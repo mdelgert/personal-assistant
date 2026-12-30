@@ -51,6 +51,8 @@ export type DefaultModel = {
   model: ModelName;
 };
 
+export type Device = "cpu" | "gpu";
+
 export type Feedback = {
   reply_id: string;
   rating: Rating;
@@ -75,6 +77,35 @@ export type Instructions = {
 };
 
 export type Kind = "openai" | "anthropic" | "openrouter" | "ollama" | "compatible";
+
+export type ListenerChoice = {
+  id: string;
+  name: string;
+  gpu: boolean;
+  download: number;
+};
+
+export type ListenerDownload = {
+  listener: string;
+  device: Device;
+  percent: number;
+  problem: string;
+};
+
+export type Listening = {
+  listener: string;
+  device: Device;
+  listeners: Array<ListenerChoice>;
+  gpu_problem: string;
+  loaded: string;
+  note: string;
+  download: ListenerDownload | null;
+};
+
+export type ListeningChange = {
+  listener?: string | null;
+  device?: Device | null;
+};
 
 export type Lock = "ask" | "block";
 
@@ -182,6 +213,8 @@ export type VoiceChoice = {
 
 export type VoiceState = {
   available: boolean;
+  speaks: boolean;
   voices: Array<VoiceChoice>;
   default: string;
+  listening: Listening;
 };

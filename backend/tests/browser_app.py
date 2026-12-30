@@ -1,8 +1,10 @@
 """The real app with a fake model, for the browser tests. The question picks the answer."""
 
 import asyncio
+import hashlib
 import json
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from typing import Any, cast
 from uuid import uuid4
 
@@ -20,11 +22,12 @@ from pydantic_ai.messages import (
 from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 
+from personal_assistant import listeners
 from personal_assistant.api import create_app
 from personal_assistant.settings import Settings
 
 from .fake_models import FakeModels
-from .fake_service import Service
+from .fake_service import SMALL_MODEL, Service
 from .fake_speech import FakeSpeech
 
 RICH = """**Bold** and `code`.
@@ -107,6 +110,10 @@ def app() -> FastAPI:
         "second-model": FunctionModel(follow_ups, stream_function=second_answer),
     }
     speech = FakeSpeech()
+    # The real models are too large for a test.
+    checksum = hashlib.sha256(SMALL_MODEL).hexdigest()
+    for name, files in listeners.FILES.items():
+        listeners.FILES[name] = replace(files, size=len(SMALL_MODEL), sums={"model": checksum})
     speech.word = "Count"
     return create_app(
         Settings.from_env(),

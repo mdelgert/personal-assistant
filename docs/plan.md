@@ -155,14 +155,14 @@ speaker    <- page <- web socket <- text to speech <- the reply, sentence by sen
   because version 1.13.0 starts another endless drawing loop each time its track changes.
 - **Talking over a reply** stops the sound and the model, and cuts the saved reply to what was heard.
   The app works that out from how much sound it has sent, to the nearest word.
-- **Speech runs on the processor**, so it doesn't compete with Ollama for the graphics card: Parakeet
-  TDT 0.6B v3 listens and Kokoro speaks. They need about 2 GB of memory after the first conversation
+- **Speech runs on the processor**, unless Whisper listens on an NVIDIA GPU: Parakeet TDT 0.6B v3
+  listens and Kokoro speaks. They need about 2 GB of memory after the first conversation
   starts.
-- **Whisper can listen instead:** download it with the script below, then set `PA_LISTENER`, for example
-  to `whisper-small`. On `o1` a sentence took Parakeet 0.1 s, Whisper small 0.6 s and Whisper
-  large-v3-turbo 1.9 s, with about as few mistakes each.
-- **Whisper runs in ONNX Runtime**, not through Pipecat's `whisper` extra. That one brings CTranslate2,
-  which holds Intel's and NVIDIA's own libraries, and mixing those with GPL code is an open question.
+- **Whisper can listen instead**, chosen in Settings. On the CPU it runs in ONNX Runtime, like Parakeet. On an
+  NVIDIA GPU it runs in faster-whisper, which needs a third of the memory. [Who listens](VOICE.md) compares them.
+- **Only one model that listens is loaded.** The old one is unloaded before the next one loads.
+- **The GPU's files are an add-on**, downloaded from PyPI to the computer that uses them. CTranslate2 holds Intel's
+  library and needs NVIDIA's, and publishing those together with GPL code is an open question.
 - **The models are files** in `~/.local/share/personal-assistant/speech`, not in the image or the
   repository. `scripts/get-speech-models.sh` downloads and checks them. Without them voice is off.
 - **Tests** play recorded speech into the real pipeline, with no browser and then from the page. `scripts/try-voice.sh` does the

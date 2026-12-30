@@ -17,6 +17,7 @@ It asks before it installs anything or uses `sudo`. What it can do, added after 
 | `stop`, `start` | Stop or start the app |
 | `uninstall` | Remove the app. It asks separately before deleting the chats |
 | `--port 8720`, `--model <name>`, `--ollama <address>` | Choose these. They are remembered |
+| `--gpu`, `--no-gpu` | Let Whisper [listen on an NVIDIA GPU](VOICE.md), or not. It is remembered |
 | `--no-voice`, `--no-open`, `--yes` | Skip the speech models, don't open the page, don't ask |
 
 If an update doesn't start, the version from before is started again. The app starts with the
@@ -61,12 +62,22 @@ Download the speech models once, about 1 GB:
 curl -fsSL https://raw.githubusercontent.com/mdelgert/personal-assistant/main/scripts/get-speech-models.sh | bash -s -- ~/speech
 ```
 
-Then add `-v ~/speech:/speech:ro -e PA_SPEECH_DIR=/speech`. Speech runs on the processor and needs
-about 2 GB of memory.
+Then add `-v ~/speech:/speech:ro -e PA_SPEECH_DIR=/speech`. Speech needs about 2 GB of memory.
 
-To listen with Whisper instead of Parakeet, add `whisper-small` after `~/speech` in the download,
-and `-e PA_LISTENER=whisper-small` to the app. `whisper-base` is faster, and
-`whisper-large-v3-turbo` is slower but makes fewer mistakes.
+Parakeet listens. To use Whisper instead, choose it under **Settings**, **Voice**, which also downloads it.
+[Who listens](VOICE.md) compares them.
+
+### An NVIDIA GPU
+
+Whisper can listen on it. Download what that needs once, about 1.5 GB, and again after an update if
+Settings asks for it:
+
+```sh
+mkdir -p ~/speech-gpu
+docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v ~/speech-gpu:/gpu ghcr.io/mdelgert/personal-assistant:latest python -m personal_assistant.gpu /gpu
+```
+
+Then add `--gpus all -v ~/speech-gpu:/gpu:ro -e PA_GPU_DIR=/gpu`, and choose the model and **GPU** in Settings.
 
 ## A password
 

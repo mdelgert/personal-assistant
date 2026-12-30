@@ -2,28 +2,34 @@
 
 import asyncio
 import io
+import logging
 import wave
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, HTTPException, Response, WebSocket
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
+from personal_assistant.ears import Ears, Listener
+from personal_assistant.gpu import Gpu
+from personal_assistant.listeners import FILES, NAMES, Choice, Device, Library, runs_on_gpu
+from personal_assistant.preferences import Preferences
 from personal_assistant.replies import Replies
+from personal_assistant.settings import Settings
 from personal_assistant.voice_names import DEFAULT_VOICE, KINDS, PREVIEW, VOICES
 
 if TYPE_CHECKING:
     from personal_assistant.speech import Speech
     from personal_assistant.voice import VoiceSession
 
+log = logging.getLogger("uvicorn.error")
+
 VOICE_FILES = ("kokoro/kokoro-v1.0.onnx", "kokoro/voices-v1.0.bin")
-LISTENERS = {"parakeet": "parakeet/encoder-model.int8.onnx"} | {
-    name: f"{name}/onnx/encoder_model_int8.onnx"
-    for name in ("whisper-base", "whisper-small", "whisper-large-v3-turbo")
-}
+PARAKEET = Choice("parakeet", "cpu")
+TURBO = Choice("whisper-large-v3-turbo", "gpu")
 
 
 class VoiceChoice(BaseModel):
@@ -32,10 +38,50 @@ class VoiceChoice(BaseModel):
     kind: str
 
 
+class ListenerChoice(BaseModel):
+    id: str
+    name: str
+    gpu: bool
+    """Whether it can run on the GPU."""
+    download: int
+    """How many bytes are missing before it can be used."""
+
+
+class ListenerDownload(BaseModel):
+    listener: str
+    device: Device
+    percent: int
+    problem: str
+    """Why it failed. Empty while it runs."""
+
+
+class Listening(BaseModel):
+    listener: str
+    device: Device
+    """The choice for the next voice session."""
+    listeners: list[ListenerChoice]
+    gpu_problem: str
+    """Why the GPU can't be used. Empty if it can."""
+    loaded: str
+    """What is in memory now, such as "Parakeet on the CPU". Empty before the first session."""
+    note: str
+    """Why that isn't what was chosen."""
+    download: ListenerDownload | None
+
+
+class ListeningChange(BaseModel):
+    listener: str | None = None
+    device: Device | None = None
+
+
 class VoiceState(BaseModel):
     available: bool
+    """Whether a voice session can start."""
+    speaks: bool
+    """Whether it can read aloud."""
     voices: list[VoiceChoice]
     default: str
+    listening: Listening
 
 
 class ReadAloud(BaseModel):
@@ -45,45 +91,147 @@ class ReadAloud(BaseModel):
 
 class Voices:
     def __init__(
-        self, folder: Path | None, listener: str, replies: Replies, speech: Speech | None
+        self,
+        settings: Settings,
+        preferences: Preferences,
+        replies: Replies,
+        fake: Any = None,
+        transport: Any = None,
     ) -> None:
-        if listener not in LISTENERS:
-            raise SystemExit(f"PA_LISTENER must be one of: {', '.join(LISTENERS)}")
-        self.folder = folder
-        self.listener = listener
+        """`fake` both listens and speaks, for the tests."""
+        if settings.listener and settings.listener not in NAMES:
+            raise SystemExit(f"PA_LISTENER must be one of: {', '.join(NAMES)}")
+        self.folder = settings.speech_dir
+        self.library = Library(settings.speech_dir, settings.data_dir / "speech", transport)
+        self.gpu = Gpu(settings.gpu_dir, settings.data_dir / "gpu-cache")
+        self.default = settings.listener
+        self.preferences = preferences
         self.replies = replies
-        self.speech = speech
+        self.fake = fake
+        self.ears = Ears(self.load)
+        self.speech: Speech | None = None
         self.loading = asyncio.Lock()
+        self.starting = asyncio.Lock()
         self.session: VoiceSession | None = None
         self.id = ""
         """Which conversation the session is, as its page named it."""
         self.ended = ""
         """The last conversation that ended here, and not because the connection was lost."""
 
+    def load(self, choice: Choice, folder: Path) -> Listener:
+        if self.fake:
+            return self.fake
+        from personal_assistant.speech import load_listener
+
+        return load_listener(self.gpu, choice, folder)
+
+    def find(self, choice: Choice) -> Path | None:
+        if self.fake and choice == PARAKEET:
+            return Path()
+        folder = self.library.find(choice)
+        if folder is None and runs_on_gpu(choice.listener) and self.gpu.folder and self.gpu.problem:
+            # The GPU is gone. faster-whisper also runs its files on the CPU, so voice stays on.
+            folder = self.library.find(Choice(choice.listener, "gpu"))
+        return folder
+
+    @property
+    def choice(self) -> Choice:
+        listener = self.preferences.get("listener") or self.default
+        if not listener:
+            turbo = not self.gpu.problem and self.find(TURBO)
+            listener = (TURBO if turbo else PARAKEET).listener
+        return self.on_device(listener, self.preferences.get("listening device"))
+
+    def on_device(self, listener: str, wish: str) -> Choice:
+        """On the GPU, unless the owner wants the CPU or the GPU can't be used."""
+        gpu = wish != "cpu" and runs_on_gpu(listener) and not self.gpu.problem
+        return Choice(listener, "gpu" if gpu else "cpu")
+
+    def choose(self, change: ListeningChange) -> None:
+        """Counts from the next session. A model that is missing is downloaded first."""
+        listener = change.listener or self.choice.listener
+        wish = change.device or self.preferences.get("listening device")
+        choice = self.on_device(listener, wish)
+
+        def save() -> None:
+            self.preferences.set("listener", listener)
+            if change.device:
+                self.preferences.set("listening device", change.device)
+            # The old one would only take up room. During a session it goes when the next begins.
+            if not self.session and self.ears.using != choice:
+                self.ears.unload()
+
+        if self.find(choice):
+            self.library.cancel()
+            save()
+        else:
+            self.library.get(choice, save)
+
+    @property
+    def speaks(self) -> bool:
+        if self.fake:
+            return True
+        folder = self.folder
+        return folder is not None and all((folder / name).is_file() for name in VOICE_FILES)
+
     @property
     def available(self) -> bool:
-        if self.speech:
-            return True
-        files = (*VOICE_FILES, LISTENERS[self.listener])
-        return self.folder is not None and all((self.folder / name).is_file() for name in files)
+        return self.speaks and self.find(self.choice) is not None
 
-    async def ready(self) -> Speech:
+    async def speaker(self) -> Speech:
+        """Only what speaks. Reading aloud needs nobody who listens."""
         async with self.loading:
             if self.speech is None:
-                assert self.folder  # noqa: S101
-                self.speech = await run_sync(load, self.folder, self.listener)
+                self.speech = await run_sync(load_speech, self.ears, self.folder, self.fake)
             return self.speech
 
-    async def talk(self, socket: WebSocket, voice_id: str, voice: str) -> None:
-        speech = await self.ready()
-        from personal_assistant.voice import VoiceSession
+    async def ready(self) -> Speech:
+        speech = await self.speaker()
+        choice = self.choice
+        if self.gpu.root and self.gpu.problem:
+            log.warning("Speech runs on the CPU. %s", self.gpu.problem)
+        folder = self.find(choice)
+        assert folder is not None  # noqa: S101
+        await run_sync(self.ears.use, choice, folder)
+        return speech
 
-        # There is one owner, so a new conversation ends the one left open elsewhere.
-        if self.session:
-            # Before its connection closes, because its page then asks at once.
-            self.ended = self.id
-            await self.stop()
-        self.session = session = VoiceSession(socket, speech, voice, self.replies)
+    def listening(self) -> Listening:
+        choice, wish = self.choice, self.preferences.get("listening device")
+        listeners: list[ListenerChoice] = []
+        for listener, name in NAMES.items():
+            each = self.on_device(listener, wish)
+            size = 0 if self.find(each) else FILES[each.folder].size
+            gpu = runs_on_gpu(listener)
+            listeners.append(ListenerChoice(id=listener, name=name, gpu=gpu, download=size))
+        running = self.library.download
+        return Listening(
+            listener=choice.listener,
+            device=choice.device,
+            listeners=listeners,
+            gpu_problem=self.gpu.problem,
+            loaded=str(self.ears.using or ""),
+            note=self.ears.note,
+            download=running
+            and ListenerDownload(
+                listener=running.choice.listener,
+                device=running.choice.device,
+                percent=min(100, 100 * running.done // running.size),
+                problem=running.problem,
+            ),
+        )
+
+    async def talk(self, socket: WebSocket, voice_id: str, voice: str) -> None:
+        async with self.starting:
+            # There is one owner, so a new conversation ends the one left open elsewhere. That comes
+            # first, because the next one may need another model.
+            if self.session:
+                # Before its connection closes, because its page then asks at once.
+                self.ended = self.id
+                await self.stop()
+            speech = await self.ready()
+            from personal_assistant.voice import VoiceSession
+
+            self.session = session = VoiceSession(socket, speech, voice, self.replies)
         self.id = voice_id
         self.replies.voices[voice_id] = session.conversation
         try:
@@ -104,10 +252,13 @@ class Voices:
             await self.session.stop()
 
 
-def load(folder: Path, listener: str) -> Speech:
-    from personal_assistant.speech import LocalSpeech
+def load_speech(ears: Ears, folder: Path | None, fake: Any) -> Speech:
+    from personal_assistant.speech import Kokoro, Speech
 
-    return LocalSpeech(folder, listener)
+    if fake:
+        return Speech(ears, fake)
+    assert folder  # noqa: S101
+    return Speech(ears, Kokoro(folder / "kokoro"))
 
 
 def as_wav(sound: bytes, rate: int) -> bytes:
@@ -129,24 +280,37 @@ def voice_routes(voices: Voices) -> APIRouter:
             VoiceChoice(id=voice, name=voice[3:].title(), kind=KINDS[kind])
             for voice, kind in VOICES.items()
         ]
-        return VoiceState(available=voices.available, voices=choices, default=DEFAULT_VOICE)
+        return VoiceState(
+            available=voices.available,
+            speaks=voices.speaks,
+            voices=choices,
+            default=DEFAULT_VOICE,
+            listening=voices.listening(),
+        )
+
+    @router.put("/voice/listening")
+    def choose(change: ListeningChange) -> Listening:  # pyright: ignore[reportUnusedFunction]
+        if change.listener and change.listener not in NAMES:
+            raise HTTPException(404, "There is no such listener")
+        voices.choose(change)
+        return voices.listening()
 
     @router.get("/voice/preview/{voice}")
     async def preview(voice: str) -> Response:  # pyright: ignore[reportUnusedFunction]
-        if voice not in VOICES or not voices.available:
+        if voice not in VOICES or not voices.speaks:
             raise HTTPException(404, "There is no such voice")
-        speech = await voices.ready()
+        speech = await voices.speaker()
         sound = await run_sync(speech.say, PREVIEW, voice)
         return Response(as_wav(sound, speech.says_at), media_type="audio/wav")
 
     @router.post("/voice/read", response_class=StreamingResponse)
     async def read_aloud(request: ReadAloud) -> StreamingResponse:  # pyright: ignore[reportUnusedFunction]
         """One WAV file for each sentence, one after another, each sent as soon as it is ready."""
-        if not voices.available:
+        if not voices.speaks:
             raise HTTPException(404, "Voice needs its speech models")
         # The page may remember a voice that is gone.
         voice = request.voice if request.voice in VOICES else DEFAULT_VOICE
-        speech = await voices.ready()
+        speech = await voices.speaker()
         from personal_assistant.voice import aloud
 
         async def sentences() -> AsyncIterator[bytes]:

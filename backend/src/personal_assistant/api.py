@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Annotated, Any
+from typing import Annotated, Any
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
@@ -42,9 +42,6 @@ from personal_assistant.settings import Settings
 from personal_assistant.tool_routes import tool_routes
 from personal_assistant.tools import Tools
 from personal_assistant.voice_routes import Voices, voice_routes
-
-if TYPE_CHECKING:
-    from personal_assistant.speech import Speech
 
 
 class Health(BaseModel):
@@ -97,7 +94,7 @@ def create_app(
     settings: Settings,
     models: Models | None = None,
     servers: list[Server] | None = None,
-    speech: Speech | None = None,
+    speech: Any = None,
     transport: Any = None,
 ) -> FastAPI:
     """Tests pass fake models, servers, speech or a network."""
@@ -130,7 +127,7 @@ def create_app(
     for server in saved.all():
         connectors.add(server)
     replies = Replies(chats, create_agent(), every_model, connectors, preferences, clock)
-    voices = Voices(settings.speech_dir, settings.listener, replies, speech)
+    voices = Voices(settings, preferences, replies, speech, transport)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:

@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 base=$1
 folder=$(mktemp -d)
-export PA_CONFIG_DIR=$folder/config PA_STATE_DIR=$folder/state PA_SPEECH_DIR=$folder/speech PA_TEST_IMAGE=personal-assistant-deploy-test
+export PA_CONFIG_DIR=$folder/config PA_STATE_DIR=$folder/state PA_SPEECH_DIR=$folder/speech PA_GPU_DIR=$folder/gpu PA_TEST_IMAGE=personal-assistant-deploy-test
 # shellcheck source=scripts/environment.sh
 source scripts/environment.sh test
 base_project=$project # The script changes $project part-way.

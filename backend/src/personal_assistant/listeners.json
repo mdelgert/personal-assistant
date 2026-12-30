@@ -1,0 +1,77 @@
+{
+  "parakeet": {
+    "source": "istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/14bad591109f9512ad41f964d38c55b3c5d4a67e",
+    "size": 660163211,
+    "sums": [
+      "eaab520009b972fb278a2ecdadb80661031aac7d14cda8b23b6a89eefe1ddd1c  config.json",
+      "4a4a463225c6fb65618ce2d26b4a38e825a372a170b7dcbc1cd23a3e6d6dc5b0  decoder_joint-model.int8.onnx",
+      "9aae7296cc0207f48dab8f983a8a359ec21cf7bdc224d0e70af1a817681cc441  encoder-model.int8.onnx",
+      "52a876971ab68a567d3654ae5790234601146ca2808381204e00fdc5b99a3c07  nemo128.onnx",
+      "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d  vocab.txt"
+    ]
+  },
+  "whisper-base": {
+    "source": "onnx-community/whisper-base/resolve/27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c",
+    "size": 77968043,
+    "sums": [
+      "f4d0608f7d918166da7edb3e188de5ef1bfe70d9802e785d271fd88111e9cf4b  config.json",
+      "fa3ef9902734ce5ae6f9ef2bdb2ba9a6c4b5785b09f4f420ce036573dc9d090b  onnx/decoder_model_merged_int8.onnx",
+      "ca6177401f86a2c6b4dc5f7fc02fbca680678906bd0c22f6d89f0b80f124253f  onnx/encoder_model_int8.onnx",
+      "50d6a919f0a0601d56a04eb583c780d18553aa388254ba3158eb6a00f13e2c1a  vocab.json",
+      "9715fd2243b6f06a5858b5e32950d2853f73dd5bc201aafcf76f5082a2d8acd1  added_tokens.json"
+    ]
+  },
+  "whisper-small": {
+    "source": "onnx-community/whisper-small/resolve/36050c46d777d46dc4b5f43f6d90574fc38f8732",
+    "size": 250150387,
+    "sums": [
+      "457854d452f17661e197d74aee12b8e74fb75ba30ebfaa7426d0d61ea1e08a18  config.json",
+      "ec07c3cbb64172c39791e26ee870a65ac22b458c36722bfe2776b3dbf741e0c9  onnx/decoder_model_merged_int8.onnx",
+      "2601c9eb2d345c5916d4576d36f663a7c96589740fb2273828c48c3fc2c7db75  onnx/encoder_model_int8.onnx",
+      "50d6a919f0a0601d56a04eb583c780d18553aa388254ba3158eb6a00f13e2c1a  vocab.json",
+      "9715fd2243b6f06a5858b5e32950d2853f73dd5bc201aafcf76f5082a2d8acd1  added_tokens.json"
+    ]
+  },
+  "whisper-large-v3-turbo": {
+    "source": "onnx-community/whisper-large-v3-turbo/resolve/20ccdf3fb3c2a33b7f66a4da0ce50b4b1c2db0c0",
+    "size": 1085831348,
+    "sums": [
+      "35cd83669f75bc2867f3b3a4461850392d5e308cd6ea951c3700539883c28df1  config.json",
+      "61481bd3be3a445d5a4b9070e8f8b2c6cc4fbbbbdc9f0e7ed048a132b8b84e0d  onnx/decoder_model_merged_int8.onnx",
+      "e44c0d5cfcc6ad283011602a738fa28dfa1ad7f7540c9503205479072a9cc1ef  onnx/encoder_model_int8.onnx",
+      "e2aa043ef015641d363d8288e7c241c85e36a5c761fb303598e0710233344387  vocab.json",
+      "3c51f66c4c21f9e126970078f11ae77a78c74aee8df606ee9daba86e467108e0  added_tokens.json"
+    ]
+  },
+  "faster-whisper-base": {
+    "source": "Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+    "size": 147882941,
+    "sums": [
+      "56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a  config.json",
+      "d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9  model.bin",
+      "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab  tokenizer.json",
+      "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913  vocabulary.txt"
+    ]
+  },
+  "faster-whisper-small": {
+    "source": "Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120",
+    "size": 486212372,
+    "sums": [
+      "b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828  config.json",
+      "3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671  model.bin",
+      "fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab  tokenizer.json",
+      "34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913  vocabulary.txt"
+    ]
+  },
+  "faster-whisper-large-v3-turbo": {
+    "source": "mobiuslabsgmbh/faster-whisper-large-v3-turbo/resolve/0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf",
+    "size": 1621665983,
+    "sums": [
+      "b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e  config.json",
+      "e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da  model.bin",
+      "7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711  preprocessor_config.json",
+      "297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd  tokenizer.json",
+      "c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1  vocabulary.json"
+    ]
+  }
+}

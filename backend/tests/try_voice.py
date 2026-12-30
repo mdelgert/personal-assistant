@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from personal_assistant.api import create_app
 from personal_assistant.auth import hash_password
 from personal_assistant.settings import Settings
-from personal_assistant.speech import LocalSpeech
+from personal_assistant.speech import Parakeet
 
 from .caller import RATE, Caller, call, recording
 from .conftest import BASE_URL, PASSWORD
@@ -22,11 +22,17 @@ from .test_connectors import wait_for_tools
 
 
 def main() -> None:
-    speech = LocalSpeech(Path("/speech"), os.environ.get("PA_LISTENER") or "parakeet")
+    listener = os.environ.get("PA_LISTENER", "")
     folder = tempfile.mkdtemp()
     model = os.environ.get("PA_MODEL") or Settings.model
-    settings = Settings(Path(folder), password_hash=hash_password(PASSWORD), model=model)
-    app = create_app(settings, speech=speech)
+    settings = Settings(
+        Path(folder),
+        password_hash=hash_password(PASSWORD),
+        model=model,
+        speech_dir=Path("/speech"),
+        listener=listener,
+    )
+    app = create_app(settings)
     with TestClient(app, base_url=BASE_URL) as client:
         client.post("/api/sign-in", json={"password": PASSWORD})
         wait_for_tools(client)
@@ -53,7 +59,8 @@ def main() -> None:
             text = "".join(part.get("text", "") for part in message["parts"])
             print(f"Saved, {message['role']}: {text}")
     sound = b"".join(caller.pieces)
-    print(f"The sound that was sent, heard again: {speech.hear(at_rate(sound, speech.says_at))}")
+    ears = Parakeet(Path("/speech/parakeet"))
+    print(f"The sound that was sent, heard again: {ears.hear(at_rate(sound, 24000))}")
 
 
 def at_rate(sound: bytes, rate: int) -> bytes:

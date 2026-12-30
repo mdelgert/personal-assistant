@@ -1,4 +1,4 @@
-"""Turns speech into text and text into speech, on this computer's processor.
+"""Turns speech into text and text into speech, on this computer.
 
 The models are files that scripts/get-speech-models.sh downloads once. Without them voice is off.
 """
@@ -16,6 +16,10 @@ import kokoro_onnx
 import numpy as np
 import onnx_asr
 import onnxruntime  # pyright: ignore[reportMissingTypeStubs]
+
+from personal_assistant.ears import Ears, Listener
+from personal_assistant.gpu import Gpu
+from personal_assistant.listeners import Choice, Device
 
 assert pipecat_setup  # noqa: S101
 runtime: Any = onnxruntime
@@ -38,12 +42,26 @@ PRICE = re.compile(r"\$(\d[\d,]*(?:\.\d+)?)")
 TITLE = re.compile(r"\b(Dr|Mr|Mrs|Ms|Prof|St)\.")
 
 
-class Speech(Protocol):
+class Mouth(Protocol):
+    """An engine that speaks."""
+
     says_at: int
     """Samples per second that `say` returns."""
 
-    def hear(self, sound: bytes) -> str: ...
     def say(self, text: str, voice: str) -> bytes: ...
+
+
+class Speech:
+    def __init__(self, ears: Ears, mouth: Mouth) -> None:
+        self.hear = ears.hear
+        self.mouth = mouth
+        self.says_at = mouth.says_at
+        # Two sentences at once would only slow each other down.
+        self.speaking = threading.Lock()
+
+    def say(self, text: str, voice: str) -> bytes:
+        with self.speaking:
+            return self.mouth.say(text, voice)
 
 
 def options() -> Any:
@@ -116,51 +134,74 @@ class Kokoro:
         return (wave.clip(-1, 1) * 32767).astype("<i2").tobytes()
 
 
-class Parakeet:
+def samples(sound: bytes) -> Any:
+    return np.frombuffer(sound, "<i2").astype(np.float32) / 32768
+
+
+class OnnxListener:
+    def __init__(self, name: str, folder: Path) -> None:
+        self.model: Any = listening.load_model(
+            name,
+            folder,
+            quantization="int8",
+            sess_options=options(),
+            providers=["CPUExecutionProvider"],
+        )
+
+    def close(self) -> None:
+        self.model = None
+
+
+class Parakeet(OnnxListener):
     def __init__(self, folder: Path) -> None:
-        self.model = load_ears("nemo-parakeet-tdt-0.6b-v3", folder)
+        super().__init__("nemo-parakeet-tdt-0.6b-v3", folder)
 
-    def hear(self, sound: Any) -> str:
-        return str(self.model.recognize(sound, sample_rate=HEARS_AT))
+    def hear(self, sound: bytes) -> str:
+        return str(self.model.recognize(samples(sound), sample_rate=HEARS_AT)).strip()
 
 
-class Whisper:
+class Whisper(OnnxListener):
     """Slower than Parakeet on a processor, and it needs to be told the language."""
 
     LONGEST = 30 * HEARS_AT
 
     def __init__(self, folder: Path) -> None:
-        self.model = load_ears("onnx-community/" + folder.name, folder)
-
-    def hear(self, sound: Any) -> str:
-        # It ignores everything after 30 seconds.
-        parts = [sound[at : at + self.LONGEST] for at in range(0, len(sound), self.LONGEST)]
-        heard = [self.model.recognize(part, sample_rate=HEARS_AT, language="en") for part in parts]
-        return " ".join(str(text).strip() for text in heard)
-
-
-def load_ears(name: str, folder: Path) -> Any:
-    return listening.load_model(
-        name,
-        folder,
-        quantization="int8",
-        sess_options=options(),
-        providers=["CPUExecutionProvider"],
-    )
-
-
-class LocalSpeech:
-    def __init__(self, folder: Path, listener: str = "parakeet") -> None:
-        ears = Parakeet if listener == "parakeet" else Whisper
-        self.ears = ears(folder / listener)
-        self.voice = Kokoro(folder / "kokoro")
-        self.says_at = self.voice.says_at
-        # Two sentences at once would only slow each other down.
-        self.speaking = threading.Lock()
+        super().__init__("onnx-community/" + folder.name, folder)
 
     def hear(self, sound: bytes) -> str:
-        return self.ears.hear(np.frombuffer(sound, "<i2").astype(np.float32) / 32768).strip()
+        wave = samples(sound)
+        # It ignores everything after 30 seconds.
+        parts = [wave[at : at + self.LONGEST] for at in range(0, len(wave), self.LONGEST)]
+        heard = [self.model.recognize(part, sample_rate=HEARS_AT, language="en") for part in parts]
+        return " ".join(str(text).strip() for text in heard).strip()
 
-    def say(self, text: str, voice: str) -> bytes:
-        with self.speaking:
-            return self.voice.say(text, voice)
+
+class FasterWhisper:
+    """Whisper on the GPU. If that fails it runs the same files on the CPU."""
+
+    NO_SPEECH = 0.4
+    """Pipecat's limit. Whisper makes up words for a part that is more likely silence than this."""
+
+    def __init__(self, folder: Path, gpu: Gpu, device: Device) -> None:
+        kind, numbers = ("cuda", "int8_float16") if device == "gpu" else ("cpu", "int8")
+        self.model: Any = gpu.faster_whisper().WhisperModel(
+            str(folder), device=kind, compute_type=numbers, cpu_threads=THREADS
+        )
+        # The first time is slow, and shows whether it works.
+        self.hear(bytes(2 * HEARS_AT))
+
+    def hear(self, sound: bytes) -> str:
+        parts, _ = self.model.transcribe(samples(sound), language="en")
+        return " ".join(
+            part.text.strip() for part in parts if part.no_speech_prob < self.NO_SPEECH
+        ).strip()
+
+    def close(self) -> None:
+        self.model.model.unload_model()
+        self.model = None
+
+
+def load_listener(gpu: Gpu, choice: Choice, folder: Path) -> Listener:
+    if folder.name.startswith("faster-"):
+        return FasterWhisper(folder, gpu, choice.device)
+    return Parakeet(folder) if choice.listener == "parakeet" else Whisper(folder)

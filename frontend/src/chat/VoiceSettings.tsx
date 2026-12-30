@@ -16,6 +16,7 @@ import { Switch } from "@/components/ui/switch";
 import { checkedFetch, read } from "../api";
 import type { VoiceChoice, VoiceState } from "../api-types";
 import { prefer, preferences } from "../preferences";
+import { ListenerSettings } from "./ListenerSettings";
 
 /** Plays one sound at a time. An audio element would need a looser security policy. */
 function usePlayer() {
@@ -66,7 +67,7 @@ export function VoiceSettings() {
 
   return (
     <section aria-label="Voice" className="flex flex-col gap-2">
-      {state?.available === false && (
+      {state?.speaks === false && (
         <p className="text-muted-foreground text-[13px]">
           Voice needs its speech models on the server: scripts/get-speech-models.sh
         </p>
@@ -76,7 +77,7 @@ export function VoiceSettings() {
           {error}
         </p>
       )}
-      {state?.available && (
+      {state?.speaks && (
         <div className="flex items-center gap-2">
           <Combobox
             items={groups}
@@ -114,7 +115,7 @@ export function VoiceSettings() {
           </Button>
         </div>
       )}
-      {state?.available && (
+      {state?.speaks && (
         <div className="flex items-center justify-between gap-2 py-1 text-[13px]">
           <label htmlFor="start-with-voice">Start voice chat</label>
           <Switch
@@ -125,8 +126,9 @@ export function VoiceSettings() {
         </div>
       )}
       <p className="text-muted-foreground text-xs">
-        Reads aloud, and speaks from the next voice conversation on. Kept in this browser.
+        The voice and this switch are kept in this browser.
       </p>
+      {state?.speaks && <ListenerSettings now={state.listening} />}
     </section>
   );
 }

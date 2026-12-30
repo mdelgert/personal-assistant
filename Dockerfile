@@ -16,6 +16,7 @@ LABEL org.opencontainers.image.source=https://github.com/mdelgert/personal-assis
       org.opencontainers.image.licenses="GPL-3.0-only AND LicenseRef-Third-Party-Notices"
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN UV_PYTHON_DOWNLOADS=never uv sync --locked --no-dev --no-cache --compile-bytecode \
+    && uv export --locked --quiet --only-group gpu --format requirements-txt -o gpu.txt \
     && rm /usr/local/bin/uv \
     && useradd --uid 10001 --no-create-home app
 COPY backend/src ./src

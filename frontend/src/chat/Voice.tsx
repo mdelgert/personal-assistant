@@ -12,10 +12,11 @@ import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } fro
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { cn } from "@/lib/utils";
 import { read } from "../api";
-import type { VoiceState as Available, ChatMessages } from "../api-types";
+import type { ChatMessages } from "../api-types";
 import { preferences } from "../preferences";
 import { conversation } from "../voice/conversation";
 import { path } from "./runtime";
+import { onSpeechChange, voiceState } from "./speech";
 
 const Waveform = lazy(() => import("./Waveform"));
 
@@ -70,17 +71,12 @@ function useEscape(speaking: boolean) {
 }
 
 export function VoiceButton() {
-  const [available, setAvailable] = useState<boolean>();
+  const state = useSyncExternalStore(onSpeechChange, voiceState);
+  const available = state?.available;
   const { status } = useConversation();
   useSpokenMessages();
   useStartWithVoice(available);
   useEscape(status === "speaking");
-  useEffect(() => {
-    read<Available>("voice").then(
-      (voice) => setAvailable(voice.available),
-      () => {},
-    );
-  }, []);
   if (status !== "off") return null;
   return (
     <TooltipIconButton
@@ -91,7 +87,9 @@ export function VoiceButton() {
       disabled={!available}
       title={
         available === false
-          ? "Voice needs its speech models on the server: scripts/get-speech-models.sh"
+          ? state?.speaks
+            ? "The model that listens isn't downloaded yet. See Settings, Voice."
+            : "Voice needs its speech models on the server: scripts/get-speech-models.sh"
           : undefined
       }
       onClick={conversation.start}

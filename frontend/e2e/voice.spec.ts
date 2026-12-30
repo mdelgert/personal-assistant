@@ -353,3 +353,40 @@ test("without speech models, the browser's own voice reads aloud", async ({ page
   await expect(button(page, "Read aloud")).toBeVisible();
   expect(await page.evaluate(() => window.read)).toBeTruthy();
 });
+
+test("another model that listens is downloaded, and used from the next voice chat", async ({
+  page,
+}) => {
+  await page.addInitScript(fakeMicrophone);
+  await open(page);
+  await settings(page, "Voice");
+  const section = page.getByRole("region", { name: "Listening" });
+  const listener = section.getByRole("combobox", { name: "Listens with" });
+  const pick = async (name: string) => {
+    await listener.click();
+    await page.getByRole("option", { name }).click();
+    await expect(page.getByRole("listbox")).toHaveCount(0);
+  };
+  await expect(listener).toContainText("Parakeet");
+  // There is no NVIDIA GPU here.
+  await expect(section.getByRole("combobox", { name: "Runs on" })).toContainText("CPU");
+  await expect(section).toContainText("No NVIDIA GPU was found.");
+  await section.getByRole("combobox", { name: "Runs on" }).click();
+  await expect(page.getByRole("option", { name: "GPU" })).toHaveAttribute("aria-disabled", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+
+  await pick("Whisper small");
+  await expect(section).toContainText(/Downloading Whisper small: \d+%/);
+  await expect(section).not.toContainText("Downloading");
+  await expect(section).toContainText("Nothing is loaded until you talk.");
+  await page.keyboard.press("Escape");
+  await start(page);
+  await panel(page).getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Voice" }).click();
+  await expect(section).toContainText("Loaded now: Whisper small on the CPU.");
+  await pick("Parakeet");
+  await expect(section, "the conversation goes on with the old one").toContainText("Whisper small");
+  await page.keyboard.press("Escape");
+  await button(page, "End voice chat").click();
+});

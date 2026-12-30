@@ -55,16 +55,29 @@ pull() { # :commit or @digest -> prints the image by digest; fails if it isn't p
   docker image inspect -f '{{if .RepoDigests}}{{index .RepoDigests 0}}{{else}}{{.Id}}{{end}}' "$tag"
 }
 
+# Only if somebody made the folder, and Docker can pass the GPU on.
+[ -d "$gpu" ] && docker info 2>/dev/null | grep -q "nvidia\.com/gpu" && gpu_wanted=1 || gpu_wanted=0
+
+get_gpu_files() { # image ; what they are can change with each version
+  ((gpu_wanted)) || return 0
+  docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$gpu:/gpu" "$1" \
+    python -m personal_assistant.gpu /gpu >"$work/gpu" 2>&1 \
+    || say "the files for the GPU didn't download, so speech runs on the processor"
+}
+
 compose() { # commit image arguments...
-  local commit=$1 image=$2
+  local commit=$1 image=$2 files=(-f "$work/compose.yaml")
   shift 2
   if [[ $environment = test* ]]; then
-    cp compose.yaml "$work/compose.yaml"
+    cp compose.yaml compose.gpu.yaml "$work/"
   else
     git show "$commit:compose.yaml" >"$work/compose.yaml"
+    # Older versions have none.
+    git show "$commit:compose.gpu.yaml" >"$work/compose.gpu.yaml" 2>/dev/null || rm -f "$work/compose.gpu.yaml"
   fi
+  ! ((gpu_wanted)) || [ ! -f "$work/compose.gpu.yaml" ] || files+=(-f "$work/compose.gpu.yaml")
   PA_PROJECT=$project PA_IMAGE=$image PA_ENV_FILE=$env_file PA_ENVIRONMENT=$environment \
-    PA_PORT=$port PA_LOCKS=$locks PA_SPEECH=$speech docker compose -f "$work/compose.yaml" "$@"
+    PA_PORT=$port PA_LOCKS=$locks PA_SPEECH=$speech PA_GPU=$gpu docker compose "${files[@]}" "$@"
 }
 
 data_command() { # image arguments... ; works on the data while the app is stopped
@@ -123,6 +136,7 @@ replace_with() { # commit image ; the same steps for every environment
   fi
   # Empty until scripts/get-speech-models.sh fills it.
   mkdir -p "$speech"
+  get_gpu_files "$image"
   if [ -n "$old_image" ]; then
     # Stopped first, so nothing written after the backup can be lost by a rollback.
     compose "$old_commit" "$old_image" stop >/dev/null 2>&1
