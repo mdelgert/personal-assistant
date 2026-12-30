@@ -23,6 +23,7 @@ from personal_assistant.api import create_app
 from personal_assistant.chats import keep_heard
 from personal_assistant.connectors import Server
 from personal_assistant.settings import Settings
+from personal_assistant.voice import VoiceSession
 
 from .caller import SOCKET_URL, Caller, call
 from .conftest import BASE_URL
@@ -316,3 +317,20 @@ def test_the_page_knows_whether_it_may_connect_again(client: TestClient) -> None
     with conversation(client) as first, conversation(client) as second:
         assert first.ended.wait(10)
         assert over(first) and not over(second)
+
+
+def test_a_conversation_is_over_before_its_connection_closes(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The page asks at once. Told otherwise, it would take the conversation back."""
+    run = VoiceSession.run
+
+    async def slow_to_clean_up(self: VoiceSession) -> None:
+        await run(self)
+        await asyncio.sleep(1)
+
+    monkeypatch.setattr(VoiceSession, "run", slow_to_clean_up)
+    with conversation(client) as first, conversation(client):
+        assert first.closed.wait(10)
+        assert not first.ended.is_set()
+        assert client.get(f"/api/voice/ended/{first.voice}").json()
