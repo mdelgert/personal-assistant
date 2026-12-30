@@ -61,6 +61,10 @@ when its feature is built.
 - A photo can hold where it was taken. The server keeps only the parts of an attached file that make
   up the picture.
 
+- Pipecat logs what is said. `pipecat_setup.py` turns its log off, and must be imported first.
+- Supertonic 2, the version before, left words out of about a third of sentences. Check a new voice model
+  by turning its speech back into text.
+
 ## Tool permissions
 
 | Layer | Controlled by | What it does |
@@ -121,6 +125,30 @@ because the session cookie doesn't travel with a request from another site.
 **The test server** (`notes_server.py`) is a small MCP server with one tool of each kind: read-only,
 write, destructive and no hints. It runs on staging and in tests, never in production, and needs no
 outside service.
+
+## Voice
+
+```
+microphone -> page -> web socket -> voice detection -> speech to text -> page -> /api/chat
+speaker    <- page <- web socket <- text to speech <- the reply, sentence by sentence
+```
+
+- **Same entrance.** The server turns speech into text and gives it to the page, which sends it like a
+  typed message, with the conversation's id. The server then reads that chat's reply aloud. So voice has
+  the same agent, permissions and saved chat. Nothing said aloud can answer an approval: the voice
+  says to answer on the screen.
+- **Pipecat** runs the pipeline (`voice.py`), with its own voice detection and turn taking. It uses a web
+  socket on the app's own port, not WebRTC, because the browser is on the same computer. Only
+  the app's own page may open it.
+- **Talking over a reply** stops the sound and the model, and cuts the saved reply to what was heard.
+  The app works that out from how much sound it has sent, to the nearest word.
+- **Speech runs on the processor**, so it doesn't compete with Ollama for the graphics card: Parakeet
+  TDT 0.6B v3 listens and Supertonic 3 speaks. They need about 1.5 GB of memory after the first
+  conversation starts.
+- **The models are files** in `~/.local/share/personal-assistant/speech`, not in the image or the
+  repository. `scripts/get-speech-models.sh` downloads and checks them. Without them voice is off.
+- **Tests** play recorded speech into the real pipeline with no browser. `scripts/try-voice.sh` does the
+  same with the real speech models and Ollama.
 
 ## Sign-in
 

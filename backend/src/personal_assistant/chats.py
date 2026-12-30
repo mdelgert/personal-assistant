@@ -16,6 +16,8 @@ from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
     ModelResponse,
+    ModelResponsePart,
+    TextPart,
     ToolReturnPart,
     UserPromptPart,
 )
@@ -91,6 +93,30 @@ def summary_of(record: ConversationRecord) -> ChatSummary:
     )
 
 
+def keep_heard(messages: list[ModelMessage], reply_id: str, heard: int) -> list[ModelMessage]:
+    """Shorten a spoken reply to its first `heard` letters. Each piece of text counts one more,
+    for the pause after it. What its tools did stays."""
+    kept: list[ModelMessage] = []
+    for message in messages:
+        if isinstance(message, ModelResponse) and message.run_id == reply_id:
+            parts: list[ModelResponsePart] = []
+            for part in message.parts:
+                if isinstance(part, TextPart):
+                    content = part.content
+                    if heard < len(content):
+                        content = content[: max(heard, 0)].rstrip()
+                    heard -= len(part.content) + 1
+                    if not content:
+                        continue
+                    part = replace(part, content=content)
+                parts.append(part)
+            if not parts:
+                continue
+            message = replace(message, parts=parts)
+        kept.append(message)
+    return kept
+
+
 def usage_of(response: ModelResponse) -> dict[str, int]:
     """In the browser library's names. The input is the whole chat so far."""
     usage = response.usage
@@ -160,6 +186,12 @@ class Chats:
                 conversation.usage.requests += 1
                 conversation.usage.incr(message.usage)
         await self.store.save(conversation, scope=OWNER)
+
+    async def shorten(self, chat_id: str, reply_id: str, heard: int) -> None:
+        stored = await self.store.load(chat_id, scope=OWNER)
+        if stored:
+            stored.messages = keep_heard(stored.messages, reply_id, heard)
+            await self.store.save(stored, scope=OWNER)
 
     async def after_reply(self, chat_id: str, messages: list[ModelMessage], model: str) -> None:
         """Name a new chat, and remember which model it uses."""

@@ -1,0 +1,255 @@
+"""Voice without a browser: recorded speech goes in, and the tests look at what comes back.
+
+Voice detection and turn taking are the real ones. The two speech models are too large for the
+test image, so fakes stand in for them. scripts/try-voice.sh uses the real ones.
+"""
+
+import asyncio
+import threading
+import time
+from collections.abc import AsyncIterator, Generator, Iterator
+from contextlib import contextmanager
+from dataclasses import replace
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
+from starlette.websockets import WebSocketDisconnect
+
+from personal_assistant.api import create_app
+from personal_assistant.chats import keep_heard
+from personal_assistant.connectors import Server
+from personal_assistant.settings import Settings
+
+from .caller import SOCKET_URL, Caller, call
+from .conftest import BASE_URL
+from .fake_models import FakeModels
+from .test_connectors import Notes, server, wait_for_tools, waiting
+from .test_replies import client_for
+
+__all__ = ["server"]
+
+SENTENCES = [f"This is sentence number {number}. " for number in range(1, 9)]
+
+
+class FakeSpeech:
+    says_at = 24000
+
+    def __init__(self) -> None:
+        self.word = "words"
+        self.spoken: list[str] = []
+
+    def hear(self, sound: bytes) -> str:
+        """One word for each stretch of speech. A pause can split a sentence into two."""
+        assert len(sound) > 16000
+        return self.word
+
+    def say(self, text: str) -> bytes:
+        """A steady tone, a second for each sentence."""
+        self.spoken.append(text)
+        return b"\x00\x10\x00\xf0" * (self.says_at // 2)
+
+
+class Talker:
+    """Writes the sentences one by one, and the last only when it may."""
+
+    def __init__(self) -> None:
+        self.finish = threading.Event()
+        self.finish.set()
+        self.instructions: list[str | None] = []
+
+    async def __call__(
+        self, messages: list[ModelMessage], info: AgentInfo
+    ) -> AsyncIterator[str | DeltaToolCalls]:
+        self.instructions.append(info.instructions)
+        asked = str(messages[-1].parts[-1].content)  # type: ignore[union-attr]
+        if asked.startswith("Delete"):
+            yield {0: DeltaToolCall("notes_delete_note", '{"name": "garage"}', tool_call_id="1")}
+            return
+        if asked == "Fail":
+            raise RuntimeError("the model is down")
+        for sentence in SENTENCES[:-1]:
+            yield sentence
+        # Set from another thread.
+        while not self.finish.is_set():  # noqa: ASYNC110
+            await asyncio.sleep(0.01)
+        yield SENTENCES[-1]
+
+
+@pytest.fixture
+def speech() -> FakeSpeech:
+    return FakeSpeech()
+
+
+@pytest.fixture
+def talker() -> Talker:
+    return Talker()
+
+
+@pytest.fixture
+def client(
+    settings: Settings, server: Notes, speech: FakeSpeech, talker: Talker
+) -> Iterator[TestClient]:
+    models = FakeModels({"first": FunctionModel(stream_function=talker)})
+    app = create_app(settings, models, [Server("notes", True, server.connect)], speech)
+    with client_for(app) as client:
+        wait_for_tools(client)
+        yield client
+
+
+@contextmanager
+def conversation(client: TestClient) -> Generator[Caller]:
+    connecting, voice = call(client)
+    with connecting.connection:
+        caller = Caller(client, connecting, voice)
+        try:
+            yield caller
+        finally:
+            caller.close()
+
+
+def saved(client: TestClient) -> list[str]:
+    messages: list[dict[str, Any]] = client.get("/api/chats/chat-1").json()["messages"]
+    return ["".join(p.get("text", "") for p in message["parts"]) for message in messages]
+
+
+def test_it_hears_a_question_and_starts_to_speak_before_the_reply_is_finished(
+    client: TestClient, speech: FakeSpeech, talker: Talker
+) -> None:
+    talker.finish.clear()
+    with conversation(client) as caller:
+        caller.say("question")
+        caller.wait(lambda: caller.said)
+        assert set(caller.said[0].split()) == {"words"}
+        asking = threading.Thread(target=caller.ask, args=(caller.said[0],))
+        asking.start()
+        caller.wait(lambda: caller.sound)
+        assert asking.is_alive()
+        talker.finish.set()
+        asking.join()
+        caller.wait(lambda: len(speech.spoken) == len(SENTENCES))
+    assert speech.spoken == [sentence.strip() for sentence in SENTENCES]
+    assert "read aloud" in str(talker.instructions[0])
+    # Ending the conversation isn't an interruption. The whole reply stays.
+    assert saved(client) == [caller.said[0], "".join(SENTENCES)]
+
+
+@pytest.mark.parametrize("still_writing", [True, False])
+def test_talking_over_a_reply_stops_it_and_keeps_only_what_was_heard(
+    client: TestClient, talker: Talker, still_writing: bool
+) -> None:
+    if still_writing:
+        talker.finish.clear()
+    with conversation(client) as caller:
+        asking = threading.Thread(target=caller.ask, args=("Go on",))
+        asking.start()
+        caller.wait(lambda: sum(seconds for _, seconds in caller.sound) > 1.5)
+        caller.say("stop")
+        caller.wait(lambda: caller.told("interrupted"))
+        stopped = time.monotonic()
+        played = sum(seconds for _, seconds in caller.sound)
+        asking.join()
+        _, reply = saved(client)
+        caller.wait(lambda: caller.said)
+    # A sentence takes a second, so this is how many were heard.
+    assert SENTENCES[0] in reply
+    assert "".join(SENTENCES).startswith(reply)
+    assert abs(len(reply) / len(SENTENCES[0]) - played) < 0.5
+    assert max(when for when, _ in caller.sound) < stopped + 0.1
+    [told] = caller.told("interrupted")
+    assert told["chat"] == "chat-1"
+
+
+def test_a_tool_call_waits_for_the_screen_whatever_is_said(
+    client: TestClient, server: Notes, speech: FakeSpeech
+) -> None:
+    speech.word = "yes"
+    with conversation(client) as caller:
+        caller.ask("Delete the garage note")
+        caller.wait(lambda: speech.spoken)
+        assert "answer on the screen" in speech.spoken[0]
+        assert len(waiting(client)) == 1
+        caller.say("question")
+        caller.wait(lambda: caller.said)
+        assert not server.path.exists()
+        caller.ask(caller.said[0])
+    assert not server.path.exists()
+
+
+def test_a_failed_reply_is_not_silent(client: TestClient, speech: FakeSpeech) -> None:
+    with conversation(client) as caller:
+        caller.ask("Fail")
+        caller.wait(lambda: speech.spoken)
+        assert "went wrong" in speech.spoken[0]
+
+
+def test_a_message_from_outside_the_conversation_is_not_read_aloud(
+    client: TestClient, speech: FakeSpeech, talker: Talker
+) -> None:
+    with conversation(client) as caller:
+        caller.voice = "another"
+        caller.ask("Hello")
+    assert speech.spoken == []
+    assert "read aloud" not in str(talker.instructions[0])
+
+
+def test_a_new_conversation_ends_the_one_before(client: TestClient) -> None:
+    with conversation(client) as first:
+        first.wait(lambda: first.messages)
+        with conversation(client) as second:
+            first.threads[1].join(5)
+            assert not first.threads[1].is_alive()
+            second.wait(lambda: second.messages)
+
+
+@pytest.mark.parametrize("origin", [None, "http://evil.test", "http://localhost:9999"])
+def test_another_site_cannot_open_a_conversation(client: TestClient, origin: str | None) -> None:
+    headers = {"origin": origin} if origin else {}
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect(f"{SOCKET_URL}?id=a", headers=headers),
+    ):
+        pass
+
+
+def test_a_stranger_cannot_open_a_conversation(client: TestClient) -> None:
+    client.cookies.clear()
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect(f"{SOCKET_URL}?id=a", headers={"origin": BASE_URL}),
+    ):
+        pass
+
+
+def test_voice_is_off_without_the_speech_models(settings: Settings, tmp_path: Path) -> None:
+    for folder in (None, tmp_path):
+        with client_for(create_app(replace(settings, speech_dir=folder))) as client:
+            assert client.get("/api/voice").json() == {"available": False}
+            with (
+                pytest.raises(WebSocketDisconnect),
+                client.websocket_connect(f"{SOCKET_URL}?id=a", headers={"origin": BASE_URL}),
+            ):
+                pass
+
+
+def test_only_text_that_was_heard_is_kept() -> None:
+    call = ToolCallPart("notes_read", {})
+    before = ModelResponse([TextPart("Before")], run_id="other")
+    messages: list[ModelMessage] = [
+        before,
+        ModelResponse([TextPart("Let me look."), call], run_id="reply"),
+        ModelResponse([TextPart("You need milk and eggs.")], run_id="reply"),
+    ]
+    whole = keep_heard(messages, "reply", 1000)
+    assert whole == messages
+    some = keep_heard(messages, "reply", 13 + 8)
+    assert [m.parts for m in some if isinstance(m, ModelResponse)] == [
+        before.parts,
+        [TextPart("Let me look."), call],
+        [TextPart("You need")],
+    ]
+    none = keep_heard(messages, "reply", 0)
+    assert [m.parts for m in none if isinstance(m, ModelResponse)] == [before.parts, [call]]

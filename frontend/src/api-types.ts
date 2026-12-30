@@ -110,3 +110,7 @@ export type ToolInfo = {
   lock: Lock | null;
   fingerprint: string;
 };
+
+export type VoiceState = {
+  available: boolean;
+};

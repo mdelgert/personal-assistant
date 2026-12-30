@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import Annotated
+from typing import TYPE_CHECKING, Annotated
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
@@ -28,6 +28,10 @@ from personal_assistant.servers import SavedServers, server_routes
 from personal_assistant.settings import Settings
 from personal_assistant.tool_routes import tool_routes
 from personal_assistant.tools import Tools
+from personal_assistant.voice_routes import Voices, voice_routes
+
+if TYPE_CHECKING:
+    from personal_assistant.speech import Speech
 
 
 class Health(BaseModel):
@@ -75,9 +79,12 @@ def auth_routes(auth: Auth, environment: str) -> APIRouter:
 
 
 def create_app(
-    settings: Settings, models: Models | None = None, servers: list[Server] | None = None
+    settings: Settings,
+    models: Models | None = None,
+    servers: list[Server] | None = None,
+    speech: Speech | None = None,
 ) -> FastAPI:
-    """Tests pass fake models and servers. Otherwise the models come from Ollama."""
+    """Tests pass fake models, servers and speech. Otherwise the models come from Ollama."""
     database = Database(settings.data_dir / "app.db")
     database.migrate()
     auth = Auth(database, settings.password_hash)
@@ -92,6 +99,7 @@ def create_app(
     for server in saved.all():
         connectors.add(server)
     replies = Replies(chats, create_agent(), models, connectors)
+    voices = Voices(settings.speech_dir, replies, speech)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -99,6 +107,7 @@ def create_app(
         fresh = asyncio.create_task(connectors.keep_fresh())
         yield
         daily.cancel()
+        await voices.stop()
         await replies.stop()
         await stop(fresh)
 
@@ -124,6 +133,7 @@ def create_app(
     app.include_router(auth_routes(auth, settings.environment))
     app.include_router(chat_routes(chats, models, replies))
     app.include_router(reply_routes(replies))
+    app.include_router(voice_routes(voices))
     app.include_router(tool_routes(connectors))
     app.include_router(server_routes(connectors, saved, cookie_name(settings.environment)))
     if static := settings.static_dir:

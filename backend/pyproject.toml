@@ -9,6 +9,10 @@ dependencies = [
     "fastmcp-slim[client]==4.2.11",
     "httpx2==2.18.1",
     "mcp==2.4.1",
+    "numpy==2.5.5",
+    "onnx-asr==0.13.0",
+    "onnxruntime==1.32.0",
+    "pipecat-ai==1.19.0",
     "pydantic-ai-harness==1.0.0",
     "pydantic-ai-slim[mcp,openai,ui]==2.84.0",
     "uvicorn==0.58.0",
@@ -29,6 +33,9 @@ package = false
 # New releases wait a week. For an urgent security fix, add the package to
 # exclude-newer-package in the same PR.
 exclude-newer = "7 days"
+# Pipecat asks for these, but only features the app doesn't use need them. Pillow has a known fault
+# with no fix yet (GHSA-rr9w-vmjp-9cg9); the others bring LGPL code. See pipecat_setup.py.
+exclude-dependencies = ["num2words", "pillow", "soundfile"]
 
 [tool.ruff]
 target-version = "py314"
