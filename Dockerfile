@@ -24,9 +24,12 @@ ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYDANTIC_AI_NO_VERSION_CHECK=1 \
     PA_STATIC_DIR=/app/static \
+    UVICORN_HOST=127.0.0.1 \
+    UVICORN_PORT=8710 \
     PA_COMMIT=$COMMIT
 USER 10001
-# Loopback only: the reverse proxy is the way in.
-CMD ["uvicorn", "personal_assistant.api:app", "--host", "127.0.0.1", "--port", "8710"]
+# Run with host networking, not -p: see Networking in docs/plan.md. The app listens on
+# the computer's loopback address only. Staging sets UVICORN_PORT=8711.
+CMD ["uvicorn", "personal_assistant.api:app"]
 HEALTHCHECK --interval=30s --start-period=30s --start-interval=1s --timeout=5s \
-    CMD ["python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8710/api/health', timeout=4)"]
+    CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"UVICORN_PORT\"]}/api/health', timeout=4)"]

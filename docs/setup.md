@@ -16,7 +16,9 @@ Changing GitHub settings needs Matthew's say-so.
    gh api -X POST repos/mdelgert/personal-assistant/rulesets --input .github/ruleset-main.json
    ```
 2. Squash-merge the PR. This starts the `publish` workflow.
-3. Make both GHCR packages public in their settings, so machines can pull them without a token:
+3. After the license notices in
+   [#18](https://github.com/mdelgert/personal-assistant/issues/18) are merged, and before staging, make
+   both GHCR packages public in their settings, so machines can pull them without a token:
    `personal-assistant` and `personal-assistant-test`. GitHub has no API for this.
 4. Turn on CodeQL:
    ```sh

@@ -54,8 +54,8 @@ Tests run in the prebuilt test container. Do not install test tools on the host.
 - Before pushing, run `make check` once.
 - Before merge, the full suite must pass in CI: `make check`, all browser tests,
   the production image test and the dependency audit.
-- Run `make evals` if a model, instructions, tool description, permission rule or
-  agent library changed.
+- From M1b, when it is built: run `make evals` if a model, instructions, tool
+  description, permission rule or agent library changed.
 - A bug fix needs a test that fails without it. Add tests for realistic failures,
   not to raise a count. Never retry a flaky test into passing: fix it or report it.
 - Report the command and its result, not just "tests pass".
@@ -107,8 +107,10 @@ Rules
 
 ## Environments
 There are exactly two, both on `o1`. Never add another without Matthew.
-- Staging follows `main` automatically. Its data is disposable.
-- Production changes only when Matthew asks for that deploy.
+- Staging, http://localhost:8711, follows `main` automatically. Its data is disposable.
+- Production, http://localhost:8710, changes only when Matthew asks for that deploy.
+Both need sign-in and listen on 127.0.0.1 only. Never open them to the network,
+or add a proxy or hostname, unless Matthew asks.
 They normally run different commits. Do not try to match them.
 `make dev` is a throwaway run in a worktree, not an environment. Never point it
 at deployed data.

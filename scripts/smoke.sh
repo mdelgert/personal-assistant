@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Start the production image without any network and check it answers.
+# Start the production image without any network and check it answers. It uses
+# the staging port, which also proves the port can be changed.
 set -euo pipefail
 image=$1
-id=$(docker run -d --network none --read-only --tmpfs /tmp --cap-drop ALL "$image")
+id=$(docker run -d --network none --read-only --tmpfs /tmp --cap-drop ALL \
+  -e UVICORN_PORT=8711 "$image")
 trap 'docker rm -f "$id" >/dev/null' EXIT
 for _ in $(seq 60); do
   state=$(docker inspect -f '{{.State.Health.Status}}' "$id")
@@ -16,7 +18,7 @@ if [ "$state" != healthy ]; then
 fi
 docker exec "$id" python -c '
 import json, os, urllib.request
-get = lambda path: urllib.request.urlopen("http://127.0.0.1:8710" + path, timeout=5).read().decode()
+get = lambda path: urllib.request.urlopen("http://127.0.0.1:8711" + path, timeout=5).read().decode()
 health = json.loads(get("/api/health"))
 assert health == {"status": "ok", "commit": os.environ["PA_COMMIT"]}, health
 assert "<div id=\"root\">" in get("/"), "the page is missing"

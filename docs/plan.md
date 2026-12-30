@@ -155,12 +155,22 @@ Nothing is deployed yet. Staging and production arrive in M1a.
 |---|---|---|
 | Purpose | Check merged work | Daily use |
 | Updates | Automatically after each merge | Only when Matthew asks, normally per milestone |
+| Address, on `o1` only | http://localhost:8711 | http://localhost:8710 |
 | Compose project | `personal-assistant-staging` | `personal-assistant` |
 | Settings and secrets | `staging.env` | `production.env` |
 | Data | Own volume, disposable | Own volume, backed up |
 
 Both run on `o1` with the same `compose.yaml` and image. Only the env file, port, volume and version
-differ. Addresses live in the private env files, not in this repository.
+differ.
+
+**Networking**
+- Both use Docker's host networking, and the app listens on `127.0.0.1` only. `UVICORN_PORT` sets the
+  port. Other devices can't connect, and `-p` port mapping isn't used.
+- Why not `-p`: on Docker's normal network, `o1`'s firewall blocks the container from reaching Ollama.
+  That would need a new firewall rule. Host networking doesn't.
+- Browsers share cookies between ports on `localhost`. Staging and production therefore need
+  different cookie names as well as different keys, or signing in to one signs out the other.
+- There is no domain name, HTTPS or proxy. They are a later, optional item: see Can wait.
 
 **Staging updates**
 1. A merge builds one image, tests it and publishes it to GHCR, labelled with its commit.
@@ -170,7 +180,7 @@ differ. Addresses live in the private env files, not in this repository.
 
 **Protection**
 - Staging has its own password, keys and connector sign-ins, and never holds production data.
-- Both use HTTPS through the existing proxy, need sign-in, and accept traffic only from the proxy.
+- Both need sign-in, and refuse requests whose Host isn't their own `localhost` address.
 - The container runs without root, the Docker socket or access to the home folder.
 - Staging shows a coloured banner and its own icon. Both show their commit in Settings.
 - Host networking lets merged code reach other services on `o1`, so changes to deployment, Compose,
@@ -196,6 +206,7 @@ If another machine is used later, production moves there. It never becomes a thi
 - Agents merge green PRs for `ready` issues, except sensitive changes.
 - Production deploys only when Matthew asks. Staging updates by itself.
 - Coding agents use T3's full-access mode, one worktree each, with no sandbox.
+- Staging and production are reached at `localhost` on `o1`, with no domain names for now.
 - M1 is split into chat (M1a) and permissions (M1b), and basic MCP moves forward.
 - The limits of 400 lines, three attempts and 60/120 minutes are a starting point. Review after M1.
 
@@ -203,8 +214,8 @@ If another machine is used later, production moves there. It never becomes a thi
 
 | When | Decision |
 |---|---|
-| Before M1a deploys | The two addresses |
 | Before the first production deploy | Which other machine holds the second backup |
 | During M1b | Which model checks risk in Auto |
 | Before M2 | Which cloud model provider, if any |
+| Later, optional | Domain names, with HTTPS and a proxy, to reach the app from other devices. Not part of any milestone |
 | When M1a is working and stable | Whether to allow two parallel coding agents on independent areas, such as backend and frontend. The cost is more merge conflicts and review. Until then: one agent, one open PR |

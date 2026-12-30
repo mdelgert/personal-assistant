@@ -18,4 +18,5 @@ Each ends with a demo and Matthew's go-ahead. The issues are on
   progress.
 - **After M1a:** run a small, disposable voice experiment to check real audio speed. Its code isn't
   merged. Also ask Matthew about two parallel coding agents.
+- **Domain names, HTTPS and a proxy** are a later, optional item outside these milestones.
 - **M6 can move earlier** if a connector Matthew needs depends on server questions.
