@@ -58,12 +58,20 @@ expect "sign-in works" sign_in
 expect "it shows the version in the image" shows "$(docker run --rm --network none "$base" printenv PA_VERSION)"
 expect "a new version replaces it" scripts/deploy.sh test better
 expect "the data is still there" still_signed_in
+expect "it stays if nothing newer is published" scripts/deploy.sh test missing
+expect "it runs the same version" runs better
 for bad in crashes wrong-commit open exposed; do
   expect "$bad is refused" refused "$bad"
   expect "the previous version is back" runs better
   expect "so is its data" still_signed_in
 done
-expect "a failed version isn't tried again" grep -q "isn't tried again" <(scripts/deploy.sh test crashes)
+skipped() { grep -q "isn't tried again" <<<"$(scripts/deploy.sh test "$1")"; }
+expect "a failed version isn't tried again" skipped crashes
+expect "the newest one that is published and didn't fail is taken" scripts/deploy.sh test missing,crashes,good,better
+expect "it runs" runs good
+expect "nothing older is taken instead of what runs" scripts/deploy.sh test missing,good,better
+expect "it still runs" runs good
+expect "the newer version is back" scripts/deploy.sh test better
 in_app() { docker exec "$project-app-1" "$@"; }
 rules() {
   in_app python -c 'from personal_assistant import permissions as p, settings as s

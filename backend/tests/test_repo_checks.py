@@ -117,10 +117,12 @@ def test_documents_need_no_image_and_staging_looks_past_them(history: Path) -> N
     code = bash(history, "git rev-parse HEAD").stdout
     assert commit(history, "mkdir -p docs/images; echo 1 >docs/images/a.svg; echo 1 >README.md")
     assert commit(history, "mkdir -p .github/ISSUE_TEMPLATE; echo 1 >.github/ISSUE_TEMPLATE/a.yml")
-    assert bash(history, "newest_with_image HEAD").stdout == code
+    assert bash(history, "with_images HEAD").stdout == code
+    assert bash(history, f"with_images HEAD {code}").stdout == ""
     assert not commit(history, "echo 2 >code.py")
-    newest = bash(history, "newest_with_image HEAD").stdout
-    assert newest == bash(history, "git rev-parse HEAD").stdout != code
+    newest = bash(history, "git rev-parse HEAD").stdout
+    assert bash(history, "with_images HEAD").stdout == newest + code
+    assert bash(history, f"with_images HEAD {code}").stdout == newest
 
 
 def test_if_git_cannot_tell_it_is_not_only_documents(history: Path) -> None:

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Update an environment on this computer.
-#   scripts/deploy.sh staging               the newest merged commit with an image; a timer runs this
+#   scripts/deploy.sh staging               the newest merged commit that has an image; a timer runs this
 #   scripts/deploy.sh production <commit>   only when Matthew asks, and only what passed on staging
 #   scripts/deploy.sh <environment> restart  the same version, after its private settings changed
 # If the new version fails its checks, the previous image and data come back, and
@@ -237,24 +237,26 @@ fi
 
 if [ -z "$tried_on" ]; then
   if [ "$environment" = test ]; then
-    commit=$2
+    commits=${2//,/ }
   else
     fetch_main
-    # A merge that changes only documents publishes no image.
-    commit=$(newest_with_image FETCH_HEAD)
-    [ -n "$commit" ] || fail "no commit with an image was found"
-    # What runs may be newer, if it was published before documents were told apart.
-    ! git merge-base --is-ancestor "$commit" "$(current_commit)" 2>/dev/null || exit 0
+    # Only newer than what runs. A merge that changes only documents publishes no image.
+    commits=$(with_images FETCH_HEAD "$(current_commit)")
   fi
-  [ "$commit" != "$(current_commit)" ] || exit 0
-  if grep -qx "$commit" "$state/failed" 2>/dev/null; then
-    say "$commit failed before, so it isn't tried again"
-    exit 0
-  fi
-  # Publishing takes a few minutes after a merge. The timer tries again.
-  tag=$commit
-  ! has_gpu || tag=$commit-gpu
-  image=$(pull ":$tag") || { say "$commit isn't published yet"; exit 0; }
+  image=""
+  for commit in $commits; do
+    [ "$commit" != "$(current_commit)" ] || exit 0
+    if grep -qx "$commit" "$state/failed" 2>/dev/null; then
+      say "$commit failed before, so it isn't tried again"
+      continue
+    fi
+    # Publishing takes a few minutes after a merge. Until then the one before it will do.
+    tag=$commit
+    ! has_gpu || tag=$commit-gpu
+    ! image=$(pull ":$tag") || break
+    say "$commit isn't published yet"
+  done
+  [ -n "$image" ] || exit 0
   replace_with "$commit" "$image"
 else
   commit=$2
