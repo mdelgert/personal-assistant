@@ -210,12 +210,30 @@ def test_a_stranger_cannot_open_a_conversation(client: TestClient) -> None:
 def test_voice_is_off_without_the_speech_models(settings: Settings, tmp_path: Path) -> None:
     for folder in (None, tmp_path):
         with client_for(create_app(replace(settings, speech_dir=folder))) as client:
-            assert client.get("/api/voice").json() == {"available": False}
+            assert client.get("/api/voice").json()["available"] is False
             with (
                 pytest.raises(WebSocketDisconnect),
                 client.websocket_connect(f"{SOCKET_URL}?id=a", headers={"origin": BASE_URL}),
             ):
                 pass
+
+
+def test_the_chosen_voice_speaks(client: TestClient, speech: FakeSpeech) -> None:
+    preview = client.get("/api/voice/preview/bm_george")
+    assert preview.content.startswith(b"RIFF") and speech.voice == "bm_george"
+    assert client.get("/api/voice/preview/nobody").status_code == 404
+    connecting, voice = call(client, "&voice=bf_emma")
+    with connecting.connection:
+        caller = Caller(client, connecting, voice)
+        caller.ask("Count")
+        caller.wait(lambda: bool(caller.sound))
+        caller.close()
+    assert speech.voice == "bf_emma"
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect(f"{SOCKET_URL}?id=a&voice=nobody", headers={"origin": BASE_URL}),
+    ):
+        pass
 
 
 def test_only_text_that_was_heard_is_kept() -> None:

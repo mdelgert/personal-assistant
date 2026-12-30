@@ -7,13 +7,15 @@ class FakeSpeech:
     def __init__(self) -> None:
         self.word = "words"
         self.spoken: list[str] = []
+        self.voice = ""
 
     def hear(self, sound: bytes) -> str:
         """One word for each stretch of speech. A pause can split a sentence into two."""
         assert len(sound) > 16000
         return self.word
 
-    def say(self, text: str) -> bytes:
+    def say(self, text: str, voice: str) -> bytes:
         """A steady tone, a second for each sentence."""
         self.spoken.append(text)
+        self.voice = voice
         return b"\x00\x10\x00\xf0" * (self.says_at // 2)

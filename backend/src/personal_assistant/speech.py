@@ -27,8 +27,6 @@ HEARS_AT = 16000
 """Samples per second that `hear` expects."""
 
 THREADS = 4
-VOICE = "af_heart"
-
 # A mark ends a phrase only before a space, so 3.5 and 5:30 stay whole.
 PAUSE = re.compile(
     r"""(\s*[;:,.!?\u2026]+["')\u201d\u2019]*(?:\s+|$)|\s*[\u2014\u2013]\s*|\s+-\s+)"""
@@ -45,7 +43,7 @@ class Speech(Protocol):
     """Samples per second that `say` returns."""
 
     def hear(self, sound: bytes) -> str: ...
-    def say(self, text: str) -> bytes: ...
+    def say(self, text: str, voice: str) -> bytes: ...
 
 
 def options() -> Any:
@@ -109,7 +107,7 @@ class Kokoro:
         self.pronunciation = Pronunciation()
         self.model: Any = kokoro.Kokoro.from_session(session, str(folder / "voices-v1.0.bin"))
 
-    def say(self, text: str, voice: str = VOICE) -> bytes:
+    def say(self, text: str, voice: str) -> bytes:
         language = "en-gb" if voice.startswith("b") else "en-us"
         sounds = self.pronunciation.sounds(text, language)
         if not re.search(r"\w", sounds):
@@ -163,6 +161,6 @@ class LocalSpeech:
     def hear(self, sound: bytes) -> str:
         return self.ears.hear(np.frombuffer(sound, "<i2").astype(np.float32) / 32768).strip()
 
-    def say(self, text: str) -> bytes:
+    def say(self, text: str, voice: str) -> bytes:
         with self.speaking:
-            return self.voice.say(text)
+            return self.voice.say(text, voice)
