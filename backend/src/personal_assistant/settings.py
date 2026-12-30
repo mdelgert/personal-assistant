@@ -13,6 +13,9 @@ class Settings:
     data_dir: Path
     environment: str = "development"
     password_hash: str = ""
+    """Without one there is no sign-in, and the app serves this computer only."""
+    host: str = "127.0.0.1"
+    """The address uvicorn listens on. It reads the same variable."""
     static_dir: Path | None = None
     lock_file: Path | None = None
     speech_dir: Path | None = None
@@ -31,6 +34,7 @@ class Settings:
             data_dir=Path(env.get("PA_DATA_DIR") or "/data"),
             environment=env.get("PA_ENVIRONMENT") or "development",
             password_hash=env.get("PA_PASSWORD_HASH", ""),
+            host=env.get("UVICORN_HOST") or cls.host,
             static_dir=Path(static_dir) if static_dir else None,
             lock_file=Path(lock_file) if lock_file else None,
             speech_dir=Path(speech_dir) if speech_dir else None,

@@ -19,7 +19,7 @@ export function Sidebar({
   onNavigate,
   onSignOut,
 }: {
-  onSignOut: () => void;
+  onSignOut: (() => void) | undefined;
   onNavigate?: (() => void) | undefined;
 }): ReactNode {
   const navigation = useMemo(() => ({ onNavigate }), [onNavigate]);

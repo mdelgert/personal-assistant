@@ -21,7 +21,7 @@ What was set when the repository was created, and what is left.
 ## Setting up a computer to run it
 1. Install Docker, Git, Make, `gh` and Ollama, then run `ollama pull qwen3.5:4b`.
 2. Clone the repository. Run `scripts/setup-environment.sh staging`, and the same for `production`.
-   Each prints where its password is.
+   Each prints where its password is. Add `--no-password` for no sign-in.
 3. Run `loginctl enable-linger`, so the staging timer runs when nobody is signed in.
 4. Once staging passes, deploy that commit with `scripts/deploy.sh production <commit>`.
 

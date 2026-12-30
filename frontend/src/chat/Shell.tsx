@@ -16,7 +16,7 @@ import { useFullscreen } from "./useFullscreen";
 
 const SIDEBAR_REGION_ID = "threads-sidebar";
 
-export function Shell({ onSignOut }: { onSignOut: () => void }): ReactNode {
+export function Shell({ onSignOut }: { onSignOut: (() => void) | undefined }): ReactNode {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [problem, setProblem] = useState(false);
   const { expanded, toggle } = useFullscreen();

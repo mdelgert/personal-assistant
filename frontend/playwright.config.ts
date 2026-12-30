@@ -32,6 +32,16 @@ export default defineConfig({
       url: "http://127.0.0.1:8730/api/health",
     },
     {
+      // The same app without a password.
+      command: "../scripts/dev-server.sh 8733",
+      env: {
+        PA_STATIC_DIR: "/tmp/dist",
+        PA_DEV_APP: "tests.browser_app:app",
+        PYTHONPATH: "../backend/src:../backend",
+      },
+      url: "http://127.0.0.1:8733/api/health",
+    },
+    {
       // An MCP server to add in the page, at http://127.0.0.1:8731/mcp.
       command: "python -m personal_assistant.notes_server /tmp/web-notes.json 8731",
       env: { PYTHONPATH: "../backend/src" },

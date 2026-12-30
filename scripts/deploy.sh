@@ -2,16 +2,21 @@
 # Update an environment on this computer.
 #   scripts/deploy.sh staging               the newest merged commit; a timer runs this
 #   scripts/deploy.sh production <commit>   only when Matthew asks, and only what passed on staging
+#   scripts/deploy.sh <environment> restart  the same version, after its private settings changed
 # If the new version fails its checks, the previous image and data come back, and
 # staging doesn't try that commit again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ${1:-}:$# = staging:1 || ${1:-}:$# = *production:2 || ${1:-}:$# = test:2 ]] || { sed -n '2,6s/^# //p' "$0" >&2; exit 2; }
+[[ ${1:-}:$# = staging:1 || ${1:-}:$# = *production:2 || ${1:-}:$# = test:2 || ${2:-}:$# = restart:2 ]] || { sed -n '2,7s/^# //p' "$0" >&2; exit 2; }
 # shellcheck source=scripts/environment.sh
 source scripts/environment.sh "$1"
 mkdir -p "$state"
 exec 9>"$state/lock"
-flock -n 9 || { echo "Another $environment update is running."; exit 0; }
+if [ "${2:-}" = restart ]; then
+  flock -w 300 9 || { echo "Another $environment update is still running." >&2; exit 1; }
+else
+  flock -n 9 || { echo "Another $environment update is running."; exit 0; }
+fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
@@ -72,13 +77,21 @@ data_command() { # image arguments... ; works on the data while the app is stopp
 status_of() { curl -s -o "$work/answer" -w '%{http_code}' --max-time 10 "$@" || true; }
 
 verify() { # commit
-  local url=http://localhost:$port
+  local url=http://localhost:$port password
   [ "$(status_of "$url/api/health")" = 200 ] || { say "no answer from $url"; return 1; }
   grep -q "\"commit\":\"$1\"" "$work/answer" || { say "it runs a different commit"; return 1; }
-  [ "$(status_of "$url/api/chats")" = 401 ] || { say "strangers aren't refused"; return 1; }
-  # A 401 also proves a password is set: without one the answer is 503.
-  [ "$(status_of "$url/api/sign-in" -H 'Content-Type: application/json' \
-    -d '{"password":"not the password"}')" = 401 ] || { say "sign-in doesn't work"; return 1; }
+  # Asks only whether there is one. An app that can't be asked is not trusted.
+  password=$(docker exec "$project-app-1" sh -c 'echo "${PA_PASSWORD_HASH:+set}"') \
+    || { say "its settings can't be checked"; return 1; }
+  if [ -n "$password" ]; then
+    [ "$(status_of "$url/api/chats")" = 401 ] || { say "strangers aren't refused"; return 1; }
+    # A 401 also proves the app has the password: without one the answer is 503.
+    [ "$(status_of "$url/api/sign-in" -H 'Content-Type: application/json' \
+      -d '{"password":"not the password"}')" = 401 ] || { say "sign-in doesn't work"; return 1; }
+  else
+    [ "$(status_of "$url/api/chats")" = 200 ] || { say "it can't be used without a password"; return 1; }
+    say "no password is set, so everyone on this computer is let in"
+  fi
   # Anything but the loopback address must be refused.
   local address addresses
   addresses=$(ip -o addr show scope global | awk '{sub("/.*", "", $4); print $4}')
@@ -185,6 +198,14 @@ remove_old_images() {
   # Docker keeps any image a container uses, and GHCR has the rest.
   docker image ls -q --no-trunc "$registry" | sort -u | xargs -r docker image rm -f >/dev/null 2>&1 || true
 }
+
+if [ "${2:-}" = restart ]; then
+  [ -n "$(current_image)" ] || fail "nothing runs here yet"
+  # Compose replaces the container only if its settings changed.
+  start "$(current_commit)" "$(current_image)" || fail "it failed its checks with these settings"
+  say "runs with its current settings"
+  exit
+fi
 
 if [ -z "$tried_on" ]; then
   if [ "$environment" = test ]; then

@@ -91,6 +91,10 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | A server's question closes as Cancel after 4 minutes, or when the page closes or the reply stops. One call may ask up to 10 questions | `backend/src/personal_assistant/questions.py` | Change the numbers at the top |
 | What you answer goes to the server, and isn't saved in the chat. If the server repeats it in its result, the model and the chat see it | `backend/src/personal_assistant/questions.py` | Save it in `ask` |
 | Named `jsonschema` and `referencing` as direct dependencies. The MCP library already installed them | `backend/pyproject.toml` | Remove the lines |
+| Labelled #67 `ready`, because Matthew asked for it | Issue #67 | Remove the label |
+| With no password set the app needs no sign-in, as Matthew asked. Before, a missing password locked everyone out, so losing that line by mistake now opens the app to everyone on `o1` | `backend/src/personal_assistant/security.py`, `api.py` | Set `PA_PASSWORD_HASH`, or revert the PR for #67 |
+| `scripts/deploy.sh` accepts a version that lets visitors in, but only when no password is set. It asks the running app whether there is one, and never prints it | `verify` in `scripts/deploy.sh` | Revert the PR for #67 |
+| `make dev` no longer asks for a password | `Makefile`, `scripts/dev-server.sh` | Set `PA_DEV_PASSWORD` in the target |
 
 ## Restore normal rules after the MVP
 
@@ -100,9 +104,9 @@ these rules, because agents use Matthew's own account.
 
 | Relaxed on 2026-12-29 | Rule that returns when the row is deleted |
 |---|---|
-| Agents merged sensitive changes without Matthew's review: sign-in, stored data, CI, dependencies, licenses, deploy scripts and Compose (#17, #20, #24, #25, #27, #28, #29, #30, #32, #35, #36, #42, #43, #45, #46, #49, #53 to #56, #59 to #61, #63 and the one for #16) | `AGENTS.md`, Sensitive changes: Matthew approves before merge |
+| Agents merged sensitive changes without Matthew's review: sign-in, stored data, CI, dependencies, licenses, deploy scripts and Compose (#17, #20, #24, #25, #27, #28, #29, #30, #32, #35, #36, #42, #43, #45, #46, #49, #53 to #56, #59 to #61, #63, #64, #66 and the one for #67) | `AGENTS.md`, Sensitive changes: Matthew approves before merge |
 | Agents may deploy production without a request for that deploy | `AGENTS.md`, Production: deploy only on Matthew's explicit request |
-| Agents labelled issues `ready` (#1 to #9, #18, #31, #33, #34, #37 to #41, #47, #48, #50 to #52, #57, #58, #62, #16) | `AGENTS.md`, Hard rule 2: only Matthew decides that an issue is ready |
+| Agents labelled issues `ready` (#1 to #9, #18, #31, #33, #34, #37 to #41, #47, #48, #50 to #52, #57, #58, #62, #16, #65, #67) | `AGENTS.md`, Hard rule 2: only Matthew decides that an issue is ready |
 | Agents changed GitHub settings (the ruleset and CodeQL) | `AGENTS.md`, Sensitive changes: GitHub settings |
 | Agents went past the 400-line limit (#27, #35, #36 and most later ones) and prepared the next issue while a PR was in CI | `AGENTS.md`, Stop and report when; Hard rule 3 |
 | Agents may delete or reset any personal-assistant data, because all of it was throwaway. **Production has held a chat since that evening, so agents no longer delete anything there** | `AGENTS.md`, Data: deleting real data needs Matthew's OK. Delete this row before entering real data |

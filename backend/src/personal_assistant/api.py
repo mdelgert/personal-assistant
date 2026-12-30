@@ -23,7 +23,12 @@ from personal_assistant.models import Models, OllamaModels
 from personal_assistant.permissions import LockFile
 from personal_assistant.questions import question_routes
 from personal_assistant.replies import Replies, reply_routes
-from personal_assistant.security import SecurityMiddleware, cookie_name, session_token
+from personal_assistant.security import (
+    SecurityMiddleware,
+    cookie_name,
+    is_loopback,
+    session_token,
+)
 from personal_assistant.server_sign_in import CALLBACK, SignIns
 from personal_assistant.servers import SavedServers, server_routes
 from personal_assistant.settings import Settings
@@ -40,6 +45,8 @@ class Health(BaseModel):
     commit: str
     version: str
     environment: str
+    sign_in: bool
+    """False if no password is set, so everyone on this computer is the owner."""
 
 
 class SignIn(BaseModel):
@@ -86,6 +93,11 @@ def create_app(
     speech: Speech | None = None,
 ) -> FastAPI:
     """Tests pass fake models, servers and speech. Otherwise the models come from Ollama."""
+    if not settings.password_hash and not is_loopback(settings.host):
+        raise SystemExit(
+            f"Refusing to start: without PA_PASSWORD_HASH anyone who can reach {settings.host} "
+            "could use the app. Set a password, or UVICORN_HOST=127.0.0.1."
+        )
     database = Database(settings.data_dir / "app.db")
     database.migrate()
     auth = Auth(database, settings.password_hash)
@@ -129,6 +141,7 @@ def create_app(
             commit=settings.commit,
             version=__version__,
             environment=settings.environment,
+            sign_in=auth.configured,
         )
 
     app.include_router(auth_routes(auth, settings.environment))

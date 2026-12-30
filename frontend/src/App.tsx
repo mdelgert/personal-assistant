@@ -1,20 +1,22 @@
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, api } from "./api";
+import { ApiError, api, read } from "./api";
 import type { Health } from "./api-types";
 import { Connected, isConnecting } from "./Connected";
 import { ChatRuntime } from "./chat/runtime";
 import { Shell } from "./chat/Shell";
 import { SignIn } from "./SignIn";
 
-/** Staging looks different, so it isn't mistaken for production. */
-function StagingBanner() {
-  const [staging, setStaging] = useState(false);
+function useHealth() {
+  const [health, setHealth] = useState<Health>();
   useEffect(() => {
-    api("health")
-      .then((response) => response.json())
-      .then((health: Health) => setStaging(health.environment === "staging"))
-      .catch(() => {}); // The rest of the page reports a server that is down.
+    // The rest of the page reports a server that is down.
+    read<Health>("health").then(setHealth, () => {});
   }, []);
+  return health;
+}
+
+/** Staging looks different, so it isn't mistaken for production. */
+function StagingBanner({ staging }: { staging: boolean }) {
   useEffect(() => {
     if (!staging) return;
     document.title = "STAGING: Personal assistant";
@@ -33,6 +35,8 @@ type State = "loading" | "signed-in" | "signed-out" | { error: string };
 
 export function App() {
   const [state, setState] = useState<State>("loading");
+  const health = useHealth();
+  const open = health?.sign_in === false;
 
   const check = useCallback(async () => {
     try {
@@ -60,13 +64,18 @@ export function App() {
 
   return (
     <main className="flex h-dvh flex-col">
-      <StagingBanner />
+      <StagingBanner staging={health?.environment === "staging"} />
+      {open && (
+        <p className="border-foreground/10 text-muted-foreground border-b px-4 py-0.5 text-center text-xs">
+          No sign-in (dev mode)
+        </p>
+      )}
       {state === "signed-out" && <SignIn onSignedIn={() => setState("signed-in")} />}
       {state === "signed-in" && isConnecting() && <Connected />}
       {state === "signed-in" && !isConnecting() && (
         <div className="min-h-0 flex-1">
           <ChatRuntime>
-            <Shell onSignOut={signOut} />
+            <Shell onSignOut={open ? undefined : signOut} />
           </ChatRuntime>
         </div>
       )}

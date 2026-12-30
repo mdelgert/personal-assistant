@@ -1,5 +1,6 @@
 """Checks that run before every route. New API routes need sign-in unless listed here."""
 
+import ipaddress
 from http.cookies import CookieError, SimpleCookie
 
 from anyio.to_thread import run_sync
@@ -35,6 +36,16 @@ def session_token(headers: Headers, name: str) -> str | None:
     return cookie.value if cookie else None
 
 
+def is_loopback(address: str) -> bool:
+    """Whether only this computer can reach the address."""
+    if address == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(address).is_loopback
+    except ValueError:
+        return False
+
+
 class SecurityMiddleware:
     """Plain ASGI, because wrapping responses any other way would hold back streaming."""
 
@@ -57,9 +68,21 @@ class SecurityMiddleware:
             return 403, "Requests from another site are refused"
         is_api = path == "/api" or path.startswith("/api/")
         if is_api and (method, path) not in PUBLIC_API:
+            if not self.auth.configured:
+                return self.refusal_without_password(scope, headers)
             token = session_token(headers, self.cookie)
             if not await run_sync(self.auth.is_signed_in, token):
                 return 401, "Sign in first"
+        return None
+
+    def refusal_without_password(self, scope: Scope, headers: Headers) -> tuple[int, str] | None:
+        """Everyone on this computer is the owner, but nobody else is."""
+        reached_at = scope.get("server")
+        if not reached_at or not is_loopback(reached_at[0]):
+            return 403, "Without a password only this computer can use the app"
+        # With a password, the cookie isn't sent along with another site's requests.
+        if headers.get("sec-fetch-site") == "cross-site":
+            return 403, "Requests from another site are refused"
         return None
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
