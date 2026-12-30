@@ -6,6 +6,7 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
 
 - **Voices:** Kokoro speaks, with 28 voices to choose from and hear in Settings. Whisper can listen
   instead of Parakeet. **Before updating, run `scripts/get-speech-models.sh` again**, or voice is off.
+- **Voice chats** have a call bar with a live waveform, a timer, settings, mute and hang up.
 - **Voice controls:** Stop speaking and Esc, a keyboard shortcut, one switch to start chats with
   voice, and a lost connection comes back by itself.
 - **Model services:** add OpenAI, Anthropic, OpenRouter, another Ollama or a similar service in

@@ -12,7 +12,8 @@
 
 ## Talk
 
-Voice needs [its speech models](DOCKER.md#voice). Then press the microphone.
+Voice needs [its speech models](DOCKER.md#voice). Then press the round button with the waveform.
+A bar shows the call: mute the microphone or hang up there, and keep typing if you like.
 
 - Just speak. A pause ends your turn, and the reply is shown and spoken.
 - Talk over a reply and it stops to listen. **Esc** or **Stop speaking** silences it but keeps the

@@ -4,11 +4,9 @@ import { useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { About } from "../About";
-import { InstructionSettings } from "./InstructionSettings";
-import { ModelSettings } from "./ModelSettings";
+import { SettingsDialog } from "./SettingsDialog";
 import { menuContentClass, menuItemClass } from "./styles";
 import { ToolSettings } from "./ToolSettings";
-import { VoiceSettings } from "./VoiceSettings";
 
 export function Account({ onSignOut }: { onSignOut: (() => void) | undefined }) {
   const [about, setAbout] = useState(false);
@@ -60,14 +58,7 @@ export function Account({ onSignOut }: { onSignOut: (() => void) | undefined }) 
           </Menu.Positioner>
         </Menu.Portal>
       </Menu.Root>
-      <Dialog open={settings} onOpenChange={setSettings}>
-        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
-          <DialogTitle>Settings</DialogTitle>
-          <ModelSettings />
-          <InstructionSettings />
-          <VoiceSettings />
-        </DialogContent>
-      </Dialog>
+      <SettingsDialog open={settings} onOpenChange={setSettings} />
       <Dialog open={tools} onOpenChange={setTools}>
         <DialogContent className="sm:max-w-xl">
           <DialogTitle>Tools</DialogTitle>

@@ -215,6 +215,9 @@ importers:
       '@pipecat-ai/client-js':
         specifier: 1.20.0
         version: 1.20.0
+      '@pipecat-ai/client-react':
+        specifier: 1.13.0
+        version: 1.13.0(@pipecat-ai/client-js@1.20.0)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@pipecat-ai/websocket-transport':
         specifier: 1.9.1
         version: 1.9.1(@pipecat-ai/client-js@1.20.0)
@@ -564,6 +567,13 @@ packages:
 
   '@pipecat-ai/client-js@1.20.0':
     resolution: {integrity: sha512-6f/zQCETJ9/SbQFcFaNd8grMMHDto7UTMlYZMfPBgUaxsYmR4iyeVHN+dLyvNXk0RaLnAfpN5Lu7Mpv+AnwqGg==}
+
+  '@pipecat-ai/client-react@1.13.0':
+    resolution: {integrity: sha512-jC1bcfKu5h/2r46F41d1po8dnTW5q+oB4MpODgCEhA7mQHQfKuJle1c/45wEFkFzDwvpjNKBRvEzc6M0PM6mGg==}
+    peerDependencies:
+      '@pipecat-ai/client-js': '>=1.14.0'
+      react: '>=18'
+      react-dom: '>=18'
 
   '@pipecat-ai/websocket-transport@1.9.1':
     resolution: {integrity: sha512-56afN3vcqLFmimTLBwXbNCOXfyzFsoys6IOYKujAUt51pkxvgR1iVY5F2pFv+AhSHFNbsk1TnzCRN1QT1bWoAw==}
@@ -1989,6 +1999,24 @@ packages:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
 
+  jotai@2.20.3:
+    resolution: {integrity: sha512-N8L9FUbeGDP+0qNJw1FebOxt+5hk+jTOwUA2LlRE4C081jUcY6F1T/FSETp4DT2/INMtiSRZyNm2D+yZdzrSgA==}
+    engines: {node: '>=12.20.0'}
+    peerDependencies:
+      '@babel/core': '>=7.0.0'
+      '@babel/template': '>=7.0.0'
+      '@types/react': '>=17.0.0'
+      react: '>=17.0.0'
+    peerDependenciesMeta:
+      '@babel/core':
+        optional: true
+      '@babel/template':
+        optional: true
+      '@types/react':
+        optional: true
+      react:
+        optional: true
+
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
@@ -3059,6 +3087,17 @@ snapshots:
       events: 3.3.0
       typed-emitter: 2.1.0
       uuid: 11.1.1
+
+  '@pipecat-ai/client-react@1.13.0(@pipecat-ai/client-js@1.20.0)(@types/react@19.3.4)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      '@pipecat-ai/client-js': 1.20.0
+      jotai: 2.20.3(@types/react@19.3.4)(react@19.3.1)
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
+    transitivePeerDependencies:
+      - '@babel/core'
+      - '@babel/template'
+      - '@types/react'
 
   '@pipecat-ai/websocket-transport@1.9.1(@pipecat-ai/client-js@1.20.0)':
     dependencies:
@@ -4350,6 +4389,11 @@ snapshots:
   isobject@3.0.1: {}
 
   jiti@2.7.0: {}
+
+  jotai@2.20.3(@types/react@19.3.4)(react@19.3.1):
+    optionalDependencies:
+      '@types/react': 19.3.4
+      react: 19.3.1
 
   js-tokens@4.0.0: {}
 

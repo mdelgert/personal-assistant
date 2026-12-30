@@ -15,7 +15,7 @@ class FakeSpeech:
         return self.word
 
     def say(self, text: str, voice: str) -> bytes:
-        """A steady tone, a second for each sentence."""
+        """A steady, audible tone, a second for each sentence."""
         self.spoken.append(text)
         self.voice = voice
-        return b"\x00\x10\x00\xf0" * (self.says_at // 2)
+        return (b"\x00\x10" * 50 + b"\x00\xf0" * 50) * (self.says_at // 100)

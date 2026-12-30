@@ -11,6 +11,8 @@ export class Sound {
   private hearing = new AudioContext();
   private speaking = new AudioContext({ sampleRate: SAYS_AT });
   private microphone: MediaStream | undefined;
+  /** Both voices in one track, for the waveform. Nobody hears it. */
+  private seen = this.hearing.createMediaStreamDestination();
   private playing = new Set<AudioBufferSourceNode>();
   private playedUntil = 0;
   private closed = false;
@@ -29,7 +31,9 @@ export class Sound {
     if (this.closed) return;
     const listener = new AudioWorkletNode(this.hearing, "microphone");
     listener.port.onmessage = ({ data }) => this.send(data);
-    this.hearing.createMediaStreamSource(microphone).connect(listener);
+    const heard = this.hearing.createMediaStreamSource(microphone);
+    heard.connect(listener);
+    heard.connect(this.seen);
     // It plays nothing, but only runs while connected.
     listener.connect(this.hearing.destination);
   }
@@ -57,14 +61,19 @@ export class Sound {
     if (this.closed || !sound.length) return;
     const buffer = this.speaking.createBuffer(1, sound.length, SAYS_AT);
     buffer.getChannelData(0).set(Float32Array.from(sound, (sample) => sample / 32768));
-    const source = this.speaking.createBufferSource();
-    source.buffer = buffer;
-    source.connect(this.speaking.destination);
-    source.onended = () => this.playing.delete(source);
     const now = this.speaking.currentTime;
     const start = this.playedUntil > now ? this.playedUntil : now + HEAD_START;
-    source.start(start);
+    this.play(buffer, this.speaking.destination, start);
+    this.play(buffer, this.seen, this.hearing.currentTime + start - now);
     this.playedUntil = start + buffer.duration;
+  }
+
+  private play(buffer: AudioBuffer, to: AudioNode, start: number) {
+    const source = to.context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(to);
+    source.onended = () => this.playing.delete(source);
+    source.start(start);
     this.playing.add(source);
   }
 
@@ -87,7 +96,7 @@ export class Sound {
   }
 
   tracks() {
-    return { local: {} };
+    return { local: { audio: this.seen.stream.getAudioTracks()[0] } };
   }
 
   // `open` and `close` do this work.

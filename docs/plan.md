@@ -146,7 +146,9 @@ speaker    <- page <- web socket <- text to speech <- the reply, sentence by sen
   the app's own page may open it.
 - **The page** (`frontend/src/voice`) uses Pipecat's client, loaded when the button is first pressed, and
   records and plays the sound itself. The microphone is on only from that press until the conversation
-  ends, the page closes or the owner signs out. If the connection is lost, the conversation ends.
+  ends, the page closes or the owner signs out. A lost connection comes back by itself.
+- **The waveform** is Pipecat's `VoiceVisualizer`. It gets one track with both voices for the whole call,
+  because version 1.13.0 starts another endless drawing loop each time its track changes.
 - **Talking over a reply** stops the sound and the model, and cuts the saved reply to what was heard.
   The app works that out from how much sound it has sent, to the nearest word.
 - **Speech runs on the processor**, so it doesn't compete with Ollama for the graphics card: Parakeet

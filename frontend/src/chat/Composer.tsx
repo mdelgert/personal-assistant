@@ -89,7 +89,7 @@ export function Composer() {
                 className="text-muted-foreground hover:text-foreground rounded-control h-7 px-2 text-[12px] hover:bg-transparent"
               />
             )}
-            <VoiceButton className={iconButtonClass} />
+            <VoiceButton />
             <AuiIf condition={(s) => !s.thread.isRunning}>
               <ComposerPrimitive.Send asChild>
                 <button
