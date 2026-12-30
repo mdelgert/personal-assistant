@@ -245,10 +245,12 @@ Tests required as each feature arrives:
 
 ## Third-party licenses
 
-- `licenses/policy.toml` lists what is accepted. `make check` applies it to every installed Python
+- The project is GPL-3.0-only. `licenses/policy.toml` lists what can be combined with that. `make check` applies it to every installed Python
   and npm package. Changing it is sensitive.
 - The image build writes the notices and an SPDX SBOM, and fails if a shipped package has no license
   text. Both are in the image under `/app`, and are attached to each GitHub release.
+- The notices start with where to get the source, which the GPL and LGPL require. Keep it true when a
+  package with code of its own inside is added (`licenses/source.txt`).
 - Debian packages from the base image are listed in the SBOM, but the policy doesn't cover them.
 
 ## Deployment
@@ -319,7 +321,7 @@ If another machine is used later, production moves there. It never becomes a thi
 ## Decisions
 
 **Settled**
-- Public repository, MIT license.
+- Public repository, GPL-3.0-only since 2026-12-30. Matthew chose it so the voice stack can use GPL parts.
 - Agents merge green PRs for `ready` issues, except sensitive changes.
 - Production deploys only when Matthew asks. Staging updates by itself.
 - Coding agents use T3's full-access mode, one worktree each, with no sandbox.

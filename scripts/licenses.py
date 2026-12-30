@@ -79,7 +79,7 @@ def python_license(package: Distribution, policy: Policy) -> str:
     field = (info.get("License") or "").strip().splitlines()
     declared = policy["aliases"].get(field[0], field[0]) if field else ""
     # Prefer the short field when it is a standard expression, then the classifiers.
-    if permitted(declared, set(policy["allowed"]) | {"MPL-2.0"}) or not names:
+    if permitted(declared, set(policy["allowed"])) or not names:
         return declared
     return " AND ".join(names)
 
@@ -118,7 +118,7 @@ def python_text(package: Distribution) -> str:
 def notices(bundle: list[dict[str, str]], policy: Policy) -> str:
     shipped = [(n, v, lic, python_text(p)) for n, v, lic, p in python_packages(policy)]
     shipped += [(p["name"], p["version"], p["identifier"], p.get("text") or "") for p in bundle]
-    parts = ["Third-party software in personal-assistant\n"]
+    parts = [(POLICY_DIR / "source.txt").read_text()]
     missing: list[str] = []
     for name, version, license_, text in shipped:
         if not text and name in policy["texts"]:

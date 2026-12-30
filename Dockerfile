@@ -12,7 +12,8 @@ RUN pnpm run build
 FROM python:3.14.11-slim-trixie@sha256:6d1ef73b35eb9aa9e2e268517bc82e2e8ec7a74dbac397b46c70b020331084d0 AS app
 COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /app
-LABEL org.opencontainers.image.source=https://github.com/mdelgert/personal-assistant
+LABEL org.opencontainers.image.source=https://github.com/mdelgert/personal-assistant \
+      org.opencontainers.image.licenses="GPL-3.0-only AND LicenseRef-Third-Party-Notices"
 COPY backend/pyproject.toml backend/uv.lock ./
 RUN UV_PYTHON_DOWNLOADS=never uv sync --locked --no-dev --no-cache --compile-bytecode \
     && rm /usr/local/bin/uv \
