@@ -100,6 +100,11 @@ test("a server can be added, used and removed", async ({ page }) => {
   await expect(web.getByLabel("Setting for Delete a note")).toHaveValue("always_ask");
   await expect(form.getByLabel("Name")).toHaveValue("");
 
+  await web.getByRole("switch", { name: "Use web" }).click();
+  await expect(web.getByLabel("Setting for Read a note")).toHaveCount(0);
+  await web.getByRole("switch", { name: "Use web" }).click();
+  await expect(web.getByLabel("Setting for Read a note")).toHaveValue("always_allow");
+
   await page.keyboard.press("Escape");
   await send(page, 'Use web:read_note {"name": "garage"}');
   await expect(reply(page)).toContainText("The tool said: The spare key is on the hook");
@@ -117,12 +122,12 @@ test("a server that isn't there says so", async ({ page }) => {
   await form.getByLabel("Name").fill("gone");
   await form.getByLabel("Address").fill("http://127.0.0.1:9/mcp");
   await button(page, "Add").click();
-  await expect(page.getByText("This server isn't answering.")).toBeVisible();
+  await expect(page.getByText("This server isn't answering, or refuses its token.")).toBeVisible();
   await button(page, "Try gone again").click();
-  await expect(page.getByText("This server isn't answering.")).toBeVisible();
+  await expect(page.getByText("This server isn't answering, or refuses its token.")).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
   await button(page, "Remove gone").click();
-  await expect(page.getByText("This server isn't answering.")).toHaveCount(0);
+  await expect(page.getByText("This server isn't answering, or refuses its token.")).toHaveCount(0);
 });
 
 test("the owner signs in to a server's account in the browser", async ({ page }) => {

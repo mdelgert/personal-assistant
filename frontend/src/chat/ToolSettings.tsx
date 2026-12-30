@@ -1,3 +1,4 @@
+import { Switch } from "@/components/ui/switch";
 import type { ServerState, Setting, ToolInfo } from "../api-types";
 import { AddServer } from "./AddServer";
 import { useServers } from "./useServers";
@@ -60,8 +61,9 @@ function Row({
 
 const PROBLEMS: Record<ServerState, string> = {
   ready: "",
-  failing: "This server isn't answering.",
+  failing: "This server isn't answering, or refuses its token.",
   sign_in: "This server needs you to sign in.",
+  off: "",
 };
 
 const actionClass =
@@ -69,7 +71,7 @@ const actionClass =
 
 export function ToolSettings() {
   const { tools, error, choose, reload } = useTools();
-  const { servers, busy, add, check, signIn, remove, ...failed } = useServers(reload);
+  const { servers, busy, add, check, signIn, turn, remove, ...failed } = useServers(reload);
   const problem = error || failed.error;
   return (
     <div className="flex max-h-[70dvh] flex-col gap-4 overflow-y-auto p-1">
@@ -107,6 +109,16 @@ export function ToolSettings() {
               >
                 Try {name} again
               </button>
+            )}
+            {url && (
+              <Switch
+                size="sm"
+                aria-label={`Use ${name}`}
+                className="self-center"
+                disabled={busy}
+                checked={state !== "off"}
+                onCheckedChange={(on) => turn(name, on)}
+              />
             )}
             {url && (
               <button

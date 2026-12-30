@@ -12,12 +12,14 @@ export function AddServer({
 }) {
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
+  const [token, setToken] = useState("");
   const [trusted, setTrusted] = useState(false);
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (!(await add({ name, url, trusted }))) return;
+    if (!(await add({ name, url, trusted, token }))) return;
     setName("");
     setUrl("");
+    setToken("");
     setTrusted(false);
   };
   return (
@@ -41,6 +43,15 @@ export function AddServer({
           required
           value={url}
           onChange={(event) => setUrl(event.target.value)}
+          className="min-w-52 flex-1"
+        />
+        <Input
+          aria-label="Access token"
+          type="password"
+          autoComplete="off"
+          placeholder="Access token, if it was given one"
+          value={token}
+          onChange={(event) => setToken(event.target.value)}
           className="min-w-52 flex-1"
         />
         <Button type="submit" disabled={busy} className="h-9">
