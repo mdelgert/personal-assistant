@@ -13,3 +13,13 @@ test("the page works and contacts no other site", async ({ page, baseURL }) => {
   expect(elsewhere).toEqual([]);
   expect(errors).toEqual([]);
 });
+
+test("About shows the version", async ({ page }) => {
+  await page.goto("/");
+  await page.getByText("About", { exact: true }).click();
+  await expect(page.getByText(/^Version \d+\.\d+\.\d+, commit/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Third-party notices" })).toHaveAttribute(
+    "href",
+    "/third-party-notices.txt",
+  );
+});

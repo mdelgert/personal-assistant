@@ -3,13 +3,14 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from pydantic_ai.models.test import TestModel
 
+from personal_assistant import __version__
 from personal_assistant.agent import create_agent
 from personal_assistant.api import create_app
 
 
 def test_health_reports_the_commit() -> None:
     response = TestClient(create_app(commit="abc123")).get("/api/health")
-    assert response.json() == {"status": "ok", "commit": "abc123"}
+    assert response.json() == {"status": "ok", "commit": "abc123", "version": __version__}
 
 
 def test_page_is_served_without_hiding_the_api(tmp_path: Path) -> None:

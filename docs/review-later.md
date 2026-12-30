@@ -1,0 +1,14 @@
+# Review later
+
+On 2026-12-29 Matthew asked for the work to continue overnight without stopping for
+approval. Each line is a decision that would normally have been his: what was decided, where,
+and how to undo it. Tracked in the "Review overnight decisions" issue.
+
+| Decided | Where | To undo or change |
+|---|---|---|
+| Labelled #1 to #9 and #18 `ready`, from Matthew's overnight go-ahead | GitHub issues | Remove the label |
+| Merged #17 (CI, agent rules, dependencies) without a line-by-line review by Matthew | PR #17 | Revert the merge commit in a PR |
+| Turned on the `main` ruleset and CodeQL's default setup | GitHub settings | Settings, Rules; Settings, Advanced Security |
+| Allowed 11 permissive licenses, and MPL-2.0 for three named packages | `licenses/policy.toml` | Remove the line; `make check` then names what fails |
+| Read Python licenses with Python's own library instead of adding `pip-licenses` as #18 suggested. It needs no new dependency and gives the same data | `scripts/licenses.py` | Swap the reader function |
+| The page, its notices and the SBOM's package names can be read without signing in. The source is public anyway | `Dockerfile` | Move the notices behind sign-in |

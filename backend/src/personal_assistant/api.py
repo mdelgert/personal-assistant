@@ -7,10 +7,13 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
+from personal_assistant import __version__
+
 
 class Health(BaseModel):
     status: str
     commit: str
+    version: str
 
 
 def create_app(static_dir: str | None = None, commit: str = "unknown") -> FastAPI:
@@ -19,7 +22,7 @@ def create_app(static_dir: str | None = None, commit: str = "unknown") -> FastAP
 
     @app.get("/api/health")
     def health() -> Health:  # pyright: ignore[reportUnusedFunction]
-        return Health(status="ok", commit=commit)
+        return Health(status="ok", commit=commit, version=__version__)
 
     if static_dir:
         app.mount("/", StaticFiles(directory=Path(static_dir), html=True))
