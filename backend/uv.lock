@@ -774,7 +774,7 @@ wheels = [
 
 [[package]]
 name = "personal-assistant"
-version = "0.0.0"
+version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
     { name = "fastapi" },

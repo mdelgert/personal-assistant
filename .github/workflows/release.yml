@@ -1,0 +1,29 @@
+name: release
+on:
+  release:
+    types: [published]
+permissions:
+  contents: read
+
+jobs:
+  notices:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Attach the notices and SBOM from the released image
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$GH_TOKEN"
+          image=ghcr.io/mdelgert/personal-assistant:$(git rev-parse HEAD)
+          id=$(docker create "$image")
+          docker cp "$id:/app/THIRD_PARTY_NOTICES.txt" .
+          docker cp "$id:/app/sbom.spdx.json" .
+          gh release upload "$TAG" THIRD_PARTY_NOTICES.txt sbom.spdx.json --clobber

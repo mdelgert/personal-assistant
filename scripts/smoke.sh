@@ -20,7 +20,12 @@ docker exec "$id" python -c '
 import json, os, urllib.request
 get = lambda path: urllib.request.urlopen("http://127.0.0.1:8711" + path, timeout=5).read().decode()
 health = json.loads(get("/api/health"))
-assert health == {"status": "ok", "commit": os.environ["PA_COMMIT"]}, health
+assert (health["status"], health["commit"]) == ("ok", os.environ["PA_COMMIT"]), health
 assert "<div id=\"root\">" in get("/"), "the page is missing"
+assert "MIT License" in open("/app/LICENSE").read()
+notices = get("/third-party-notices.txt")
+assert "\nfastapi 0." in notices and "\nreact 19." in notices, "incomplete notices"
+names = {p["name"] for p in json.load(open("/app/sbom.spdx.json"))["packages"]}
+assert {"fastapi", "react", "libc6"} <= names, "incomplete SBOM"
 assert os.getuid() != 0, "running as root"
 print("ok", health["commit"])'

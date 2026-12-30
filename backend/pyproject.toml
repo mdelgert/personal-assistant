@@ -1,6 +1,6 @@
 [project]
 name = "personal-assistant"
-version = "0.0.0"
+version = "0.1.0"
 description = "Single-owner personal assistant backend"
 license = "MIT"
 requires-python = "==3.14.*"

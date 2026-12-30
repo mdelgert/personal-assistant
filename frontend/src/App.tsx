@@ -1,5 +1,6 @@
 import { AssistantRuntimeProvider, ThreadPrimitive } from "@assistant-ui/react";
 import { AssistantChatTransport, useChatRuntime } from "@assistant-ui/react-ai-sdk";
+import { About } from "./About";
 
 const transport = new AssistantChatTransport({ api: "/api/chat" });
 
@@ -17,6 +18,7 @@ export function App() {
             </ThreadPrimitive.Empty>
           </ThreadPrimitive.Viewport>
         </ThreadPrimitive.Root>
+        <About />
       </main>
     </AssistantRuntimeProvider>
   );

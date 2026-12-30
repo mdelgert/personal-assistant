@@ -1,0 +1,29 @@
+# Which third-party licenses this MIT project accepts. Any change here is sensitive.
+# `make check` applies it to every installed Python and npm package, development ones included.
+
+allowed = [
+    "MIT", "MIT-0", "BSD-2-Clause", "BSD-3-Clause", "0BSD", "ISC", "Apache-2.0",
+    "PSF-2.0", "CNRI-Python", "Unlicense", "BlueOak-1.0.0",
+]
+
+# Older names that packages still use, mapped to the standard one.
+[aliases]
+"Apache Software License" = "Apache-2.0"
+"MIT License" = "MIT"
+"Python Software Foundation License" = "PSF-2.0"
+"The Unlicense (Unlicense)" = "Unlicense"
+
+# Packages accepted by name under a license that is not on the list above.
+[exceptions]
+"certifi" = { license = "MPL-2.0", reason = "Unmodified certificate list, shipped with its own license file" }
+"lightningcss" = { license = "MPL-2.0", reason = "Build tool only, not shipped" }
+"lightningcss-linux-x64-gnu" = { license = "MPL-2.0", reason = "Build tool only, not shipped" }
+
+# Packages whose own metadata is vague. Someone read the license file.
+[reviewed]
+"nodeenv" = "BSD-3-Clause"
+
+# Shipped packages that leave their license text out of the download.
+[texts]
+"@ai-sdk/provider-utils" = "Apache-2.0.txt"
+"fastmcp-slim" = "Apache-2.0.txt"

@@ -147,6 +147,14 @@ Tests required as each feature arrives:
 - Chats and pending approvals survive a restart.
 - The page contacts no other site, and the image works offline.
 
+## Third-party licenses
+
+- `licenses/policy.toml` lists what is accepted. `make check` applies it to every installed Python
+  and npm package. Changing it is sensitive.
+- The image build writes the notices and an SPDX SBOM, and fails if a shipped package has no license
+  text. Both are in the image under `/app`, and are attached to each GitHub release.
+- Debian packages from the base image are listed in the SBOM, but the policy doesn't cover them.
+
 ## Deployment
 
 Nothing is deployed yet. Staging and production arrive in M1a.
