@@ -7,6 +7,8 @@ from pydantic_ai import Agent, NativeOutput
 from pydantic_ai.messages import ModelMessage, ModelRequest, TextPart, UserPromptPart
 from pydantic_ai.models import Model
 
+from personal_assistant.chats import text_of
+
 INSTRUCTIONS = (
     "You are given the end of a conversation between a user and an assistant. Suggest three short, "
     "different messages the user might send next. Write them as the user, in the user's language, "
@@ -28,7 +30,7 @@ def excerpt(messages: list[ModelMessage]) -> str:
     for message in messages:
         for part in message.parts:
             if isinstance(message, ModelRequest) and isinstance(part, UserPromptPart):
-                question, answer = str(part.content), ""
+                question, answer = text_of(part), ""
             elif isinstance(part, TextPart):
                 answer += part.content
     return f"User: {question[-LONGEST_EXCERPT:]}\n\nAssistant: {answer[-LONGEST_EXCERPT:]}"

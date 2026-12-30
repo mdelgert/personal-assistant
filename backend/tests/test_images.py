@@ -7,13 +7,14 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
-from pydantic_ai.messages import BinaryContent, ModelMessage, UserPromptPart
+from pydantic_ai.messages import BinaryContent, ModelMessage, ModelRequest, UserPromptPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from personal_assistant import images
 from personal_assistant.api import create_app
 from personal_assistant.images import BadImage, clean
 from personal_assistant.settings import Settings
+from personal_assistant.suggestions import excerpt
 
 from .conftest import BASE_URL, PASSWORD
 from .fake_models import FakeModels
@@ -170,3 +171,8 @@ def test_a_model_that_cant_see_is_refused(client: TestClient) -> None:
     # Later messages send the picture again.
     assert ask(client, "a", file_part(picture())).status_code == 200
     assert ask(client, "a", model="blind").status_code == 422
+
+
+def test_suggestions_use_only_the_words_beside_a_picture() -> None:
+    content = ["What is this?", BinaryContent(picture(), media_type="image/png")]
+    assert excerpt([ModelRequest([UserPromptPart(content)])]).startswith("User: What is this?\n")

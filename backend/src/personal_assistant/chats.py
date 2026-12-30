@@ -61,13 +61,18 @@ def has_images(messages: list[ModelMessage]) -> bool:
     )
 
 
+def text_of(prompt: UserPromptPart) -> str:
+    """What the owner wrote, without the pictures."""
+    items = [prompt.content] if isinstance(prompt.content, str) else prompt.content
+    return " ".join(item for item in items if isinstance(item, str))
+
+
 def title_of(messages: list[ModelMessage]) -> str:
     """The start of the owner's first message."""
     for message in messages:
         for part in message.parts if isinstance(message, ModelRequest) else ():
             if isinstance(part, UserPromptPart):
-                items = [part.content] if isinstance(part.content, str) else part.content
-                text = " ".join(" ".join(i for i in items if isinstance(i, str)).split())
+                text = " ".join(text_of(part).split())
                 if text:
                     return text if len(text) <= TITLE_LENGTH else f"{text[:TITLE_LENGTH]}…"
     return "New chat"
