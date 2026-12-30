@@ -254,3 +254,30 @@ def test_only_text_that_was_heard_is_kept() -> None:
     ]
     none = keep_heard(messages, "reply", 0)
     assert [m.parts for m in none if isinstance(m, ModelResponse)] == [before.parts, [call]]
+
+
+def test_the_owners_instructions_come_with_every_message(
+    client: TestClient, talker: Talker, visitor: TestClient
+) -> None:
+    def save(text: str) -> int:
+        return client.put("/api/instructions", json={"text": text}).status_code
+
+    assert save("Use metric units.") == 204
+    assert client.get("/api/instructions").json() == {"text": "Use metric units."}
+    with conversation(client) as caller:
+        caller.say("question")
+        caller.wait(lambda: caller.said)
+        caller.ask(caller.said[0])
+    spoken = str(talker.instructions[0])
+    assert spoken.index("helpful") < spoken.index("Use metric units.") < spoken.index("read aloud")
+    # Without any, only the app's own are left.
+    assert save("  ") == 204
+    with conversation(client) as caller:
+        caller.say("question")
+        caller.wait(lambda: caller.said)
+        caller.ask(caller.said[0])
+    assert "metric" not in str(talker.instructions[1])
+    assert save("x" * 6001) == 422
+    assert client.get("/api/instructions").json() == {"text": ""}
+    assert visitor.get("/api/instructions").status_code == 401
+    assert visitor.put("/api/instructions", json={"text": "x"}).status_code == 401

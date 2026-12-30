@@ -19,6 +19,7 @@ from personal_assistant.chat_routes import chat_routes
 from personal_assistant.chats import Chats, open_store
 from personal_assistant.connectors import Connectors, Server, notes, stop
 from personal_assistant.database import Database
+from personal_assistant.instruction_routes import instruction_routes
 from personal_assistant.models import AllModels, Models, OllamaModels
 from personal_assistant.permissions import LockFile
 from personal_assistant.preferences import Preferences
@@ -105,10 +106,11 @@ def create_app(
     database = Database(settings.data_dir / "app.db")
     database.migrate()
     auth = Auth(database, settings.password_hash)
+    preferences = Preferences(database)
     every_model = AllModels(
         models or OllamaModels(settings.model, settings.ollama_url, transport),
         SavedProviders(database, settings.data_dir),
-        Preferences(database),
+        preferences,
         transport,
     )
     approvals = Approvals(database)
@@ -120,7 +122,7 @@ def create_app(
     saved = SavedServers(database, SignIns(settings.data_dir))
     for server in saved.all():
         connectors.add(server)
-    replies = Replies(chats, create_agent(), every_model, connectors)
+    replies = Replies(chats, create_agent(), every_model, connectors, preferences)
     voices = Voices(settings.speech_dir, settings.listener, replies, speech)
 
     @asynccontextmanager
@@ -157,6 +159,7 @@ def create_app(
     app.include_router(chat_routes(chats, every_model, replies))
     app.include_router(reply_routes(replies))
     app.include_router(provider_routes(every_model))
+    app.include_router(instruction_routes(preferences))
     app.include_router(voice_routes(voices))
     app.include_router(tool_routes(connectors))
     app.include_router(question_routes(connectors.questions))

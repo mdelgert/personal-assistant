@@ -62,6 +62,10 @@ export type Hints = {
   open_world?: boolean | null;
 };
 
+export type Instructions = {
+  text: string;
+};
+
 export type Kind = "openai" | "anthropic" | "openrouter" | "ollama" | "compatible";
 
 export type Lock = "ask" | "block";
