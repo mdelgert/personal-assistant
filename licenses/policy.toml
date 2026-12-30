@@ -40,6 +40,7 @@ allowed = [
 [texts]
 "@ai-sdk/provider-utils" = "Apache-2.0.txt"
 "@pipecat-ai/client-js" = "pipecat-client.txt"
+"@pipecat-ai/client-react" = "pipecat-client.txt"
 "espeakng-loader" = "espeakng-loader.txt"
 "fastmcp-slim" = "Apache-2.0.txt"
 "loguru" = "loguru.txt"
