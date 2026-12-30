@@ -44,7 +44,6 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Opening the app starts a new thread, as the demo does, instead of the latest chat | `frontend/src/chat/runtime.tsx` | Choose the newest chat in `ChatRuntime` |
 | Left out of the demo's page: slash commands, memory, quoting, the reason box after a thumbs down, switching between old versions of a reply, and coloured code | `frontend/src/chat/` | Open an issue for any that are wanted |
 | Read aloud uses only voices installed on the computer, because Chrome's other voices send the text to Google. With no such voice the button is off | `frontend/src/chat/speech.ts` | Drop the `localService` filter |
-| The attach button is off until M2 and the microphone until M5 | `frontend/src/chat/Composer.tsx` | They come with those milestones |
 | Did not sign in to staging or production to check the page: agents may not read the password files. The same commit was checked in a throwaway copy with real Ollama | `AGENTS.md`, `.claude/settings.json` | Sign in and look |
 | Labelled #37 to #41 (the parts of M1b) `ready`, from the overnight go-ahead | Issues #37 to #41 | Remove the label |
 | A trusted server's hints set each tool's first setting, once. A tool it adds or changes later is Unreviewed, even from a trusted server | `backend/src/personal_assistant/tools.py` | Change `learn` |
@@ -82,6 +81,10 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | The app may use 4 GB of memory instead of 2, for the speech models | `compose.yaml` | Lower `mem_limit` without voice |
 | A spoken reply is told to be one to three short sentences | `VOICE_INSTRUCTIONS` in `backend/src/personal_assistant/replies.py` | Change the text |
 | Any sound that counts as speech stops the reply, even a cough | `UserTurnProcessor()` in `voice.py` | Use Pipecat's `MinWordsUserTurnStartStrategy` |
+| The page uses Pipecat's own client packages (BSD-2-Clause), without two parts they bring along: the client for Daily's paid service, and a code generator | `frontend/pnpm-workspace.yaml`, `frontend/vite.config.ts` | Remove `overrides` and the alias |
+| Our own code records and plays the sound, because Pipecat's loads scripts in a way the page's security policy blocks | `frontend/src/voice/sound.ts` | Allow `blob:` scripts and use Pipecat's `WavMediaManager` |
+| assistant-ui has its own voice feature, but it keeps replies out of the normal chat. The page copies only its look | `frontend/src/chat/Voice.tsx` | Use its `voice` adapter |
+| Voice was tested with recordings in a real browser, never with a person, a real microphone and speakers | `frontend/e2e/voice.spec.ts` | Try it on staging |
 
 ## Restore normal rules after the MVP
 
@@ -91,11 +94,11 @@ these rules, because agents use Matthew's own account.
 
 | Relaxed on 2026-12-29 | Rule that returns when the row is deleted |
 |---|---|
-| Agents merged sensitive changes without Matthew's review: sign-in, stored data, CI, dependencies, licenses, deploy scripts and Compose (#17, #20, #24, #25, #27, #28, #29, #30, #32, #35 and #36) | `AGENTS.md`, Sensitive changes: Matthew approves before merge |
+| Agents merged sensitive changes without Matthew's review: sign-in, stored data, CI, dependencies, licenses, deploy scripts and Compose (#17, #20, #24, #25, #27, #28, #29, #30, #32, #35, #36, #42, #43, #45, #46, #49, #53 to #56, #59, #60 and the one for #58) | `AGENTS.md`, Sensitive changes: Matthew approves before merge |
 | Agents may deploy production without a request for that deploy | `AGENTS.md`, Production: deploy only on Matthew's explicit request |
-| Agents labelled issues `ready` (#1 to #9, #18, #31, #33, #34) | `AGENTS.md`, Hard rule 2: only Matthew decides that an issue is ready |
+| Agents labelled issues `ready` (#1 to #9, #18, #31, #33, #34, #37 to #41, #47, #48, #50 to #52, #57, #58) | `AGENTS.md`, Hard rule 2: only Matthew decides that an issue is ready |
 | Agents changed GitHub settings (the ruleset and CodeQL) | `AGENTS.md`, Sensitive changes: GitHub settings |
-| Agents went past the 400-line limit (#27, #35 and #36) and prepared the next issue while a PR was in CI | `AGENTS.md`, Stop and report when; Hard rule 3 |
-| Agents may delete or reset any personal-assistant data, because all of it is throwaway | `AGENTS.md`, Data: deleting real data needs Matthew's OK. Delete this row before entering real data |
+| Agents went past the 400-line limit (#27, #35, #36 and most later ones) and prepared the next issue while a PR was in CI | `AGENTS.md`, Stop and report when; Hard rule 3 |
+| Agents may delete or reset any personal-assistant data, because all of it was throwaway. **Production has held a chat since that evening, so agents no longer delete anything there** | `AGENTS.md`, Data: deleting real data needs Matthew's OK. Delete this row before entering real data |
 
 Not relaxed, and staying as it is: agents merge ordinary PRs themselves when `ci` is green.

@@ -40,7 +40,13 @@ function styleLicenses(): Plugin {
 // The source folder is mounted read-only in the test container, so output goes to /tmp.
 export default defineConfig({
   plugins: [react(), tailwindcss(), styleLicenses()],
-  resolve: { alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) } },
+  resolve: {
+    alias: {
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+      // Left out in pnpm-workspace.yaml.
+      "@daily-co/daily-js": fileURLToPath(new URL("./src/voice/no-daily.ts", import.meta.url)),
+    },
+  },
   cacheDir: "/tmp/vite",
   build: {
     outDir: "/tmp/dist",
@@ -49,7 +55,7 @@ export default defineConfig({
     // The page's security policy blocks fonts written into the stylesheet.
     assetsInlineLimit: 0,
   },
-  server: { host: "localhost", proxy: { "/api": "http://127.0.0.1:8720" } },
+  server: { host: "localhost", proxy: { "/api": { target: "http://127.0.0.1:8720", ws: true } } },
   test: {
     environment: "jsdom",
     include: ["src/**/*.test.tsx"],

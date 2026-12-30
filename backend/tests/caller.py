@@ -95,6 +95,7 @@ class Caller:
                 return
             frame = protocol.Frame.FromString(message["bytes"])
             if frame.WhichOneof("frame") == "audio":
+                assert frame.audio.sample_rate == 24000
                 seconds = len(frame.audio.audio) / 2 / frame.audio.sample_rate
                 self.pieces.append(frame.audio.audio)
                 self.sound.append((time.monotonic(), seconds))

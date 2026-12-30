@@ -15,13 +15,13 @@ follow; if the two disagree, AGENTS.md wins. Work is listed in
 - Works offline with local models
 
 **Not in this version:** a desktop client, multiple users, importing old chats, plugins,
-unattended agents, or any native install. Voice comes last.
+unattended agents, or any native install.
 
 ## Architecture
 
 ```
 Browser (assistant-ui) --Vercel AI protocol--> FastAPI -> Pydantic AI agent -> Ollama / cloud
-Later: Pipecat voice, desktop ---------------------------> same agent       -> MCP servers
+        voice through Pipecat, and later a desktop client -> same agent      -> MCP servers
                                             SQLite: chats, settings, permissions
 ```
 
@@ -140,6 +140,9 @@ speaker    <- page <- web socket <- text to speech <- the reply, sentence by sen
 - **Pipecat** runs the pipeline (`voice.py`), with its own voice detection and turn taking. It uses a web
   socket on the app's own port, not WebRTC, because the browser is on the same computer. Only
   the app's own page may open it.
+- **The page** (`frontend/src/voice`) uses Pipecat's client, loaded when the button is first pressed, and
+  records and plays the sound itself. The microphone is on only from that press until the conversation
+  ends, the page closes or the owner signs out. If the connection is lost, the conversation ends.
 - **Talking over a reply** stops the sound and the model, and cuts the saved reply to what was heard.
   The app works that out from how much sound it has sent, to the nearest word.
 - **Speech runs on the processor**, so it doesn't compete with Ollama for the graphics card: Parakeet
@@ -147,7 +150,7 @@ speaker    <- page <- web socket <- text to speech <- the reply, sentence by sen
   conversation starts.
 - **The models are files** in `~/.local/share/personal-assistant/speech`, not in the image or the
   repository. `scripts/get-speech-models.sh` downloads and checks them. Without them voice is off.
-- **Tests** play recorded speech into the real pipeline with no browser. `scripts/try-voice.sh` does the
+- **Tests** play recorded speech into the real pipeline, with no browser and then from the page. `scripts/try-voice.sh` does the
   same with the real speech models and Ollama.
 
 ## Sign-in

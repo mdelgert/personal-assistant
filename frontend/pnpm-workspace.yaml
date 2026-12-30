@@ -4,3 +4,13 @@ minimumReleaseAge: 10080
 savePrefix: ""
 engineStrict: true
 strictPeerDependencies: true
+# Pipecat's web socket package also brings a client for Daily's paid service, and a code
+# generator that only its authors use. vite.config.ts puts an empty module in Daily's place.
+overrides:
+  "@pipecat-ai/websocket-transport>@daily-co/daily-js": "-"
+  "@pipecat-ai/websocket-transport>@protobuf-ts/plugin": "-"
+# It uses this one without saying so.
+packageExtensions:
+  "@pipecat-ai/websocket-transport":
+    dependencies:
+      events: 3.3.0
