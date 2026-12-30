@@ -87,7 +87,7 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | The page uses Pipecat's own client packages (BSD-2-Clause), without two parts they bring along: the client for Daily's paid service, and a code generator | `frontend/pnpm-workspace.yaml`, `frontend/vite.config.ts` | Remove `overrides` and the alias |
 | Our own code records and plays the sound, because Pipecat's loads scripts in a way the page's security policy blocks | `frontend/src/voice/sound.ts` | Allow `blob:` scripts and use Pipecat's `WavMediaManager` |
 | assistant-ui has its own voice feature, but it keeps replies out of the normal chat. The page copies only its look | `frontend/src/chat/Voice.tsx` | Use its `voice` adapter |
-| Voice was tested with recordings in a real browser, never with a person, a real microphone and speakers | `frontend/e2e/voice.spec.ts` | Try it on staging |
+| The voice tests use recordings in a real browser. Matthew tried it with a real microphone on 2026-12-30, and it works | `frontend/e2e/voice.spec.ts` | Nothing to undo |
 | Labelled #62 (M4) `ready`, from the overnight go-ahead | Issue #62 | Remove the label |
 | Checked offline use with a separate copy of the app that has no network, not by cutting off the internet of `o1` | `scripts/test-offline.sh` | Unplug `o1` and open both addresses |
 | Labelled #16 (M6) `ready`, from the overnight go-ahead | Issue #16 | Remove the label |
@@ -138,7 +138,7 @@ with sensible defaults, and the issue was closed. The decisions in the table abo
 | Default model | Stays `qwen3.5:4b`. [DEFAULTS.md](DEFAULTS.md#chat) recommends `gemma4:12b` for tools |
 | Work limits in `AGENTS.md` | Size and time are guidelines (#155) |
 | Two coding agents at once (#10) | Allowed (#147) |
-| Real microphone, a real model service, the Windows installer, Docker Desktop, T3 Code's MCP server | Not tested by agents. Not blocking: open an issue if one fails |
+| A real model service, the Windows installer, Docker Desktop, T3 Code's MCP server | Not tested by agents. Not blocking: open an issue if one fails |
 
 ## The overnight permissions have ended
 
