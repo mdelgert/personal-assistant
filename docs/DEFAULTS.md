@@ -58,6 +58,12 @@ default would stop later improvements from arriving.
 | Model requests in one chat | 1000 | [`replies.py:38`](../backend/src/personal_assistant/replies.py#L38) | Code only | Code |
 | Longest chat title | 60 letters | [`chats.py:41`](../backend/src/personal_assistant/chats.py#L41) | Code only | Code |
 
+**A larger model for tools: `gemma4:12b`.** The default stays `qwen3.5:4b`, because it is small, local and quick.
+If you use tools a lot, choose `gemma4:12b` in Settings, Models. In this app's [evals](plan.md#evals) it tried a change
+nobody asked for in 11 of 160 runs, against 40, and was about as fast on `o1`. It needs an 8 GB download, against
+3.3 GB, and more of the graphics card's memory, which speech on the GPU also uses. Either way, a change asks
+first unless you set its tool to Always allow.
+
 ### Attachments
 
 | Setting | Default | Where | Change it in | Kept in |
