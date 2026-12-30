@@ -179,8 +179,9 @@ install() {
     die "The app didn't start. The reason may be above."
   fi
 
-  local url=http://localhost:$UVICORN_PORT
-  echo "Ready: $url"
+  local url=http://localhost:$UVICORN_PORT version
+  version=$(curl -fs -m 3 "$url/api/health" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p') || true
+  echo "Ready: $url${version:+, version $version}"
   [[ -n ${PA_PASSWORD_HASH:-} ]] ||
     echo "There is no password: anyone who can use this computer can read the chats and approve tool calls."
   if ((open && EUID)) && [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && have xdg-open; then

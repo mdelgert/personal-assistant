@@ -25,12 +25,12 @@ assert "The GPL does not cover these files" in notices and "\nnvidia-cublas-cu12
 print("ok its GPU libraries load")'
 fi
 docker exec "$id" python -c '
-import json, os, urllib.request
+import json, os, re, urllib.request
 get = lambda path: urllib.request.urlopen("http://127.0.0.1:8711" + path, timeout=5).read().decode()
 health = json.loads(get("/api/health"))
 assert (health["status"], health["commit"]) == ("ok", os.environ["PA_COMMIT"]), health
 assert health["version"] == os.environ["PA_VERSION"], health
-assert health["version"].endswith("@" + health["commit"][:7]), health
+assert re.fullmatch(r"v[\d.]+", health["version"]) or health["commit"][:7] in health["version"], health
 assert "<div id=\"root\">" in get("/"), "the page is missing"
 assert "GNU GENERAL PUBLIC LICENSE" in open("/app/LICENSE").read()
 notices = get("/third-party-notices.txt")

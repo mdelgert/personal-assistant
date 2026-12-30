@@ -24,7 +24,7 @@ class Settings:
     """Who listens until the owner chooses in Settings, such as whisper-small."""
     commit: str = "unknown"
     version: str = "dev"
-    """The release tag from deploy.sh, else main@ or dev@ and the commit, from the image."""
+    """The release tag from deploy.sh, else what scripts/version.sh put in the image."""
     model: str = "qwen3.5:4b"
     ollama_url: str = "http://127.0.0.1:11434/v1"
 

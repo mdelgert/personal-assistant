@@ -57,7 +57,8 @@ ENV PATH=/app/.venv/bin:$PATH \
     LD_LIBRARY_PATH=/app/.venv/lib/python3.14/site-packages/nvidia/cublas/lib:/app/.venv/lib/python3.14/site-packages/nvidia/cudnn/lib \
     CUDA_CACHE_PATH=/data/gpu-cache \
     PA_COMMIT=$COMMIT \
-    PA_VERSION=$VERSION
+    PA_VERSION="$VERSION"
+LABEL org.opencontainers.image.version="$VERSION"
 USER 10001
 # Run with host networking, not -p: see Networking in docs/plan.md. The app listens on
 # the computer's loopback address only. Staging sets UVICORN_PORT=8711.

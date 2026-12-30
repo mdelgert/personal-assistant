@@ -157,7 +157,8 @@ replace_with() { # commit image ; the same steps for every environment
   fi
   if start "$commit" "$image"; then
     echo "$commit $image $(date -Is) $new_release" | tee "$state/current" >>"$state/passed"
-    say "now runs $commit"
+    status_of "http://localhost:$port/api/health" >/dev/null
+    say "now runs $(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' "$work/answer"), commit $commit"
     return
   fi
   compose "$commit" "$image" logs --tail 30 2>&1 | tail -30 || true
