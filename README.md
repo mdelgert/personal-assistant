@@ -20,6 +20,33 @@ make help    # everything else
 
 The first run pulls or builds the test container, which is several gigabytes.
 
+## Try it on another machine
+
+You need an amd64 computer with:
+
+- **Docker.** Docker Desktop also needs Settings, Resources, Network, "Enable host networking".
+- **[Ollama](https://ollama.com/)**, running, with the default model: `ollama pull qwen3.5:4b`
+- **Access to the image.** While the package is private, sign in once with
+  `docker login ghcr.io -u <GitHub user>` and a classic token that has only `read:packages`.
+
+```sh
+docker run -d --name personal-assistant --pull always --network host -v personal-assistant-data:/data ghcr.io/mdelgert/personal-assistant:latest
+```
+
+Tested on Linux; not yet on Docker Desktop. Then open http://localhost:8710. There is no password, so anyone who can use that computer can
+read the chats and approve tool calls. Other computers can't reach the app: it listens on
+`127.0.0.1` only, which is also why this uses `--network host` and not `-p`.
+
+- **Update:** `docker rm -f personal-assistant`, then the same command. Chats stay in the volume.
+- **Remove everything, chats included:** `docker rm -f personal-assistant && docker volume rm personal-assistant-data`
+- **If it doesn't start:** `docker logs personal-assistant`
+- **Options**, added before the image name:
+  - Another port: `-e UVICORN_PORT=8720`
+  - Ollama somewhere else: `-e PA_OLLAMA_URL=http://<address>:11434/v1`
+  - Another model: `-e PA_MODEL=<name>`
+  - Voice, which is off by default: run `scripts/get-speech-models.sh ~/speech` from this repository, then add
+    `-v ~/speech:/speech:ro -e PA_SPEECH_DIR=/speech`
+
 ## Read more
 
 - [Plan](docs/plan.md) and [milestones](docs/milestones.md)

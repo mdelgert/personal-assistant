@@ -51,4 +51,6 @@ jobs:
       - name: Publish the image that was just tested
         run: |
           docker push "$IMAGE"
+          docker tag "$IMAGE" "${IMAGE%:*}:latest" # for trying the app elsewhere; deployments use the commit
+          docker push "${IMAGE%:*}:latest"
           docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"
