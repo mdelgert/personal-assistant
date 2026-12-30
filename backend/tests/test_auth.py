@@ -28,6 +28,8 @@ def test_every_other_route_refuses_a_visitor(settings: Settings) -> None:
     assert ("POST", "/api/sign-out") in routes
     for method, path in routes - PUBLIC_API:
         assert client.request(method, path).status_code == 401, (method, path)
+    for hidden in ["/api/docs", "/api/openapi.json"]:
+        assert client.get(hidden).status_code == 401
     assert client.get("/api/not-a-route").status_code == 401
 
 

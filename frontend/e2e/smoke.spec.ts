@@ -31,6 +31,30 @@ test("the page works and contacts no other site", async ({ page, baseURL }) => {
   expect(problems).toEqual([]);
 });
 
+test("the API docs need sign-in, and contact no other site", async ({ page, baseURL }) => {
+  expect((await page.goto("/api/docs"))?.status()).toBe(401);
+  await signIn(page);
+  await account(page, "About");
+  await expect(page.getByRole("link", { name: "API documentation" })).toHaveAttribute(
+    "href",
+    "/api/docs",
+  );
+  const elsewhere: string[] = [];
+  const problems: string[] = [];
+  page.on("request", (request) => {
+    if (!/^(data|blob):/.test(request.url()) && !request.url().startsWith(`${baseURL}/`))
+      elsewhere.push(request.url());
+  });
+  page.on("pageerror", (error) => problems.push(error.message));
+  await page.goto("/api/docs");
+  await page.getByText("/api/health", { exact: true }).click();
+  await page.getByRole("button", { name: "Try it out" }).click();
+  await page.getByRole("button", { name: "Execute" }).click();
+  await expect(page.getByText("Response body")).toBeVisible();
+  expect(elsewhere).toEqual([]);
+  expect(problems).toEqual([]);
+});
+
 test("sign-in lasts through a reload and ends at sign-out", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Password").fill("not the password");

@@ -14,6 +14,31 @@ TEXT_ONLY = {
     "www.assistant-ui.com",
     "www.w3.org",
 }
+# The same, but only in one library's own file.
+TEXT_ONLY_IN = {
+    "swagger-ui-bundle.js": {
+        "base",  # the start of a made-up address, to take others apart
+        "datatracker.ietf.org",  # sources of its grammars
+        "example.com",  # example values
+        "fb.me",  # links in error messages
+        "instagram.com",  # links it would make of names and hashtags, as with the others like it
+        "reactjs.org",
+        "redux.js.org",
+        "soundcloud.com",
+        "spdx.org",  # a link to the API's license
+        "spec.openapis.org",  # names of schemas
+        "swagger.io",
+        "twitter.com",
+        # It would ask this one about the API, but public/api-docs/start.js turns that off, and the
+        # page's security policy forbids it.
+        "validator.swagger.io",
+        "vladimirgorej.com",  # only to see whether an address is valid
+        "www.facebook.com",
+        "www.rfc-editor.org",
+        "www.tiktok.com",
+        "실례.com",
+    }
+}
 LOADS = re.compile(
     r"""(?:src|href)\s*=\s*["']?(?:https?:)?//|url\(\s*["']?(?:https?:)?//|@import\s+["'](?:https?:)?//"""
 )
@@ -30,7 +55,9 @@ def find_problems(dist: Path) -> list[str]:
         if path.suffix != ".js" and LOADS.search(text):
             problems.append(f"{path.name} loads something from another site")
         if path.suffix == ".js":
-            unknown = sorted(set(HOST.findall(text)) - TEXT_ONLY)
+            unknown = sorted(
+                set(HOST.findall(text)) - TEXT_ONLY - TEXT_ONLY_IN.get(path.name, set())
+            )
             problems += [f"{path.name} mentions an unreviewed host: {host}" for host in unknown]
     return problems
 

@@ -35,6 +35,16 @@ export function About() {
       </p>
       <p>
         <a
+          href="/api/docs"
+          target="_blank"
+          rel="noreferrer"
+          className="text-foreground underline underline-offset-2"
+        >
+          API documentation
+        </a>
+      </p>
+      <p>
+        <a
           href="/third-party-notices.txt"
           target="_blank"
           rel="noreferrer"
