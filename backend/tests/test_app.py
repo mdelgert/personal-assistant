@@ -1,5 +1,6 @@
 from dataclasses import replace
 
+import pytest
 from fastapi.testclient import TestClient
 from pydantic_ai.models.test import TestModel
 
@@ -26,6 +27,7 @@ def test_page_is_served_without_hiding_the_api(settings: Settings) -> None:
     assert client.get("/api/health").status_code == 200
 
 
-def test_agent_runs_with_a_fake_model() -> None:
-    result = create_agent(TestModel(custom_output_text="hello")).run_sync("hi")
+@pytest.mark.anyio
+async def test_agent_runs_with_a_fake_model() -> None:
+    result = await create_agent(TestModel(custom_output_text="hello")).run("hi")
     assert result.output == "hello"

@@ -11,6 +11,11 @@ PASSWORD = "correct horse battery"  # noqa: S105
 BASE_URL = "http://localhost:8711"
 
 
+@pytest.fixture
+def anyio_backend() -> str:
+    return "asyncio"
+
+
 @pytest.fixture(scope="session")
 def password_hash() -> str:
     return hash_password(PASSWORD)

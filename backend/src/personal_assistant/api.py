@@ -8,6 +8,7 @@ from pydantic import BaseModel, StringConstraints
 
 from personal_assistant import __version__
 from personal_assistant.auth import SESSION_SECONDS, WAIT_SECONDS, Auth, TooManyAttempts
+from personal_assistant.chats import chat_routes, open_store
 from personal_assistant.database import Database
 from personal_assistant.security import SecurityMiddleware, cookie_name, session_token
 from personal_assistant.settings import Settings
@@ -69,6 +70,7 @@ def create_app(settings: Settings) -> FastAPI:
         return Health(status="ok", commit=settings.commit, version=__version__)
 
     app.include_router(auth_routes(auth, settings.environment))
+    app.include_router(chat_routes(open_store(settings.data_dir)))
     if settings.static_dir:
         app.mount("/", StaticFiles(directory=settings.static_dir, html=True))
     return app
