@@ -278,6 +278,7 @@ volume and version differ.
 
 **Staging updates**
 1. A merge builds one image, tests it and publishes it to GHCR, labelled with its commit.
+   It is also `latest`, only for trying the app on another computer. Deployments never use that.
 2. A timer on `o1` checks for a new image every five minutes, so GitHub needs no access to `o1`.
 3. It stops staging, backs up its data, starts the image by digest, and checks the health, commit,
    sign-in (or, with no password set, that none is needed) and that other devices can't connect.
