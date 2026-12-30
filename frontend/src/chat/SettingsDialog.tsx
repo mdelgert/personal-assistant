@@ -3,12 +3,14 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { About } from "../About";
 import { InstructionSettings } from "./InstructionSettings";
 import { ModelSettings } from "./ModelSettings";
+import { StarterSettings } from "./StarterSettings";
 import { ToolSettings } from "./ToolSettings";
 import { VoiceSettings } from "./VoiceSettings";
 
 const SECTIONS = [
   ["Models", ModelSettings],
   ["Instructions", InstructionSettings],
+  ["Starters", StarterSettings],
   ["Voice", VoiceSettings],
   ["MCP connectors", ToolSettings],
   ["About", About],

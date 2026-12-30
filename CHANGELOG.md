@@ -9,12 +9,13 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
 - **Who listens** can be chosen in Settings: Parakeet or Whisper, on the CPU or an NVIDIA GPU, without a restart.
   For the GPU, run the installer with `--gpu`. See `docs/VOICE.md`.
 - **Voice** no longer loses what was said when the model that listens is slow.
+- **Starters**, the buttons on an empty chat, can be edited, added, removed and moved in Settings.
 - **Start in voice mode**, in Settings, now also starts a voice chat when the page loads. If the browser holds sound
   back, it starts at the first click or key.
 - **On your phone:** the app can be opened from other devices through an HTTPS proxy or Tailscale, with a
   password. It is off until you set it up. See `docs/REMOTE_ACCESS.md`.
 - **Text files** can be attached with **+**: Markdown, plain text, data and source files, for any model.
-- **Settings** is one screen with sections: Models, Instructions, Voice, MCP connectors and About.
+- **Settings** is one screen with sections: Models, Instructions, Starters, Voice, MCP connectors and About.
   A gear in the message box opens it too.
 - **MCP connectors** is the new name of the Tools screen. Each server has its own box, can be turned off or
   deleted, built-in ones too, and has one setting for all its tools or for a group.

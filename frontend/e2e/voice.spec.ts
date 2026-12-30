@@ -201,7 +201,7 @@ test("the call bar has a waveform that follows both voices, a timer, mute and se
   await expect(panel(page).getByRole("button", { name: "Settings" })).toHaveCount(0);
   await button(page, "Settings").click();
   const hub = page.getByRole("dialog", { name: "Settings" });
-  await expect(hub.getByRole("tab")).toHaveCount(5);
+  await expect(hub.getByRole("tab")).toHaveCount(6);
   await page.keyboard.press("Escape");
   await expect(hub).toBeHidden();
   await expect(panel(page).getByRole("timer")).toBeVisible();

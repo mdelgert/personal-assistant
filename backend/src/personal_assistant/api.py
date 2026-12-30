@@ -39,6 +39,7 @@ from personal_assistant.security import (
 from personal_assistant.server_sign_in import CALLBACK, SignIns
 from personal_assistant.servers import SavedServers, server_routes
 from personal_assistant.settings import Settings
+from personal_assistant.starter_routes import starter_routes
 from personal_assistant.tool_routes import tool_routes
 from personal_assistant.tools import Tools
 from personal_assistant.voice_routes import Voices, voice_routes
@@ -182,6 +183,7 @@ def create_app(
     app.include_router(reply_routes(replies))
     app.include_router(provider_routes(every_model))
     app.include_router(instruction_routes(preferences))
+    app.include_router(starter_routes(preferences))
     app.include_router(docs_routes())
     app.include_router(voice_routes(voices))
     app.include_router(tool_routes(connectors))

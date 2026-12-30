@@ -16,7 +16,7 @@ place for your own choice.
 
 | Kind | Best place | Why | Today |
 |---|---|---|---|
-| Default instructions, starters | Code, with your version in Settings | An update can improve the default, and yours stays | Right. Starters get Settings with [#135](https://github.com/mdelgert/personal-assistant/issues/135) |
+| Default instructions, starters | Code, with your version in Settings | An update can improve the default, and yours stays | Right |
 | Rules and prompts the app itself relies on: voice, follow-ups, safety check | Code | Each is tuned together with the code and tests around it, and a bad edit breaks a feature | Right |
 | Default model, who listens, GPU or CPU | Settings, with an env var for the first choice | You change it by trying, without a restart. The installer needs a way to set the first one | Right |
 | Voice, Start in voice mode | Settings, kept in the browser | A phone and a desktop may differ | Right |
@@ -49,7 +49,7 @@ default would stop later improvements from arriving.
 
 | Setting | Default | Where | Change it in | Kept in |
 |---|---|---|---|---|
-| Starters on an empty chat | Five: road trip, dinner party, Monty Hall, table, code | [`Suggestions.tsx:7`](../frontend/src/chat/Suggestions.tsx#L7) | Code only. Settings with [#135](https://github.com/mdelgert/personal-assistant/issues/135) | Code, then SQLite, `preferences` |
+| Starters on an empty chat | Five: road trip, dinner party, Monty Hall, table, code. At most 8 | [`starter_routes.py:20`](../backend/src/personal_assistant/starter_routes.py#L20) | Settings, Starters | SQLite, `preferences`. Never saved while they are the default |
 | Default model | `qwen3.5:4b` | [`settings.py:26`](../backend/src/personal_assistant/settings.py#L26) | Settings, Models, or `PA_MODEL` for before you choose | SQLite, `preferences`, or env file |
 | Model of a chat | The default model | [`chats.py:173`](../backend/src/personal_assistant/chats.py#L173) | The menu under the message box | SQLite, with the chat |
 | Thinking before a reply | Off for Ollama | [`agent.py:34`](../backend/src/personal_assistant/agent.py#L34) | Code only | Code |
@@ -90,7 +90,7 @@ default would stop later improvements from arriving.
 | What a tool may do | Reading, on a server you trust: Always allow. Saving: Needs approval. Deleting: Always ask. New tools ask until you have looked at them | [`tools.py:67`](../backend/src/personal_assistant/tools.py#L67) | Settings, MCP connectors. The lock file `tools.json` wins | SQLite, and the lock file |
 | An approval expires | 1 hour | [`approvals.py:11`](../backend/src/personal_assistant/approvals.py#L11) | Code only | Code |
 | A tool may take | 2 minutes, and 4 to answer its question | [`connectors.py:45`](../backend/src/personal_assistant/connectors.py#L45) | Code only | Code |
-| Built-in servers | The clock. Outside production also the notes test server | [`api.py:134`](../backend/src/personal_assistant/api.py#L134) | Settings, MCP connectors | SQLite, `built_in_servers` |
+| Built-in servers | The clock. Outside production also the notes test server | [`api.py:135`](../backend/src/personal_assistant/api.py#L135) | Settings, MCP connectors | SQLite, `built_in_servers` |
 
 ### Computer and deployment
 

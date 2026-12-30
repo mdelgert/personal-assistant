@@ -120,6 +120,58 @@ test("the whole instructions can be edited, and the default restored", async ({ 
   await expect(box).toHaveValue(standard);
 });
 
+test("the starters can be changed, for every browser, and the default restored", async ({
+  browser,
+  page,
+}) => {
+  await page.goto("/");
+  const chip = (name: string) => page.getByRole("button", { name, exact: true });
+  await expect(chip("Explain Monty Hall")).toBeVisible();
+  await settings(page, "Starters");
+  const form = page.getByRole("form", { name: "Starters" });
+  const starter = (number: number) => form.getByRole("group", { name: `Starter ${number}` });
+  const names = form.getByRole("textbox", { name: "Name" });
+  const save = form.getByRole("button", { name: /^Saved?$/ });
+  const add = form.getByRole("button", { name: "Add" });
+  await expect(names).toHaveCount(5);
+  await expect(form.getByRole("button", { name: "Restore default" })).toBeDisabled();
+
+  await starter(1).getByRole("button", { name: "Remove" }).click();
+  await starter(1).getByRole("textbox", { name: "Name" }).fill("Dinner");
+  await starter(2).getByRole("button", { name: "Move up" }).click();
+  for (let count = 4; count < 8; count++) await add.click();
+  await expect(add).toBeDisabled();
+  await save.click();
+  await expect(form.getByRole("alert")).toHaveText("Each starter needs a name and a prompt");
+  for (let count = 8; count > 5; count--)
+    await starter(count).getByRole("button", { name: "Remove" }).click();
+  await starter(5).getByRole("textbox", { name: "Name" }).fill("Greet");
+  await starter(5).getByRole("textbox", { name: "Prompt" }).fill("Say hello");
+  await save.click();
+  await expect(save).toHaveText("Saved");
+
+  const other = await browser.newContext({ baseURL: new URL(page.url()).origin });
+  const second = await other.newPage();
+  await second.goto("/");
+  await second.getByRole("button", { name: "Greet", exact: true }).click();
+  await expect(second.locator("[data-role=user]")).toContainText("Say hello");
+  await other.close();
+
+  await form.getByRole("button", { name: "Restore default" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Restore" }).click();
+  await expect(names).toHaveCount(5);
+  await page.keyboard.press("Escape");
+  await expect(chip("Greet")).toHaveCount(0);
+  const chips = page.getByRole("button", { name: /^(Plan|Explain|Compare|Write|Dinner)/ });
+  await expect(chips).toHaveText([
+    "Plan a road trip",
+    "Plan a dinner party",
+    "Explain Monty Hall",
+    "Compare in a table",
+    "Write some code",
+  ]);
+});
+
 test("the gear in the message box opens settings, and saving there sends no message", async ({
   page,
 }) => {
@@ -146,6 +198,7 @@ test("one screen has every setting, and keeps what is half typed", async ({ page
   await expect(dialog.getByRole("tab")).toHaveText([
     "Models",
     "Instructions",
+    "Starters",
     "Voice",
     "MCP connectors",
     "About",

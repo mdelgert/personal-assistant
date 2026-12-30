@@ -1,23 +1,13 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { api, read } from "../api";
 import type { SavedInstructions } from "../api-types";
+import { RestoreDefault } from "./RestoreDefault";
 
 export function InstructionSettings() {
   const [saved, setSaved] = useState<SavedInstructions>();
   const [text, setText] = useState("");
-  const [asking, setAsking] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
   const show = useCallback((now: SavedInstructions) => {
@@ -65,40 +55,16 @@ export function InstructionSettings() {
         change what tools may do.
       </p>
       <div className="flex justify-end gap-2">
-        <Button
-          type="button"
-          variant="ghost"
+        <RestoreDefault
+          title="Restore the default instructions?"
+          lost="Your own text is deleted."
           disabled={!saved || text === saved.default}
-          onClick={() => setAsking(true)}
-        >
-          Restore default
-        </Button>
+          restore={() => void save("")}
+        />
         <Button type="submit" variant="outline" disabled={!saved || unchanged}>
           {done && unchanged ? "Saved" : "Save"}
         </Button>
       </div>
-      <AlertDialog open={asking} onOpenChange={setAsking}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Restore the default instructions?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Your own text is deleted. This can't be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                setAsking(false);
-                void save("");
-              }}
-            >
-              Restore
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </form>
   );
 }
