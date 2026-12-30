@@ -85,6 +85,8 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Our own code records and plays the sound, because Pipecat's loads scripts in a way the page's security policy blocks | `frontend/src/voice/sound.ts` | Allow `blob:` scripts and use Pipecat's `WavMediaManager` |
 | assistant-ui has its own voice feature, but it keeps replies out of the normal chat. The page copies only its look | `frontend/src/chat/Voice.tsx` | Use its `voice` adapter |
 | Voice was tested with recordings in a real browser, never with a person, a real microphone and speakers | `frontend/e2e/voice.spec.ts` | Try it on staging |
+| Labelled #62 (M4) `ready`, from the overnight go-ahead | Issue #62 | Remove the label |
+| Checked offline use with a separate copy of the app that has no network, not by cutting off the internet of `o1` | `scripts/test-offline.sh` | Unplug `o1` and open both addresses |
 
 ## Restore normal rules after the MVP
 

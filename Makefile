@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
-.PHONY: help check test-backend test-frontend test-e2e evals audit image smoke test-deploy dev api-types fmt lock
+.PHONY: help check test-backend test-frontend test-e2e evals audit image smoke test-deploy test-offline dev api-types fmt lock
 
 USER_ARGS := --user $(shell id -u):$(shell id -g) -e HOME=/tmp
 MOUNT_RO := -v $(CURDIR):/work:ro --tmpfs /tmp:exec,mode=1777
@@ -40,6 +40,9 @@ smoke: ## Start the production image with no network and check it
 
 test-deploy: ## Try deploying, and going back from broken versions, with the production image
 	scripts/test-deploy.sh $(IMAGE)
+
+test-offline: ## Use the production image without internet, with real models. M=model
+	scripts/test-offline.sh $(IMAGE) $(M)
 
 dev: ## Throwaway run: http://localhost:5173, password "development"
 	docker run --rm --init -it --network host $(USER_ARGS) $(MOUNT_RO) $$(scripts/test-image.sh) \
