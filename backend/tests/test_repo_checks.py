@@ -15,6 +15,7 @@ from check_pins import (
     workflow_problems,
 )
 from check_single_pr import blocking
+from stack import corrected, pinned
 
 DIGEST = "sha256:" + "a" * 64
 COMMIT = "b" * 40
@@ -112,3 +113,11 @@ def test_broken_issue_forms_fail(part: str, problem: str) -> None:
     form = "name: a\ndescription: b\nbody:\n  - "
     assert problem in form_problems(form + part)[0]
     assert not form_problems(form + '{ type: input, attributes: { label: "One, and two" } }')
+
+
+def test_an_old_version_on_the_stack_page_is_corrected() -> None:
+    versions = pinned()
+    page = "| `fastapi` 0.1.0 | `gitleaks` 0.1 | `@base-ui/react` 0.1.0 | `node` 1.0 | `left` 1.0 |"
+    names = ("fastapi", "gitleaks", "@base-ui/react", "node")
+    right = "".join(f"| `{name}` {versions[name]} " for name in names)
+    assert corrected(page, versions) == f"{right}| `left` is gone |"

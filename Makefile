@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
-.PHONY: help check test-backend test-frontend test-e2e evals audit licenses image smoke test-deploy test-installer test-offline dev api-types fmt lock
+.PHONY: help check test-backend test-frontend test-e2e evals audit licenses image smoke test-deploy test-installer test-offline dev api-types stack fmt lock
 
 USER_ARGS := --user $(shell id -u):$(shell id -g) -e HOME=/tmp
 MOUNT_RO := -v $(CURDIR):/work:ro --tmpfs /tmp:exec,mode=1777
@@ -57,6 +57,9 @@ dev: ## Throwaway run: http://localhost:5173, without a password
 api-types: ## Update the front end's types after changing the API
 	docker run --rm --init --network none $(USER_ARGS) -v $(CURDIR):/work $$(scripts/test-image.sh) python scripts/api_types.py write
 
+stack: ## Update the versions in docs/STACK.md. `make lock` does it too
+	docker run --rm --init --network none $(USER_ARGS) -v $(CURDIR):/work $$(scripts/test-image.sh) python scripts/stack.py write
+
 fmt: ## Format and fix lint
 	docker run --rm --init --network none $(USER_ARGS) -v $(CURDIR):/work $$(scripts/test-image.sh) \
 	  bash -c 'cd backend; ruff format . ../scripts; ruff check --fix . ../scripts; cd ../frontend && biome check --write .'
@@ -64,4 +67,5 @@ fmt: ## Format and fix lint
 lock: ## Update both lockfiles after editing exact versions
 	docker build -q --target tools -t personal-assistant-tools -f docker/test.Dockerfile .
 	docker run --rm --init $(USER_ARGS) -v $(CURDIR):/work personal-assistant-tools \
-	  bash -c 'cd backend && uv lock && cd ../frontend && pnpm install --lockfile-only --store-dir /tmp/store'
+	  bash -c 'cd backend && uv lock && cd ../frontend && pnpm install --lockfile-only --store-dir /tmp/store \
+	  && cd .. && uv run --no-project python scripts/stack.py write'
