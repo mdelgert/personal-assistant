@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Update an environment on this computer.
-#   scripts/deploy.sh staging               the newest merged commit; a timer runs this
+#   scripts/deploy.sh staging               the newest merged commit with an image; a timer runs this
 #   scripts/deploy.sh production <commit>   only when Matthew asks, and only what passed on staging
 #   scripts/deploy.sh <environment> restart  the same version, after its private settings changed
 # If the new version fails its checks, the previous image and data come back, and
@@ -10,6 +10,8 @@ cd "$(dirname "$0")/.."
 [[ ${1:-}:$# = staging:1 || ${1:-}:$# = *production:2 || ${1:-}:$# = test:2 || ${2:-}:$# = restart:2 ]] || { sed -n '2,7s/^# //p' "$0" >&2; exit 2; }
 # shellcheck source=scripts/environment.sh
 source scripts/environment.sh "$1"
+# shellcheck source=scripts/documents.sh
+source scripts/documents.sh
 mkdir -p "$state"
 exec 9>"$state/lock"
 if [ "${2:-}" = restart ]; then
@@ -230,7 +232,11 @@ if [ -z "$tried_on" ]; then
     commit=$2
   else
     fetch_main
-    commit=$(git rev-parse FETCH_HEAD)
+    # A merge that changes only documents publishes no image.
+    commit=$(newest_with_image FETCH_HEAD)
+    [ -n "$commit" ] || fail "no commit with an image was found"
+    # What runs may be newer, if it was published before documents were told apart.
+    ! git merge-base --is-ancestor "$commit" "$(current_commit)" 2>/dev/null || exit 0
   fi
   [ "$commit" != "$(current_commit)" ] || exit 0
   if grep -qx "$commit" "$state/failed" 2>/dev/null; then

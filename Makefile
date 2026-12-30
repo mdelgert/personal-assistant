@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
-.PHONY: help check test-backend test-frontend test-e2e evals audit licenses image smoke test-deploy test-installer test-offline dev api-types stack fmt lock
+.PHONY: help check check-documents test-backend test-frontend test-e2e evals audit licenses image smoke test-deploy test-installer test-offline dev api-types stack fmt lock
 
 USER_ARGS := --user $(shell id -u):$(shell id -g) -e HOME=/tmp
 MOUNT_RO := -v $(CURDIR):/work:ro --tmpfs /tmp:exec,mode=1777
@@ -13,6 +13,9 @@ help: ## List the targets
 
 check: ## Everything fast: pins, lockfiles, secrets, lint, types, tests, build
 	$(TEST_RUN) scripts/check.sh
+
+check-documents: ## The parts of `make check` that look at documents
+	$(TEST_RUN) scripts/check.sh documents
 
 test-backend: ## Backend tests, for example T=tests/test_health.py
 	$(TEST_RUN) bash -c 'cd backend && pytest $(T)'

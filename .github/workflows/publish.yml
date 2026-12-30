@@ -2,6 +2,14 @@ name: publish
 on:
   push:
     branches: [main]
+    # Documents need no new image. Same list as scripts/documents.sh.
+    paths-ignore:
+      - docs/**
+      - README.md
+      - CHANGELOG.md
+      - SECURITY.md
+      - .github/ISSUE_TEMPLATE/**
+      - .github/pull_request_template.md
 permissions:
   contents: read
 concurrency:

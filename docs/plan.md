@@ -247,6 +247,8 @@ One prebuilt container holds Python, Node, browsers, test tools and every locked
 - Locally, every worktree shares it. Ordinary PRs pull it; a dependency PR builds it.
 - Only `main` publishes it.
 - The production image is built and tested separately.
+- A PR that changes only documents runs `make check-documents` instead of the full suite. `scripts/documents.sh`
+  lists what counts as a document. Anything else in the PR runs everything.
 
 Tests required as each feature arrives:
 - Forged, repeated or altered approvals never run the wrong call.
@@ -299,6 +301,7 @@ volume and version differ.
 **Staging updates**
 1. A merge builds one image, tests it and publishes it to GHCR, labelled with its commit.
    It is also `latest`, only for trying the app on another computer. Deployments never use that.
+   A merge that changes only documents builds nothing, and staging stays on the newest commit that has an image.
 2. A timer on `o1` checks for a new image every five minutes, so GitHub needs no access to `o1`.
 3. It stops staging, backs up its data, starts the image by digest, and checks the health, commit,
    sign-in (or, with no password set, that none is needed) and that other devices can't connect, unless the settings open it.
