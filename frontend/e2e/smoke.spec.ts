@@ -14,7 +14,6 @@ test("the page works and contacts no other site", async ({ page, baseURL }) => {
   await signIn(page);
   await send(page, "Rich");
   await expect(page.getByRole("table")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Tell me more" })).toBeVisible();
   // Menus and dialogs add styles of their own, which the security policy could block.
   await page.getByRole("combobox").click();
   await page.keyboard.press("Escape");
@@ -92,12 +91,15 @@ test("About shows the version", async ({ page }) => {
   );
 });
 
-test("without a password there is no sign-in, and the page says so", async ({ page }) => {
+test("without a password there is no sign-in, and a reply can be followed up", async ({ page }) => {
   await page.goto("http://localhost:8733/");
   await expect(messageBox(page)).toBeVisible();
   await expect(page.getByText("No sign-in (dev mode)", { exact: true })).toBeVisible();
   await send(page, "Hello");
   await expect(page.locator("[data-reply]")).toContainText("You said: Hello");
+  // Only here, because a reply in any chat cancels them, and no other test uses this server.
+  await page.getByRole("button", { name: "Tell me more" }).click();
+  await expect(page.locator("[data-reply]").last()).toHaveText("You said: Hello / Tell me more");
   await page.getByRole("button", { name: "Account", exact: true }).click();
   await expect(page.getByRole("menuitem")).toHaveText(["Settings"]);
 });

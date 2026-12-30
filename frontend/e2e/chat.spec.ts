@@ -160,7 +160,7 @@ test("the model can be changed, and the chat remembers it", async ({ page }) => 
   await expect(page.getByRole("combobox")).toHaveText("second-model");
 });
 
-test("a reply can be written again, rated, and followed up", async ({ page }) => {
+test("a reply can be written again and rated", async ({ page }) => {
   await send(page, "Rate me");
   await expect(replies(page)).toHaveText("You said: Rate me");
   await page.getByRole("button", { name: "Regenerate response" }).click();
@@ -171,9 +171,6 @@ test("a reply can be written again, rated, and followed up", async ({ page }) =>
   await page.reload();
   await expect(page.getByRole("button", { name: "Positive feedback submitted" })).toBeVisible();
   await expect(replies(page)).toHaveCount(1);
-  await send(page, "More");
-  await page.getByRole("button", { name: "Tell me more" }).click();
-  await expect(replies(page).last()).toHaveText("You said: Rate me / More / Tell me more");
 });
 
 test("an edited question replaces what followed it", async ({ page }) => {
