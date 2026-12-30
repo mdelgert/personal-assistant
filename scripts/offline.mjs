@@ -43,14 +43,14 @@ async function ask(text, expected) {
   await box.press("Enter");
   await replies.nth(before).filter({ hasText: expected }).waitFor();
   await answered.last().waitFor();
-  console.log(`ok    asked "${text}"`);
+  console.log(`ok    asked: ${text}`);
 }
 
 await page.goto(APP);
 if (again) {
   await box.waitFor();
   console.log("ok    still signed in after a restart");
-  await page.getByRole("button", { name: /^What is on my shopping list/ }).first().click();
+  await page.getByRole("button", { name: /^Read my note named/ }).first().click();
   await replies.first().filter({ hasText: /milk/i }).waitFor();
   console.log("ok    the chat is still there");
   await ask("What is the capital of France? Answer in one word.", /paris/i);
@@ -59,7 +59,7 @@ if (again) {
   await page.getByRole("button", { name: "Sign in" }).click();
   await box.waitFor();
   console.log("ok    signed in");
-  await ask("What is on my shopping list? Look in my notes.", /milk/i);
+  await ask('Read my note named "shopping". What does it say?', /milk/i);
   await page.getByText("ran Read a note").first().waitFor();
   console.log("ok    used a local tool");
   await page.getByRole("button", { name: "New thread" }).click();

@@ -23,6 +23,7 @@ from personal_assistant.chats import OWNER, SDK_VERSION, Chats, has_images, usag
 from personal_assistant.connectors import Connectors
 from personal_assistant.images import LARGEST_BODY, BadImage, clean_message
 from personal_assistant.models import ModelInfo, Models, ModelsUnavailable
+from personal_assistant.questions import Question
 from personal_assistant.suggestions import suggest
 
 type Chunk = str | bytes | memoryview
@@ -120,6 +121,13 @@ class Reply:
         chunk = {"type": "data-progress", "data": data, "transient": True}
         self.chunks.put_nowait(f"data: {json.dumps(chunk)}\n\n")
 
+    async def question(self, question: Question) -> None:
+        """Sent like progress. Closing the page stops the reply, and with it the question."""
+        chunk = {"type": "data-question", "data": question.model_dump(), "transient": True}
+        self.chunks.put_nowait(f"data: {json.dumps(chunk)}\n\n")
+        if self.listener and question.open:
+            await self.listener.written(self, chunk)
+
     async def stream(self) -> AsyncGenerator[Chunk]:
         while (chunk := await self.chunks.get()) is not None:
             yield chunk
@@ -211,7 +219,9 @@ class Replies:
             request_with(request, body),
             agent=self.agent,
             model=self.models.open(model.name),
-            toolsets=self.connectors.toolsets(sees_images=model.images, show=reply.progress),
+            toolsets=self.connectors.toolsets(
+                sees_images=model.images, show=reply.progress, show_question=reply.question
+            ),
             instructions=VOICE_INSTRUCTIONS if listener else None,
             sdk_version=SDK_VERSION,
             # The browser and the saved chat know the reply by the same name.

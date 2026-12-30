@@ -135,6 +135,7 @@ def test_first_settings_follow_the_hints(client: TestClient) -> None:
         "tidy_notes": ("needs_approval", False),
         "draw_notes": ("always_allow", True),
         "count_notes": ("always_allow", True),
+        "print_note": ("always_allow", True),
     }
 
 
@@ -317,7 +318,7 @@ def test_the_built_in_server_runs_as_its_own_process(settings: Settings) -> None
     models = FakeModels({"first": FunctionModel(stream_function=obedient)})
     with client_for(create_app(settings, models)) as client:
         wait_for_tools(client)
-        assert len(tools(client)) == 7
+        assert len(tools(client)) == 8
         ask(client, SAVE)
         answer(client, approved=True)
         assert "new" in json.loads((settings.data_dir / "test-notes.json").read_text())

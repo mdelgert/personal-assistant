@@ -1,5 +1,12 @@
 // Made by `make api-types` from the backend. Don't edit it.
 
+export type Action = "accept" | "decline" | "cancel";
+
+export type Answer = {
+  action: Action;
+  content?: Record<string, unknown> | null;
+};
+
 export type Approval = {
   call_id: string;
   server: string;
@@ -59,6 +66,16 @@ export type NewServer = {
   name: string;
   url: string;
   trusted?: boolean;
+};
+
+export type Question = {
+  id: string;
+  call: string;
+  server: string;
+  message: string;
+  form?: Record<string, unknown> | null;
+  link?: string | null;
+  open?: boolean;
 };
 
 export type Rating = "positive" | "negative";

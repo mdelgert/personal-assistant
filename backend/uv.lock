@@ -1087,6 +1087,7 @@ dependencies = [
     { name = "fastapi" },
     { name = "fastmcp-slim", extra = ["client"] },
     { name = "httpx2" },
+    { name = "jsonschema" },
     { name = "mcp" },
     { name = "numpy" },
     { name = "onnx-asr" },
@@ -1094,6 +1095,7 @@ dependencies = [
     { name = "pipecat-ai" },
     { name = "pydantic-ai-harness" },
     { name = "pydantic-ai-slim", extra = ["mcp", "openai", "ui"] },
+    { name = "referencing" },
     { name = "uvicorn" },
 ]
 
@@ -1111,6 +1113,7 @@ requires-dist = [
     { name = "fastapi", specifier = "==0.168.4" },
     { name = "fastmcp-slim", extras = ["client"], specifier = "==4.2.11" },
     { name = "httpx2", specifier = "==2.18.1" },
+    { name = "jsonschema", specifier = "==4.26.0" },
     { name = "mcp", specifier = "==2.4.1" },
     { name = "numpy", specifier = "==2.5.5" },
     { name = "onnx-asr", specifier = "==0.13.0" },
@@ -1118,6 +1121,7 @@ requires-dist = [
     { name = "pipecat-ai", specifier = "==1.19.0" },
     { name = "pydantic-ai-harness", specifier = "==1.0.0" },
     { name = "pydantic-ai-slim", extras = ["mcp", "openai", "ui"], specifier = "==2.84.0" },
+    { name = "referencing", specifier = "==0.37.0" },
     { name = "uvicorn", specifier = "==0.58.0" },
 ]
 
