@@ -122,7 +122,7 @@ async function start() {
     state = OFF;
     return change({ problem: "This browser can't use a microphone here." });
   }
-  const problem = await connect(preferences().startMuted ?? false);
+  const problem = await connect(false);
   if (problem) end(problem);
 }
 
