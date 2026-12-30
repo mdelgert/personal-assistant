@@ -8,14 +8,15 @@ from typing import Annotated
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
-from pydantic_ai.models import Model
 
 from personal_assistant import __version__
-from personal_assistant.agent import create_agent, ollama_model
+from personal_assistant.agent import create_agent
 from personal_assistant.auth import SESSION_SECONDS, WAIT_SECONDS, Auth, TooManyAttempts
 from personal_assistant.backup import Backups
-from personal_assistant.chats import chat_routes, open_store
+from personal_assistant.chat_routes import chat_routes
+from personal_assistant.chats import Chats, open_store
 from personal_assistant.database import Database
+from personal_assistant.models import Models, OllamaModels
 from personal_assistant.replies import Replies, reply_routes
 from personal_assistant.security import SecurityMiddleware, cookie_name, session_token
 from personal_assistant.settings import Settings
@@ -65,14 +66,14 @@ def auth_routes(auth: Auth, environment: str) -> APIRouter:
     return router
 
 
-def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
-    """Tests pass a fake model. Otherwise the settings choose one."""
+def create_app(settings: Settings, models: Models | None = None) -> FastAPI:
+    """Tests pass fake models. Otherwise they come from Ollama."""
     database = Database(settings.data_dir / "app.db")
     database.migrate()
     auth = Auth(database, settings.password_hash)
-    store = open_store(settings.data_dir)
-    model = model or ollama_model(settings.model, settings.ollama_url)
-    replies = Replies(store, create_agent(model))
+    models = models or OllamaModels(settings.model, settings.ollama_url)
+    chats = Chats(open_store(settings.data_dir), database)
+    replies = Replies(chats, create_agent(), models)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
@@ -101,7 +102,7 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
         )
 
     app.include_router(auth_routes(auth, settings.environment))
-    app.include_router(chat_routes(store))
+    app.include_router(chat_routes(chats, models, replies))
     app.include_router(reply_routes(replies))
     if settings.static_dir:
         app.mount("/", StaticFiles(directory=settings.static_dir, html=True))

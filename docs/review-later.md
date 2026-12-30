@@ -33,6 +33,12 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Left two Dependabot PRs open: #22 moves to Python 3.15 and fails; #23 has small JavaScript updates and passes | PRs #22 and #23 | Merge #23; close #22 or plan the upgrade |
 | Labelled the documentation issue #31 `ready` | Issue #31 | Remove the label |
 | Left #9 open, because it needs Matthew: see the demo, review the work limits, and decide on parallel agents (#10) | Issues #9 and #10 | Close them after the review |
+| Labelled #33 and #34 (the new chat interface) `ready`, from the second overnight go-ahead | Issues #33 and #34 | Remove the label |
+| The owner can pick any model Ollama lists as able to chat. The server refuses any other name, and each chat remembers its model | `backend/src/personal_assistant/models.py`, `replies.py` | Filter the list in `available` |
+| Renaming, archiving, pinning and deleting chats came forward from M2. Deleting is immediate and has no undo, but backups keep a deleted chat until they expire | `backend/src/personal_assistant/chat_routes.py` | Restore a backup |
+| After each reply the chat's own model writes up to three suggested messages. A new reply cancels them | `backend/src/personal_assistant/suggestions.py` | Return nothing from `suggest` |
+| Thumbs up and down are only stored. Nothing uses them yet | `backend/src/personal_assistant/migrations/0002_feedback.sql` | Ignore the table |
+| Named `httpx2` as a direct dependency. Pydantic AI already installed it | `backend/pyproject.toml` | Remove the line |
 
 ## Restore normal rules after the MVP
 

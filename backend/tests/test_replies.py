@@ -14,6 +14,7 @@ from personal_assistant.api import create_app
 from personal_assistant.settings import Settings
 
 from .conftest import BASE_URL, PASSWORD
+from .fake_models import FakeModels
 
 type StreamFunction = Callable[[list[ModelMessage], AgentInfo], AsyncIterator[str]]
 
@@ -35,7 +36,7 @@ async def echo(messages: list[ModelMessage], _: AgentInfo) -> AsyncIterator[str]
 
 
 def app_with(settings: Settings, function: StreamFunction) -> FastAPI:
-    return create_app(settings, FunctionModel(stream_function=function))
+    return create_app(settings, FakeModels({"first": FunctionModel(stream_function=function)}))
 
 
 def client_for(app: FastAPI) -> TestClient:

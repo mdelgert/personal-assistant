@@ -9,8 +9,9 @@ from pydantic_ai.providers.ollama import OllamaProvider
 INSTRUCTIONS = "You are a helpful, concise personal assistant."
 
 
-def create_agent(model: Model) -> Agent:
-    return Agent(model, instructions=INSTRUCTIONS)
+def create_agent() -> Agent:
+    """The model is chosen for each reply."""
+    return Agent(instructions=INSTRUCTIONS)
 
 
 def ollama_model(name: str, url: str) -> Model:
