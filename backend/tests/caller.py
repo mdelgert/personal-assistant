@@ -28,6 +28,7 @@ RECORDINGS = Path(__file__).parent / "recordings"
 RATE = 16000
 SOCKET_URL = BASE_URL.replace("http", "ws") + "/api/voice"
 PIECE = RATE // 50 * 2
+OVER = "test.over"
 
 
 def recording(name: str) -> bytes:
@@ -93,6 +94,8 @@ class Caller:
                 message = self.socket.receive()
             except ClosedResourceError, EndOfStream, CancelledError:
                 return
+            if message["type"] == OVER:
+                return
             if message["type"] != "websocket.send":
                 self.closed.set()
                 return
@@ -136,6 +139,9 @@ class Caller:
         self.socket.close(1000)
         # The test client would cancel the app part-way through, which a real server never does.
         assert self.ended.wait(10)
+        # It must not ask for more once the test client is gone.
+        self.threads[1].join(10)
+        assert not self.threads[1].is_alive()
 
 
 def call(
@@ -151,6 +157,7 @@ def call(
             await app(scope, receive, send)
         finally:
             ended.set()
+            await send({"type": OVER})
 
     connection.app = noted
     return Call(connection, ended), voice
