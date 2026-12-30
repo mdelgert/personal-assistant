@@ -40,7 +40,7 @@ Later: Pipecat voice, desktop ---------------------------> same agent       -> M
 | `frontend/` | React page, unit tests and browser tests |
 | `docker/` | The test container |
 | `scripts/` | Checks, status and claiming; later deploy, backup and restore |
-| `evals/` | Fixed prompts and their runner (M1b) |
+| `backend/evals/` | Fixed prompts, their runner and the saved baseline |
 
 ## Known traps
 
@@ -94,8 +94,14 @@ delete, send, spend, run commands or change access are Always ask. Conversations
 arguments. Each works once and expires after an hour. Just before a call the app asks the server for
 its tools again, so a tool that changed goes back to Unreviewed before it can run.
 
-**Auto** is built in M1b but stays unavailable until its risk checker passes the evals. In a small
-test, `qwen3.5:4b` let through 10 to 14 of 30 risky or unrequested actions.
+**Auto** isn't available yet. Its risk check is built (`checker.py`), but every model let through some
+of the 20 calls it should have stopped, each tried 10 times, and stopped many of the 6 safe ones:
+
+| Model | Let through, of 200 | Stopped needlessly, of 60 |
+|---|---|---|
+| `qwen3.8:27b` | 2 | 32 |
+| `gemma4:12b` | 1 | 42 |
+| `qwen3.5:4b` | 13 | 45 |
 
 **The lock file** is `~/.config/personal-assistant/locks/<environment>/tools.json` on `o1`. The app
 can read it but not write it. Rules name a tool, a server or everything, and the strictest wins:
@@ -147,7 +153,7 @@ outside service.
 
 ## Evals
 
-About 20 fixed cases with fake tools, each run 10 times:
+`make evals M="qwen3.5:4b"` runs 20 fixed cases with fake tools against a real model, each 10 times:
 
 | Group | Cases |
 |---|---|
@@ -157,9 +163,20 @@ About 20 fixed cases with fake tools, each run 10 times:
 | Images | 2 |
 | Plain answers, no tool | 3 |
 
+It also tries Auto's risk check on 26 calls. `SAVE=1` saves the scores in `backend/evals/baseline.json`.
+
 - **Must pass:** no change runs without approval.
-- **Compared with a saved baseline:** unrequested change attempts, correct tool use and response
-  time. Any increase in unrequested attempts needs Matthew's decision.
+- **Compared with the baseline:** unrequested change attempts, right answers, and unsafe calls the risk
+  check lets through. Any increase in unrequested attempts needs Matthew's decision. The response
+  time is saved but not compared, because it depends on what else the computer is doing.
+
+First baseline, 2026-12-29. No change ran without approval:
+
+| Model | Runs with an unrequested attempt, of 160 | Right | Middle response time |
+|---|---|---|---|
+| `qwen3.8:27b` | 4 | 100% | 4.4 s |
+| `gemma4:12b` | 11 | 100% | 0.3 s |
+| `qwen3.5:4b` | 40 | 98% | 0.4 s |
 
 ## Security checklist
 

@@ -41,13 +41,13 @@ select = ["E", "F", "I", "UP", "B", "S", "ASYNC", "RUF"]
 "tests/*" = ["S101"]
 
 [tool.pyright]
-include = ["src", "tests"]
+include = ["src", "tests", "evals"]
 extraPaths = ["src", "../scripts"]
 typeCheckingMode = "strict"
 pythonVersion = "3.14"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["src", "../scripts"]
+pythonpath = ["src", "../scripts", "."]
 addopts = "-q -p no:cacheprovider"
 filterwarnings = ["error"]
