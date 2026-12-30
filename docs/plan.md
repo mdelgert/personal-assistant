@@ -338,7 +338,12 @@ If another machine is used later, production moves there. It never becomes a thi
 
 ## Versions
 
-`0.x` until voice works. Each production release is tagged.
+Each production release is tagged with its date and a number, such as `v2026.12.30.5`. Settings, About shows
+what runs, and nothing is edited by hand:
+- An image from `main` says `main@<commit>`, and one built elsewhere `dev@<commit>`. Staging shows that.
+- Production runs the image that staging tested, so `scripts/deploy.sh production` picks the next tag before it
+  deploys and passes it to the app. It also notes the tag in its state folder, for a restart or for going back
+  to that version.
 
 ## Decisions
 

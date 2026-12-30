@@ -10,7 +10,6 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
 
-from personal_assistant import __version__
 from personal_assistant.agent import create_agent
 from personal_assistant.approvals import Approvals
 from personal_assistant.auth import SESSION_SECONDS, WAIT_SECONDS, Auth, TooManyAttempts
@@ -173,7 +172,7 @@ def create_app(
         return Health(
             status="ok",
             commit=settings.commit,
-            version=__version__,
+            version=settings.version,
             environment=settings.environment,
             sign_in=auth.configured,
         )

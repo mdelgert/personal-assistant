@@ -45,6 +45,7 @@ expect() { # description, command...
 }
 refused() { ! scripts/deploy.sh test "$1"; }
 refused_by_production() { ! scripts/deploy.sh test-production "$1"; }
+shows() { curl -sf localhost:$port/api/health | grep -qF "\"version\":\"$1\""; }
 runs() { curl -sf localhost:$port/api/health | grep -q "\"commit\":\"$1\""; }
 sign_in() {
   curl -sf -o /dev/null -c "$folder/cookies" localhost:$port/api/sign-in \
@@ -54,6 +55,7 @@ still_signed_in() { curl -sf -o /dev/null -b "$folder/cookies" localhost:$port/a
 
 expect "the first version starts" scripts/deploy.sh test good
 expect "sign-in works" sign_in
+expect "it shows the version in the image" shows "$(docker run --rm --network none "$base" printenv PA_VERSION)"
 expect "a new version replaces it" scripts/deploy.sh test better
 expect "the data is still there" still_signed_in
 for bad in crashes wrong-commit open exposed; do
@@ -128,10 +130,14 @@ promote() { scripts/deploy.sh test-production "$1"; }
 stopped_early() { ! promote crashes && [ "$(started)" = "$before" ]; }
 expect "a commit that failed on staging is refused" refused_by_production crashes
 expect "the first production version starts" promote good
+expect "it shows its release" shows release-of-good
 expect "sign-in works there too" sign_in
 expect "the older version still runs beside it" curl -sf localhost:8719/api/health
 expect "a version that passed on staging replaces it" promote better
 expect "production's data is still there" still_signed_in
+expect "it shows the new release" shows release-of-better
+expect "a restart works" scripts/deploy.sh test-production restart
+expect "it still shows its release" shows release-of-better
 expect "it is the same image, not a new build" test \
   "$(cut -d' ' -f1,2 "$states/test/current")" = "$(cut -d' ' -f1,2 "$states/test-production/current")"
 echo "crashes $(docker image inspect -f '{{.Id}}' $PA_TEST_IMAGE:crashes) now" >>"$states/test/passed"

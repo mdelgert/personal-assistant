@@ -23,6 +23,8 @@ class Settings:
     listener: str = ""
     """Who listens until the owner chooses in Settings, such as whisper-small."""
     commit: str = "unknown"
+    version: str = "dev"
+    """The release tag from deploy.sh, else main@ or dev@ and the commit, from the image."""
     model: str = "qwen3.5:4b"
     ollama_url: str = "http://127.0.0.1:11434/v1"
 
@@ -43,6 +45,7 @@ class Settings:
             speech_dir=Path(speech_dir) if speech_dir else None,
             listener=env.get("PA_LISTENER") or cls.listener,
             commit=env.get("PA_COMMIT") or "unknown",
+            version=env.get("PA_RELEASE") or env.get("PA_VERSION") or cls.version,
             model=env.get("PA_MODEL") or cls.model,
             ollama_url=env.get("PA_OLLAMA_URL") or cls.ollama_url,
         )
