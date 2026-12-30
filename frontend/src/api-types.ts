@@ -129,6 +129,14 @@ export type ToolInfo = {
   fingerprint: string;
 };
 
+export type VoiceChoice = {
+  id: string;
+  name: string;
+  kind: string;
+};
+
 export type VoiceState = {
   available: boolean;
+  voices: Array<VoiceChoice>;
+  default: string;
 };

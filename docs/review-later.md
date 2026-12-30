@@ -106,6 +106,7 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Kokoro replaces Supertonic, whose OpenRAIL-M license limits what it may be used for. That doesn't go with the GPL if both are one work | `backend/src/personal_assistant/speech.py` | Revert the PR for #74 |
 | Parakeet still listens by default, although Matthew asked for Whisper: Whisper took 5 to 15 times as long on `o1`, with about as many mistakes. `PA_LISTENER` chooses it | `backend/src/personal_assistant/settings.py` | Set `PA_LISTENER=whisper-small` in the private env file |
 | Left out Pipecat's `whisper` extra, although Matthew listed it. Its CTranslate2 holds Intel MKL and NVIDIA's CUDA runtime, which the license policy refuses. Whisper runs in ONNX Runtime instead | `backend/pyproject.toml` | Add the extra and name `ctranslate2` in the policy |
+| The chosen voice is kept in the browser, not on the server, so each device has its own | `frontend/src/preferences.ts` | Save it like the default model |
 
 ## Restore normal rules after the MVP
 

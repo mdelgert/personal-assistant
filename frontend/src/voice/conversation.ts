@@ -1,4 +1,5 @@
 import type { PipecatClient } from "@pipecat-ai/client-js";
+import { preferences } from "../preferences";
 import { Sound } from "./sound";
 
 export type VoiceState = {
@@ -91,6 +92,8 @@ async function start() {
       },
     });
     const address = new URL(`/api/voice?id=${mine.id}`, location.href);
+    const { voice } = preferences();
+    if (voice) address.searchParams.set("voice", voice);
     address.protocol = address.protocol.replace("http", "ws");
     await mine.client.connect({ wsUrl: address.href });
   } catch (error) {

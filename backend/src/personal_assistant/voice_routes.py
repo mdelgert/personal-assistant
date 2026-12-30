@@ -1,14 +1,17 @@
 """Opens voice conversations. Everything heavy is loaded when the first one starts."""
 
 import asyncio
+import io
+import wave
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from anyio.to_thread import run_sync
-from fastapi import APIRouter, WebSocket
+from fastapi import APIRouter, HTTPException, Response, WebSocket
 from pydantic import BaseModel
 
 from personal_assistant.replies import Replies
+from personal_assistant.voice_names import DEFAULT_VOICE, KINDS, PREVIEW, VOICES
 
 if TYPE_CHECKING:
     from personal_assistant.speech import Speech
@@ -21,8 +24,16 @@ LISTENERS = {"parakeet": "parakeet/encoder-model.int8.onnx"} | {
 }
 
 
+class VoiceChoice(BaseModel):
+    id: str
+    name: str
+    kind: str
+
+
 class VoiceState(BaseModel):
     available: bool
+    voices: list[VoiceChoice]
+    default: str
 
 
 class Voices:
@@ -52,13 +63,13 @@ class Voices:
                 self.speech = await run_sync(load, self.folder, self.listener)
             return self.speech
 
-    async def talk(self, socket: WebSocket, voice_id: str) -> None:
+    async def talk(self, socket: WebSocket, voice_id: str, voice: str) -> None:
         speech = await self.ready()
         from personal_assistant.voice import VoiceSession
 
         # There is one owner, so a new conversation ends the one left open elsewhere.
         await self.stop()
-        self.session = session = VoiceSession(socket, speech, self.replies)
+        self.session = session = VoiceSession(socket, speech, voice, self.replies)
         self.replies.voices[voice_id] = session.conversation
         try:
             await session.run()
@@ -78,20 +89,44 @@ def load(folder: Path, listener: str) -> Speech:
     return LocalSpeech(folder, listener)
 
 
+def as_wav(sound: bytes, rate: int) -> bytes:
+    file = io.BytesIO()
+    with wave.open(file, "wb") as out:
+        out.setnchannels(1)
+        out.setsampwidth(2)
+        out.setframerate(rate)
+        out.writeframes(sound)
+    return file.getvalue()
+
+
 def voice_routes(voices: Voices) -> APIRouter:
     router = APIRouter(prefix="/api")
 
     @router.get("/voice")
     def state() -> VoiceState:  # pyright: ignore[reportUnusedFunction]
-        return VoiceState(available=voices.available)
+        choices = [
+            VoiceChoice(id=voice, name=voice[3:].title(), kind=KINDS[kind])
+            for voice, kind in VOICES.items()
+        ]
+        return VoiceState(available=voices.available, voices=choices, default=DEFAULT_VOICE)
+
+    @router.get("/voice/preview/{voice}")
+    async def preview(voice: str) -> Response:  # pyright: ignore[reportUnusedFunction]
+        if voice not in VOICES or not voices.available:
+            raise HTTPException(404, "There is no such voice")
+        speech = await voices.ready()
+        sound = await run_sync(speech.say, PREVIEW, voice)
+        return Response(as_wav(sound, speech.says_at), media_type="audio/wav")
 
     @router.websocket("/voice")
-    async def talk(socket: WebSocket, id: str) -> None:  # pyright: ignore[reportUnusedFunction]
+    async def talk(  # pyright: ignore[reportUnusedFunction]
+        socket: WebSocket, id: str, voice: str = DEFAULT_VOICE
+    ) -> None:
         """`id` is made up by the page, which sends it along with each chat message."""
-        if not voices.available or id in voices.replies.voices:
+        if not voices.available or id in voices.replies.voices or voice not in VOICES:
             await socket.close(1008)
             return
         await socket.accept()
-        await voices.talk(socket, id)
+        await voices.talk(socket, id, voice)
 
     return router

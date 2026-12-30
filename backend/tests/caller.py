@@ -135,9 +135,9 @@ class Caller:
         assert self.ended.wait(10)
 
 
-def call(client: TestClient) -> tuple[Call, str]:
+def call(client: TestClient, more: str = "") -> tuple[Call, str]:
     voice = str(uuid4())
-    address = f"{SOCKET_URL}?id={voice}"
+    address = f"{SOCKET_URL}?id={voice}{more}"
     connection = client.websocket_connect(address, headers={"origin": BASE_URL})
     app, ended = connection.app, threading.Event()
 

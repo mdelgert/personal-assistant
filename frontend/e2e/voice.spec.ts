@@ -160,9 +160,34 @@ test("it says why voice can't be used", async ({ page }) => {
   await button(page, "Start voice conversation").click();
   await expect(page.getByRole("alert")).toContainText("The browser blocked the microphone.");
 
-  await page.route("**/api/voice", (route) => route.fulfill({ json: { available: false } }));
+  await page.route("**/api/voice", (route) =>
+    route.fulfill({ json: { available: false, voices: [], default: "" } }),
+  );
   await page.reload();
   const start = button(page, "Start voice conversation");
   await expect(start).toHaveAttribute("title", /needs its speech models/);
   await expect(start).toBeDisabled();
+});
+
+test("the voice chosen in Settings is previewed, remembered and used", async ({ page }) => {
+  await page.addInitScript(fakeMicrophone);
+  await open(page);
+  await account(page, "Settings");
+  const picker = page.getByRole("combobox", { name: "Voice" });
+  await expect(picker).toHaveValue("Heart");
+  await picker.fill("emm");
+  await page.getByRole("option", { name: "Emma" }).click();
+  const heard = page.waitForResponse("**/api/voice/preview/bf_emma");
+  await button(page, "Preview").click();
+  expect((await heard).headers()["content-type"]).toBe("audio/wav");
+  await expect(button(page, "Preview")).toBeEnabled();
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  await page.reload();
+  await account(page, "Settings");
+  await expect(picker).toHaveValue("Emma");
+  await page.keyboard.press("Escape");
+  const socket = page.waitForEvent("websocket");
+  await start(page);
+  expect((await socket).url()).toContain("voice=bf_emma");
 });
