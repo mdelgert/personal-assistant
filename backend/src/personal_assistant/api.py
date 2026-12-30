@@ -78,7 +78,7 @@ def create_app(
     database = Database(settings.data_dir / "app.db")
     database.migrate()
     auth = Auth(database, settings.password_hash)
-    models = models or OllamaModels(settings.model, settings.ollama_url)
+    models = models or OllamaModels(settings.model, settings.ollama_url, cloud=settings.cloud)
     approvals = Approvals(database)
     chats = Chats(open_store(settings.data_dir), database, approvals)
     if servers is None:

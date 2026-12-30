@@ -24,7 +24,15 @@ function useModel() {
 
 export function Composer() {
   const { models, model, pick } = useModel();
-  const options = useMemo(() => models.map(({ name }) => ({ id: name, name })), [models]);
+  const options = useMemo(
+    () =>
+      models.map(({ name, cloud }) => ({
+        id: name,
+        name,
+        ...(cloud && { description: "Chats with it leave this computer" }),
+      })),
+    [models],
+  );
 
   return (
     <ComposerPrimitive.Root className="relative w-full">

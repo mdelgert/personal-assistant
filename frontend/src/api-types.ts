@@ -52,6 +52,7 @@ export type ModelInfo = {
   name: string;
   context: number;
   images?: boolean;
+  cloud?: boolean;
 };
 
 export type Rating = "positive" | "negative";

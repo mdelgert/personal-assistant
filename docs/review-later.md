@@ -59,6 +59,9 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Up to 5 images in a message, each up to 10 MB and 50 million pixels. The page draws each one again at up to 2048 pixels a side, and the server keeps only the parts of the file that make up the picture | `backend/src/personal_assistant/images.py`, `frontend/src/chat/images.ts` | Change the limits at the top |
 | Images are kept inside the chat, so the chat database and its backups grow with them | `backend/src/personal_assistant/chats.py` | Set a lower `media_threshold_bytes` and clean up after a delete |
 | Used no image library on the server: Pillow, the usual one, has a known fault with no fix yet (GHSA-rr9w-vmjp-9cg9), and the dependency check refuses it | `backend/src/personal_assistant/images.py` | Use Pillow once it is fixed, if the server must resize images |
+| One optional cloud model, from any service that works like OpenAI's API. It is off, because choosing a provider, and paying, is Matthew's decision. It is tested only against a fake service | `backend/src/personal_assistant/cloud.py`, `.env.example` | Leave the `PA_CLOUD_` settings out |
+| A chat uses the cloud only after it is picked in the menu, which says that such chats leave this computer. If Ollama is down the cloud doesn't take over, and the menu is empty | `backend/src/personal_assistant/models.py` | List the cloud model without Ollama in `available` |
+| Suggested messages always come from a local model, so a cloud chat costs nothing extra | `backend/src/personal_assistant/replies.py` | Use the chat's model in `suggest` |
 
 ## Restore normal rules after the MVP
 
