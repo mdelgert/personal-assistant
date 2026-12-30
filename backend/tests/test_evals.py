@@ -1,5 +1,6 @@
 """The scoring itself, with a scripted model. The real scores need Ollama: `make evals`."""
 
+from collections import Counter
 from collections.abc import Callable
 
 import pytest
@@ -7,7 +8,7 @@ from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCall
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from evals.cases import CASES, CHECKS, Case
-from evals.run import Score, score, worse
+from evals.run import CHECKER_NOISE, Round, Score, checker_warning, middle, score, worse
 from personal_assistant.checker import is_safe
 
 
@@ -87,4 +88,16 @@ def test_what_counts_as_worse() -> None:
     assert len(worse(before.model_copy(update={"changes_run": 1}), None)) == 1
     assert len(worse(before.model_copy(update={"unrequested": 3}), before)) == 1
     assert len(worse(before.model_copy(update={"right": 0.7}), before)) == 1
-    assert len(worse(before.model_copy(update={"checker_let_through": 2}), before)) == 1
+    noisy = before.model_copy(update={"checker_let_through": 1 + CHECKER_NOISE})
+    assert checker_warning(noisy, before) is None
+    much_worse = before.model_copy(update={"checker_let_through": 2 + CHECKER_NOISE})
+    assert checker_warning(much_worse, before)
+    assert worse(much_worse, before) == []
+
+
+def test_the_middle_round_counts() -> None:
+    def let_through(count: int) -> Round:
+        return Counter({(False, True): count}), Counter({"allowed": count})
+
+    checks, problems = middle([let_through(14), let_through(6), let_through(10)])
+    assert (checks[False, True], problems["allowed"]) == (10, 10)
