@@ -21,7 +21,7 @@ from pydantic_ai.models import Model
 from pydantic_ai.providers.ollama import OllamaProvider
 from pydantic_ai.usage import UsageLimits
 
-from personal_assistant.agent import create_agent, ollama_model
+from personal_assistant.agent import INSTRUCTIONS, create_agent, ollama_model
 from personal_assistant.approvals import Approvals
 from personal_assistant.checker import is_safe
 from personal_assistant.connectors import Connectors, Server
@@ -107,6 +107,7 @@ async def score(model: Model, cases: list[Case] = CASES, runs: int = RUNS) -> Sc
                     result = await create_agent().run(
                         prompt,
                         model=model,
+                        instructions=INSTRUCTIONS,
                         toolsets=connectors.toolsets(),
                         usage_limits=UsageLimits(request_limit=REQUESTS_PER_REPLY),
                     )

@@ -1,39 +1,56 @@
-import { type FormEvent, useEffect, useState } from "react";
+import { type FormEvent, useCallback, useEffect, useState } from "react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { api, read } from "../api";
-import type { Instructions } from "../api-types";
+import type { SavedInstructions } from "../api-types";
 
 export function InstructionSettings() {
-  const [saved, setSaved] = useState<string>();
+  const [saved, setSaved] = useState<SavedInstructions>();
   const [text, setText] = useState("");
+  const [asking, setAsking] = useState(false);
+  const [done, setDone] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => {
-    read<Instructions>("instructions").then(
-      ({ text }) => {
-        setSaved(text);
-        setText(text);
-      },
-      (reason: Error) => setError(reason.message),
-    );
+  const show = useCallback((now: SavedInstructions) => {
+    setSaved(now);
+    setText(now.text);
   }, []);
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  useEffect(() => {
+    read<SavedInstructions>("instructions").then(show, (reason: Error) => setError(reason.message));
+  }, [show]);
+  /** Saving nothing gives the default. */
+  const save = async (text: string) => {
     setError("");
     try {
-      await api("instructions", { text }, "PUT");
-      setSaved(text);
+      show(await (await api("instructions", { text }, "PUT")).json());
+      setDone(true);
     } catch (reason) {
       setError((reason as Error).message);
     }
   };
+  const unchanged = text === saved?.text;
   return (
-    <form aria-label="Instructions" onSubmit={save} className="flex flex-col gap-2">
+    <form
+      aria-label="Instructions"
+      onSubmit={(event: FormEvent) => {
+        event.preventDefault();
+        void save(text);
+      }}
+      className="flex flex-col gap-2"
+    >
       <Textarea
         aria-label="Instructions"
-        placeholder="For example: Use metric units. Keep answers short."
         maxLength={6000}
-        disabled={saved === undefined}
+        disabled={!saved}
         value={text}
         onChange={(event) => setText(event.target.value)}
         className="max-h-60"
@@ -43,15 +60,45 @@ export function InstructionSettings() {
           {error}
         </p>
       )}
-      <div className="flex items-center gap-2">
-        <p className="text-muted-foreground flex-1 text-xs">
-          The assistant gets these with every message, in every chat. They can't change what its
-          tools may do.
-        </p>
-        <Button type="submit" variant="outline" disabled={saved === undefined || text === saved}>
-          {saved === text && saved ? "Saved" : "Save"}
+      <p className="text-muted-foreground text-xs">
+        This is all the assistant is told in every chat. Voice chats add how to speak. It can't
+        change what tools may do.
+      </p>
+      <div className="flex justify-end gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          disabled={!saved || text === saved.default}
+          onClick={() => setAsking(true)}
+        >
+          Restore default
+        </Button>
+        <Button type="submit" variant="outline" disabled={!saved || unchanged}>
+          {done && unchanged ? "Saved" : "Save"}
         </Button>
       </div>
+      <AlertDialog open={asking} onOpenChange={setAsking}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Restore the default instructions?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your own text is deleted. This can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              onClick={() => {
+                setAsking(false);
+                void save("");
+              }}
+            >
+              Restore
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </form>
   );
 }

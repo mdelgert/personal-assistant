@@ -21,6 +21,7 @@ from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCall
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 from starlette.websockets import WebSocketDisconnect
 
+from personal_assistant.agent import INSTRUCTIONS
 from personal_assistant.api import create_app
 from personal_assistant.chats import keep_heard
 from personal_assistant.connectors import Server
@@ -286,29 +287,34 @@ def test_only_text_that_was_heard_is_kept() -> None:
     assert [m.parts for m in none if isinstance(m, ModelResponse)] == [before.parts, [call]]
 
 
-def test_the_owners_instructions_come_with_every_message(
+def test_the_owners_instructions_replace_the_default(
     client: TestClient, talker: Talker, visitor: TestClient
 ) -> None:
-    def save(text: str) -> int:
-        return client.put("/api/instructions", json={"text": text}).status_code
+    default = INSTRUCTIONS
 
-    assert save("Use metric units.") == 204
-    assert client.get("/api/instructions").json() == {"text": "Use metric units."}
-    with conversation(client) as caller:
-        caller.say("question")
-        caller.wait(lambda: caller.said)
-        caller.ask(caller.said[0])
-    spoken = str(talker.instructions[0])
-    assert spoken.index("helpful") < spoken.index("Use metric units.") < spoken.index("read aloud")
-    # Without any, only the app's own are left.
-    assert save("  ") == 204
-    with conversation(client) as caller:
-        caller.say("question")
-        caller.wait(lambda: caller.said)
-        caller.ask(caller.said[0])
-    assert "metric" not in str(talker.instructions[1])
-    assert save("x" * 6001) == 422
-    assert client.get("/api/instructions").json() == {"text": ""}
+    def saved(text: str) -> str:
+        shown = client.put("/api/instructions", json={"text": text}).json()
+        assert shown == client.get("/api/instructions").json()
+        assert shown["default"] == default
+        return shown["text"]
+
+    def told() -> str:
+        with conversation(client) as caller:
+            caller.say("question")
+            caller.wait(lambda: caller.said)
+            caller.ask(caller.said[0])
+        return str(talker.instructions[-1])
+
+    assert client.get("/api/instructions").json() == {"text": default, "default": default}
+    assert saved(" Use metric units. ") == "Use metric units."
+    spoken = told()
+    assert "helpful" not in spoken
+    assert spoken.index("Use metric units.") < spoken.index("read aloud")
+    assert saved("  ") == default
+    spoken = told()
+    assert "metric" not in spoken
+    assert spoken.index(default) < spoken.index("read aloud")
+    assert client.put("/api/instructions", json={"text": "x" * 6001}).status_code == 422
     assert visitor.get("/api/instructions").status_code == 401
     assert visitor.put("/api/instructions", json={"text": "x"}).status_code == 401
 

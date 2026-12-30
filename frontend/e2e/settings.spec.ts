@@ -88,19 +88,36 @@ test("a service without encryption can be added, with a warning", async ({ page 
   await expect(settings.getByRole("group", { name: "ollama" })).toHaveCount(0);
 });
 
-test("instructions are saved", async ({ page }) => {
+test("the whole instructions can be edited, and the default restored", async ({ page }) => {
   await page.goto("/");
   await settings(page, "Instructions");
   const form = page.getByRole("form", { name: "Instructions" });
-  await form.getByRole("textbox").fill("Use metric units.");
-  await form.getByRole("button", { name: "Save" }).click();
-  await expect(form.getByRole("button", { name: "Saved" })).toBeDisabled();
+  const box = form.getByRole("textbox");
+  const save = form.getByRole("button", { name: /^Saved?$/ });
+  const restore = form.getByRole("button", { name: "Restore default" });
+  await expect(box).toHaveValue(/helpful[\s\S]*never invent/);
+  const standard = await box.inputValue();
+  await expect(restore).toBeDisabled();
+  await expect(save).toBeDisabled();
+  await box.fill("Use metric units.");
+  await save.click();
+  await expect(save).toHaveText("Saved");
+  await expect(save).toBeDisabled();
   await page.reload();
   await settings(page, "Instructions");
-  await expect(form.getByRole("textbox")).toHaveValue("Use metric units.");
-  await form.getByRole("textbox").fill("");
-  await form.getByRole("button", { name: "Save" }).click();
-  await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(box).toHaveValue("Use metric units.");
+  const sure = page.getByRole("alertdialog", { name: "Restore the default instructions?" });
+  await restore.click();
+  await sure.getByRole("button", { name: "Cancel" }).click();
+  await expect(box).toHaveValue("Use metric units.");
+  await restore.click();
+  await sure.getByRole("button", { name: "Restore" }).click();
+  await expect(box).toHaveValue(standard);
+  await expect(restore).toBeDisabled();
+  // Saving nothing gives the default too.
+  await box.fill("");
+  await save.click();
+  await expect(box).toHaveValue(standard);
 });
 
 test("the gear in the message box opens settings, and saving there sends no message", async ({
@@ -116,7 +133,7 @@ test("the gear in the message box opens settings, and saving there sends no mess
   await expect(form.getByRole("button", { name: "Saved" })).toBeDisabled();
   await form.getByRole("textbox").fill("");
   await form.getByRole("button", { name: "Save" }).click();
-  await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(form.getByRole("textbox")).toHaveValue(/helpful/);
   await page.keyboard.press("Escape");
   await expect(messageBox(page)).toHaveValue("Not sent yet");
   await expect(page.locator('[data-role="user"]')).toHaveCount(0);
