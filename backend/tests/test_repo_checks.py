@@ -1,0 +1,85 @@
+"""The checks that guard the repository must themselves fail when they should."""
+
+import json
+from pathlib import Path
+from typing import Any
+
+import pytest
+from check_offline import find_problems as offline_problems
+from check_pins import (
+    compose_problems,
+    dockerfile_problems,
+    javascript_problems,
+    python_problems,
+    workflow_problems,
+)
+from check_single_pr import blocking
+
+DIGEST = "sha256:" + "a" * 64
+COMMIT = "b" * 40
+
+
+@pytest.mark.parametrize("spec", ["a>=1.0", "a", "a~=1.2", "a==1.*", "a==1.0,<2", "a[x]>1.0"])
+def test_python_ranges_fail(spec: str) -> None:
+    assert python_problems(f'[project]\ndependencies = ["{spec}"]')
+    assert python_problems(f'[dependency-groups]\ndev = ["{spec}"]')
+
+
+def test_exact_python_versions_pass() -> None:
+    assert not python_problems('[project]\ndependencies = ["a==1.0", "b[x,y]==2.1.0rc1"]')
+
+
+@pytest.mark.parametrize("spec", ["^1.0.0", "~1.0.0", "*", "latest", ">=1.0.0", "1.x"])
+def test_javascript_ranges_fail(spec: str) -> None:
+    package = {"packageManager": "pnpm@1.2.3", "dependencies": {"a": spec}}
+    assert javascript_problems(json.dumps(package))
+    package["dependencies"] = {"a": "1.0.0"}
+    assert not javascript_problems(json.dumps(package))
+
+
+@pytest.mark.parametrize("image", ["node", "node:26", "node:latest", f"node:latest@{DIGEST}"])
+def test_unpinned_images_fail(image: str) -> None:
+    assert dockerfile_problems(f"FROM {image} AS x\n")
+    assert dockerfile_problems(f"COPY --from={image} /a /b\n")
+    assert compose_problems(f"services:\n  a:\n    image: {image}\n")
+
+
+def test_pinned_images_and_stages_pass() -> None:
+    assert not dockerfile_problems(
+        f"FROM r.io/a/node:26.1@{DIGEST} AS x\nFROM x\nCOPY --from=x /a /b\n"
+    )
+
+
+@pytest.mark.parametrize("line", ["- uses: actions/checkout@v7", "runs-on: ubuntu-latest"])
+def test_unpinned_workflows_fail(line: str) -> None:
+    assert workflow_problems(f"    {line}\n")
+
+
+def test_pinned_workflows_pass() -> None:
+    assert not workflow_problems(
+        f"  - uses: actions/checkout@{COMMIT} # v7\n  runs-on: ubuntu-24.04\n"
+    )
+
+
+def pr(number: int, login: str = "owner") -> dict[str, Any]:
+    return {"number": number, "title": "t", "author": {"login": login}}
+
+
+def test_only_the_newer_pr_is_blocked() -> None:
+    prs = [pr(4), pr(7)]
+    assert [p["number"] for p in blocking(prs, 7)] == [4]
+    assert not blocking(prs, 4)
+
+
+def test_dependabot_neither_blocks_nor_is_blocked() -> None:
+    prs = [pr(4, "app/dependabot"), pr(7), pr(9, "app/dependabot")]
+    assert not blocking(prs, 7)
+    assert not blocking(prs, 9)
+
+
+def test_page_that_loads_a_remote_file_fails(tmp_path: Path) -> None:
+    page = tmp_path / "index.html"
+    page.write_text('<script src="https://cdn.example.com/a.js"></script>')
+    assert offline_problems(tmp_path)
+    page.write_text('<script src="/a.js"></script>')
+    assert not offline_problems(tmp_path)

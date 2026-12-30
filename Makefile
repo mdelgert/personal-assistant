@@ -1,0 +1,50 @@
+SHELL := /bin/bash
+.SHELLFLAGS := -euo pipefail -c
+.PHONY: help check test-backend test-frontend test-e2e evals audit image smoke dev fmt lock
+
+USER_ARGS := --user $(shell id -u):$(shell id -g) -e HOME=/tmp
+MOUNT_RO := -v $(CURDIR):/work:ro --tmpfs /tmp:exec,mode=1777
+IMAGE ?= personal-assistant:local
+# Offline, read-only source. Pulls or builds the test image only when it changed.
+TEST_RUN = docker run --rm --init --network none $(USER_ARGS) $(MOUNT_RO) $$(scripts/test-image.sh)
+
+help: ## List the targets
+	@grep -hE '^[a-z0-9-]+:.*## ' $(MAKEFILE_LIST) | sed -E 's/:.*## /\t/' | expand -t 16
+
+check: ## Everything fast: pins, lockfiles, secrets, lint, types, tests, build
+	$(TEST_RUN) scripts/check.sh
+
+test-backend: ## Backend tests, for example T=tests/test_health.py
+	$(TEST_RUN) bash -c 'cd backend && pytest $(T)'
+
+test-frontend: ## Front-end tests, for example T=src/App
+	$(TEST_RUN) bash -c 'cd frontend && vitest run --configLoader native $(T)'
+
+test-e2e: ## Browser tests, for example T=smoke
+	docker run --rm --init --ipc=host --network none $(USER_ARGS) $(MOUNT_RO) $$(scripts/test-image.sh) \
+	  bash -c 'cd frontend && vite build --configLoader native && playwright test $(T)'
+
+evals: ## Fixed prompts against real models (arrives in M1b)
+	@echo "make evals is not built yet: it arrives in milestone M1b." >&2; exit 1
+
+audit: ## Known vulnerabilities in locked dependencies (needs the network)
+	docker run --rm --init $(USER_ARGS) $(MOUNT_RO) $$(scripts/test-image.sh) scripts/audit.sh
+
+image: ## Build the production image
+	docker build --build-arg COMMIT=$$(git rev-parse HEAD) -t $(IMAGE) .
+
+smoke: ## Start the production image with no network and check it
+	scripts/smoke.sh $(IMAGE)
+
+dev: ## Throwaway development run on this computer: http://127.0.0.1:5173
+	docker run --rm --init -it --network host $(USER_ARGS) $(MOUNT_RO) $$(scripts/test-image.sh) \
+	  bash -c 'uvicorn personal_assistant.api:app --port 8720 --reload --reload-dir backend/src & cd frontend && exec vite --configLoader native'
+
+fmt: ## Format and fix lint
+	docker run --rm --init --network none $(USER_ARGS) -v $(CURDIR):/work $$(scripts/test-image.sh) \
+	  bash -c 'cd backend; ruff format . ../scripts; ruff check --fix . ../scripts; cd ../frontend && biome check --write .'
+
+lock: ## Update both lockfiles after editing exact versions
+	docker build -q --target tools -t personal-assistant-tools -f docker/test.Dockerfile .
+	docker run --rm --init $(USER_ARGS) -v $(CURDIR):/work personal-assistant-tools \
+	  bash -c 'cd backend && uv lock && cd ../frontend && pnpm install --lockfile-only --store-dir /tmp/store'

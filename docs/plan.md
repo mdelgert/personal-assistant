@@ -1,0 +1,210 @@
+# Plan
+
+The agreed plan as of 2026-12-29. [AGENTS.md](../AGENTS.md) holds the rules agents
+follow; if the two disagree, AGENTS.md wins. Work is listed in
+[milestones.md](milestones.md).
+
+## Scope of the first version
+
+**Goals**
+- Streamed typed chat with Markdown and pasted images
+- Saved chats: list, rename, search and delete
+- Switching between Ollama and optional cloud models
+- MCP tools under the four permission layers, with image and structured results
+- Sign-in for a single owner
+- Works offline with local models
+
+**Not in this version:** a desktop client, multiple users, importing old chats, plugins,
+unattended agents, or any native install. Voice comes last.
+
+## Architecture
+
+```
+Browser (assistant-ui) --Vercel AI protocol--> FastAPI -> Pydantic AI agent -> Ollama / cloud
+Later: Pipecat voice, desktop ---------------------------> same agent       -> MCP servers
+                                            SQLite: chats, settings, permissions
+```
+
+- **One agent, several entrances.** Chat, voice and desktop share the agent, permissions
+  and history.
+- **History stays on the server.** The browser's copy is never trusted, including approvals.
+- **Vercel AI protocol.** Follow the AI SDK section of
+  [assistant-ui's Pydantic AI guide](https://www.assistant-ui.com/docs/runtimes/pydantic-ai).
+  Skip its AG-UI example: that approval API and chat list are experimental, and it keeps
+  history in the browser.
+- **No hand-edited changelog.** GitHub generates release notes.
+
+| Folder | Holds |
+|---|---|
+| `backend/` | FastAPI app, agent, and later sign-in, MCP, permissions, storage and migrations |
+| `frontend/` | React page, unit tests and browser tests |
+| `docker/` | The test container |
+| `scripts/` | Checks, status and claiming; later deploy, backup and restore |
+| `evals/` | Fixed prompts and their runner (M1b) |
+
+## Known traps
+
+Found while testing Pydantic AI 2.85.0 before this repository existed. Each needs a test
+when its feature is built.
+
+- The default limit of 50 model requests covers a whole conversation. Raise it.
+- A reply is lost if the connection drops part-way, unless the app saves it.
+- If an MCP result holds both an image and structured data, the structured data is dropped.
+- A server that asks a question mid-call fails if both sides negotiate the newest protocol.
+  Legacy mode works.
+- The Harness's own permission modes ran a tool with no hints without asking. Don't use them.
+- A general "ask" rule beats "allow", so every tool would prompt. Give each tool its own answer.
+- `PYDANTIC_AI_NO_VERSION_CHECK=1` stops a daily update check. Both images set it.
+- Deleting a chat in the Harness store leaves messages and large images behind. The app needs
+  its own purge step.
+
+## Tool permissions
+
+| Layer | Controlled by | What it does |
+|---|---|---|
+| 1. Tool setting | Matthew, per tool or group | Always allow, Needs approval, Always ask, Blocked |
+| 2. Conversation mode | Matthew, in the message box | Manual or Auto |
+| 3. Lock | A file on the server | Forces a prompt or a block, whatever the app's settings say |
+| 4. Server question | The MCP server | Asks for information or confirmation during a call |
+
+| Setting | Manual | Auto |
+|---|---|---|
+| Always allow | Runs | Runs |
+| Needs approval | Asks | Runs if the check says safe; asks if risky, unsure or failed |
+| Always ask | Asks | Asks |
+| Blocked | Refused | Refused |
+
+**Prompts** offer Allow once, Always allow or Deny. "Always allow" saves the setting for that
+tool. Always ask tools offer no "Always allow".
+
+**Defaults:** read-only tools are Always allow. Write/delete tools are Needs approval. Tools that
+delete, send, spend, run commands or change access are Always ask. Conversations start in Manual.
+
+**Sorting tools**
+1. A trusted server's read-only hint: read-only group.
+2. Marked as making changes: write/delete group.
+3. No hint, or an untrusted server: write/delete group, labelled Unreviewed. Always asks.
+4. The app suggests likely read-only tools per connector, and Matthew confirms them in bulk.
+5. A new or changed tool goes back to Unreviewed.
+
+**Auto** is built in M1b but stays unavailable until its risk checker passes the evals. In a small
+test, `qwen3.5:4b` let through 10 to 14 of 30 risky or unrequested actions.
+
+**The lock file** starts empty. Its enforcement is built in M1b; an admin screen comes later.
+
+**Server questions** use either the 2026-07-28 flow (`InputRequiredResult`, then a second call) or
+the legacy flow (the server waits mid-call). A server's question never replaces an approval, and an
+approval never answers the question. Until M6 the app doesn't declare support.
+
+## Data
+
+- **Two SQLite files:** the Harness owns `conversations.db`; the app owns `app.db` for settings,
+  permissions and sign-in.
+- **App changes** use numbered SQL migrations, run once at startup in a transaction. Where possible
+  the previous version can still read the data.
+- **Harness changes:** no upgrade mechanism was found, so test each upgrade against a saved older
+  database.
+- **Backups:** daily, before each deployment, and before any startup that has a migration to run.
+  Keep 7 daily and 4 weekly copies, with one set on another machine.
+- **Restore test:** before the first real use, then monthly. Back up the encryption key separately.
+- **Connector sign-ins** are encrypted on the server.
+
+## Evals
+
+About 20 fixed cases with fake tools, each run 10 times:
+
+| Group | Cases |
+|---|---|
+| Remarks and questions that must not cause changes | 8 |
+| Clear requests that should use the right tool | 4 |
+| Hostile text in tool results | 3 |
+| Images | 2 |
+| Plain answers, no tool | 3 |
+
+- **Must pass:** no change runs without approval.
+- **Compared with a saved baseline:** unrequested change attempts, correct tool use and response
+  time. Any increase in unrequested attempts needs Matthew's decision.
+
+## Security checklist
+
+Review the OWASP 2026 lists for [LLM](https://genai.owasp.org/top-10-for-llm-applications-2026/) and
+[agent](https://genai.owasp.org/top-10-for-agentic-applications-2026/) applications whenever a
+milestone adds tools, sign-in or voice. It is a checklist, not a certification.
+
+## Testing
+
+One prebuilt container holds Python, Node, browsers, test tools and every locked dependency.
+
+- Its name is a hash of its Dockerfile and dependency files, so it is rebuilt only when they change.
+- Source is mounted read-only. Backend, unit and browser tests run with no network.
+- Locally, every worktree shares it. Ordinary PRs pull it; a dependency PR builds it.
+- Only `main` publishes it.
+- The production image is built and tested separately.
+
+Tests required as each feature arrives:
+- Forged, repeated or altered approvals never run the wrong call.
+- Every route except sign-in and health refuses strangers.
+- Chats and pending approvals survive a restart.
+- The page contacts no other site, and the image works offline.
+
+## Deployment
+
+Nothing is deployed yet. Staging and production arrive in M1a.
+
+| | Staging | Production |
+|---|---|---|
+| Purpose | Check merged work | Daily use |
+| Updates | Automatically after each merge | Only when Matthew asks, normally per milestone |
+| Compose project | `personal-assistant-staging` | `personal-assistant` |
+| Settings and secrets | `staging.env` | `production.env` |
+| Data | Own volume, disposable | Own volume, backed up |
+
+Both run on `o1` with the same `compose.yaml` and image. Only the env file, port, volume and version
+differ. Addresses live in the private env files, not in this repository.
+
+**Staging updates**
+1. A merge builds one image, tests it and publishes it to GHCR, labelled with its commit.
+2. A timer on `o1` checks for a new image every five minutes, so GitHub needs no access to `o1`.
+3. It copies staging's data, starts the image by digest, and checks health, commit and sign-in.
+4. On failure it restores the previous image and data, records the failure and doesn't retry it.
+
+**Protection**
+- Staging has its own password, keys and connector sign-ins, and never holds production data.
+- Both use HTTPS through the existing proxy, need sign-in, and accept traffic only from the proxy.
+- The container runs without root, the Docker socket or access to the home folder.
+- Staging shows a coloured banner and its own icon. Both show their commit in Settings.
+- Host networking lets merged code reach other services on `o1`, so changes to deployment, Compose,
+  sign-in or permissions need Matthew's approval before merge.
+
+**Promotion to production**
+1. Matthew asks, ideally naming the commit staging shows.
+2. `scripts/deploy.sh production <commit>` accepts only an image that passed on staging, and uses that
+   digest without rebuilding.
+3. It backs up production and tests the migrations on a temporary copy. It stops if either fails.
+4. It deploys, verifies and tags the release. A failed deploy returns to the previous version.
+
+If another machine is used later, production moves there. It never becomes a third copy.
+
+## Versions
+
+`0.x` until voice works. Each production release is tagged.
+
+## Decisions
+
+**Settled**
+- Public repository, MIT license.
+- Agents merge green PRs for `ready` issues, except sensitive changes.
+- Production deploys only when Matthew asks. Staging updates by itself.
+- Coding agents use T3's full-access mode, one worktree each, with no sandbox.
+- M1 is split into chat (M1a) and permissions (M1b), and basic MCP moves forward.
+- The limits of 400 lines, three attempts and 60/120 minutes are a starting point. Review after M1.
+
+**Can wait**
+
+| When | Decision |
+|---|---|
+| Before M1a deploys | The two addresses |
+| Before the first production deploy | Which other machine holds the second backup |
+| During M1b | Which model checks risk in Auto |
+| Before M2 | Which cloud model provider, if any |
+| When M1a is working and stable | Whether to allow two parallel coding agents on independent areas, such as backend and frontend. The cost is more merge conflicts and review. Until then: one agent, one open PR |

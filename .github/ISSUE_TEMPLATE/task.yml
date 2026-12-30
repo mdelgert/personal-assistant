@@ -1,0 +1,24 @@
+name: Task
+description: One change that fits in one pull request
+body:
+  - type: textarea
+    id: goal
+    attributes: { label: Goal }
+    validations: { required: true }
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance test
+      description: What must be true when this is done, and how it is checked.
+    validations: { required: true }
+  - type: textarea
+    id: out-of-scope
+    attributes: { label: Out of scope }
+    validations: { required: true }
+  - type: dropdown
+    id: sensitive
+    attributes:
+      label: Sensitive change?
+      description: Sign-in, permissions, stored data, secrets, GitHub settings, CI, agent rules, deployment, new runtime dependencies or a major upgrade.
+      options: ["No", "Yes, Matthew approves before merge"]
+    validations: { required: true }

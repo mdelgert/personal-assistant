@@ -1,0 +1,6 @@
+# New releases wait a week (minutes). For an urgent security fix, add the package
+# to minimumReleaseAgeExclude in the same PR.
+minimumReleaseAge: 10080
+savePrefix: ""
+engineStrict: true
+strictPeerDependencies: true

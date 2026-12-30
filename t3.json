@@ -1,0 +1,20 @@
+{
+  "$schema": "https://t3.codes/schema/t3.json",
+  "defaultThreadEnvMode": "worktree",
+  "scripts": [
+    {
+      "name": "Prepare test container",
+      "command": "scripts/test-image.sh",
+      "icon": "configure",
+      "runOnWorktreeCreate": true
+    },
+    { "name": "Check", "command": "make check", "icon": "test" },
+    {
+      "name": "Dev",
+      "command": "make dev",
+      "icon": "play",
+      "previewUrl": "http://127.0.0.1:5173",
+      "stopOnSettle": true
+    }
+  ]
+}
