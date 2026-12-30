@@ -10,7 +10,7 @@ image=${PA_IMAGE:-ghcr.io/mdelgert/personal-assistant:latest}
 scripts=https://raw.githubusercontent.com/mdelgert/personal-assistant/main/scripts
 # What a new container takes over from the one it replaces.
 options=(UVICORN_PORT PA_MODEL PA_OLLAMA_URL PA_LISTENER PA_PASSWORD_HASH)
-yes=0 open=1 voice=1
+yes=0 open=1 voice=1 gpu=
 
 usage() {
   cat <<'USAGE'
@@ -18,6 +18,7 @@ get-docker.sh [install|stop|start|uninstall] [options]
   --port N        the port, 8710 at first
   --model NAME    a model in Ollama, qwen3.5:4b at first
   --ollama URL    Ollama somewhere else, such as http://192.168.1.5:11434/v1
+  --gpu           let Whisper listen on an NVIDIA GPU, about 3 GB more. --no-gpu turns it off
   --no-voice      don't download the speech models, about 1 GB
   --no-open       don't open the page
   --yes           answer yes to every question, except deleting chats
@@ -75,6 +76,20 @@ ensure_docker() {
 Whoever is in that group can do anything on this computer."
 }
 
+can_use_gpu() {
+  if ! nvidia-smi -L >/dev/null 2>&1; then
+    echo "Note: no working NVIDIA GPU was found here, so speech runs on the processor."
+  elif ! grep -q "nvidia\.com/gpu" <<<"$(docker info 2>/dev/null)"; then
+    echo "Note: Docker can't use the GPU yet, so speech runs on the processor. Install the NVIDIA Container
+  Toolkit: https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html
+  Then run: sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml
+  and run this again."
+  else
+    return 0
+  fi
+  return 1
+}
+
 # The app also starts without a model, so nothing here stops the installation.
 ensure_model() {
   local model=$1 url=${2%/v1}
@@ -116,14 +131,26 @@ install() {
     [[ -z $value ]] || export "$option=$value"
   done
   export UVICORN_PORT=${UVICORN_PORT:-8710}
-  local speech=${XDG_DATA_HOME:-$HOME/.local/share}/personal-assistant/speech
+  local files=${XDG_DATA_HOME:-$HOME/.local/share}/personal-assistant
+  local speech=$files/speech more=()
+  [[ -n $gpu ]] || gpu=$(docker inspect -f '{{index .Config.Labels "personal-assistant.gpu"}}' "$name" 2>/dev/null || true)
+  if ((gpu)) && ! can_use_gpu; then gpu=0; fi
   local arguments=(--name "$name" --network host --restart unless-stopped -v "$name-data:/data")
+  if ((gpu)); then
+    image=${PA_IMAGE:-${image%:*}:gpu}
+    arguments+=(--device nvidia.com/gpu=all)
+  fi
 
   ensure_model "${PA_MODEL:-qwen3.5:4b}" "${PA_OLLAMA_URL:-http://127.0.0.1:11434/v1}"
   if ((voice)) && confirm "Download the speech models, about 1 GB, or check those that are here?"; then
-    local script whisper=${PA_LISTENER:-}
+    local script
+    [[ -z ${PA_LISTENER:-} ]] || more+=("$PA_LISTENER")
+    if ((gpu)); then
+      # The same models in the GPU's format. Parakeet has none.
+      [[ ${PA_LISTENER:-} == whisper-* ]] && more+=("faster-$PA_LISTENER") || more+=(faster-whisper-large-v3-turbo)
+    fi
     script=$(mktemp)
-    curl -fsSL "$scripts/get-speech-models.sh" -o "$script" && bash "$script" "$speech" "${whisper#parakeet}" ||
+    curl -fsSL "$scripts/get-speech-models.sh" -o "$script" && bash "$script" "$speech" "${more[@]}" ||
       echo "Note: the speech models didn't download, so voice may be off."
     rm -f "$script"
   fi
@@ -189,6 +216,8 @@ main() {
       --port) export UVICORN_PORT=${2:?--port needs a number}; shift ;;
       --model) export PA_MODEL=${2:?--model needs a name}; shift ;;
       --ollama) export PA_OLLAMA_URL=${2:?--ollama needs an address}; shift ;;
+      --gpu) gpu=1 ;;
+      --no-gpu) gpu=0 ;;
       --no-voice) voice=0 ;;
       --no-open) open=0 ;;
       --yes) yes=1 ;;

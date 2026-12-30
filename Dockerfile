@@ -15,7 +15,9 @@ WORKDIR /app
 LABEL org.opencontainers.image.source=https://github.com/mdelgert/personal-assistant \
       org.opencontainers.image.licenses="GPL-3.0-only AND LicenseRef-Third-Party-Notices"
 COPY backend/pyproject.toml backend/uv.lock ./
-RUN UV_PYTHON_DOWNLOADS=never uv sync --locked --no-dev --no-cache --compile-bytecode \
+# GPU=1 adds faster-whisper and NVIDIA's libraries, for the image with the tag gpu.
+ARG GPU=
+RUN UV_PYTHON_DOWNLOADS=never uv sync --locked --no-dev ${GPU:+--group gpu} --no-cache --compile-bytecode \
     && rm /usr/local/bin/uv \
     && useradd --uid 10001 --no-create-home app
 COPY backend/src ./src
@@ -36,6 +38,7 @@ RUN SYFT_CHECK_FOR_APP_UPDATE=false syft scan dir:/ --source-name personal-assis
     && /app/.venv/bin/python /build/scripts/licenses.py notices /build/licenses.json /build/notices.txt
 
 FROM app
+LABEL personal-assistant.gpu=$GPU
 COPY --from=licenses /build/sbom.spdx.json ./
 COPY --from=licenses /build/notices.txt ./THIRD_PARTY_NOTICES.txt
 COPY --from=licenses /build/notices.txt ./static/third-party-notices.txt
@@ -50,6 +53,8 @@ ENV PATH=/app/.venv/bin:$PATH \
     UVICORN_HOST=127.0.0.1 \
     UVICORN_PORT=8710 \
     PA_DATA_DIR=/data \
+    LD_LIBRARY_PATH=/app/.venv/lib/python3.14/site-packages/nvidia/cublas/lib:/app/.venv/lib/python3.14/site-packages/nvidia/cudnn/lib \
+    CUDA_CACHE_PATH=/data/gpu-cache \
     PA_COMMIT=$COMMIT
 USER 10001
 # Run with host networking, not -p: see Networking in docs/plan.md. The app listens on

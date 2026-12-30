@@ -16,6 +16,14 @@ if [ "$state" != healthy ]; then
   echo "FAIL: container is $state" >&2
   exit 1
 fi
+if [ "$(docker image inspect -f '{{index .Config.Labels "personal-assistant.gpu"}}' "$image")" = 1 ]; then
+  docker exec "$id" python -c '
+import ctypes, faster_whisper
+for name in ("libcublas.so.12", "libcudnn.so.9"): ctypes.CDLL(name)
+notices = open("/app/THIRD_PARTY_NOTICES.txt").read()
+assert "The GPL does not cover these files" in notices and "\nnvidia-cublas-cu12 " in notices, "incomplete notices"
+print("ok its GPU libraries load")'
+fi
 docker exec "$id" python -c '
 import json, os, urllib.request
 get = lambda path: urllib.request.urlopen("http://127.0.0.1:8711" + path, timeout=5).read().decode()

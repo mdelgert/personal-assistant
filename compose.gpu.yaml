@@ -1,0 +1,5 @@
+# Added by scripts/deploy.sh for the image with the tag -gpu. See docs/VOICE.md.
+services:
+  app:
+    devices:
+      - nvidia.com/gpu=all # needs the NVIDIA Container Toolkit's CDI spec

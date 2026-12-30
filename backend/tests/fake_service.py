@@ -1,6 +1,8 @@
 """Ollama and model services, by address, for httpx2.MockTransport."""
 
 import json
+import time
+from collections.abc import Iterator
 from typing import Any
 
 import httpx2
@@ -60,6 +62,18 @@ def anthropic_stream(text: str) -> str:
     return "".join(f"event: {each['type']}\ndata: {json.dumps(each)}\n\n" for each in events)
 
 
+SMALL_MODEL = b"model " * 1000
+
+
+class SlowModel(httpx2.SyncByteStream):
+    """Takes long enough to see how far it is."""
+
+    def __iter__(self) -> Iterator[bytes]:
+        for piece in range(3):
+            time.sleep(0.7)
+            yield SMALL_MODEL[piece * 2000 : (piece + 1) * 2000]
+
+
 class Service:
     def __init__(self) -> None:
         self.status = 200
@@ -74,6 +88,8 @@ class Service:
                 raise httpx2.ConnectError("Nobody there")
             models = [LOCAL] if request.url.path == "/api/tags" else []
             return httpx2.Response(200, json={"models": models})
+        if request.url.host == "huggingface.co":
+            return httpx2.Response(200, stream=SlowModel())
         if request.url.host == "down.example":
             raise httpx2.ConnectError(f"No route for {KEY}")
         sent = request.headers.get("x-api-key") or request.headers.get("authorization", "")

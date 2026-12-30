@@ -28,6 +28,7 @@ from pipecat.frames.frames import (
     TranscriptionFrame,
     TTSAudioRawFrame,
     TTSSpeakFrame,
+    UserStartedSpeakingFrame,
     UserStoppedSpeakingFrame,
 )
 from pipecat.pipeline.pipeline import Pipeline
@@ -146,6 +147,8 @@ class Conversation(FrameProcessor):
         super().__init__()
         self.replies = replies
         self.words: list[str] = []
+        self.listening = False
+        """Whether the owner's turn goes on, so more words may come."""
         self.speaking: Speaking | None = None
 
     async def tell_page(self, **message: Any) -> None:
@@ -156,6 +159,11 @@ class Conversation(FrameProcessor):
         match frame:
             case TranscriptionFrame():
                 self.words.append(frame.text)
+                # The end of the turn waits for a slow listener, and can then overtake its words.
+                if not self.listening:
+                    await self.pass_on()
+            case UserStartedSpeakingFrame():
+                self.listening = True
             case InterruptionFrame():
                 await self.push_frame(frame, direction)
                 await self.cut_off()
@@ -164,12 +172,17 @@ class Conversation(FrameProcessor):
                 # The reply goes on, and stays whole: the owner reads the rest.
                 self.speaking = None
                 await self.broadcast_interruption()
-            case UserStoppedSpeakingFrame() if self.words:
-                text, self.words = " ".join(self.words), []
-                await self.tell_page(type="said", text=text)
+            case UserStoppedSpeakingFrame():
+                self.listening = False
+                await self.pass_on()
             case _:
                 pass
         await self.push_frame(frame, direction)
+
+    async def pass_on(self) -> None:
+        if self.words:
+            text, self.words = " ".join(self.words), []
+            await self.tell_page(type="said", text=text)
 
     async def cut_off(self) -> None:
         """The owner spoke over the reply. Stop it, and keep only what they heard."""

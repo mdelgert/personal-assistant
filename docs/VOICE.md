@@ -1,0 +1,66 @@
+# Who listens
+
+Three engines can turn speech into text. This compares them, so that the choice can be made again later.
+Kokoro speaks in every case.
+
+| Engine | Models | Runs on | Here |
+|---|---|---|---|
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper), on [CTranslate2](https://opennmt.net/CTranslate2/) | Whisper base, small, large-v3-turbo | NVIDIA GPU | **Whisper large-v3-turbo is the default with a GPU** |
+| [onnx-asr](https://istupakov.github.io/onnx-asr/), on [ONNX Runtime](https://onnxruntime.ai/docs/) | The same Whisper models | CPU | Whisper without a GPU |
+| The same | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | CPU | **The default without a GPU** |
+
+**Settings**, **Voice** has two menus: **Listens with** and **Runs on**. A model that is missing is downloaded
+first. A change counts from the next voice chat, without a restart.
+
+- **One model at a time.** It is loaded when a voice chat starts, and the one from before is unloaded first.
+- **The CPU takes over** if there is no GPU, or if the model doesn't start on it or it runs out of memory. The CPU
+  runs the same model, slower. Settings shows what is loaded and why, and the log says so too.
+- **No other model takes over.** Whisper never becomes Parakeet, or the other way around.
+
+## Turn on the GPU
+
+It needs an NVIDIA GPU and the
+[NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html).
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mdelgert/personal-assistant/main/scripts/get-docker.sh | bash -s -- --gpu
+```
+
+This uses the image with the tag `gpu`, and also downloads Whisper large-v3-turbo, 1.6 GB. The installer
+remembers it, and `--no-gpu` goes back. [By hand](DOCKER.md#an-nvidia-gpu) works too.
+
+`docker info` should list `nvidia.com/gpu`. If it doesn't, run
+`sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml`.
+
+There are two images from one `Dockerfile` and one lockfile. `GPU=1` adds faster-whisper and NVIDIA's
+libraries, the group `gpu` in `backend/pyproject.toml`:
+
+| Tag | Download | On the disk |
+|---|---|---|
+| `latest` | 0.2 GB | 0.6 GB |
+| `gpu` | 1.7 GB | 3.0 GB |
+
+`scripts/deploy.sh` takes the one with `-gpu` after the commit if Docker offers an NVIDIA GPU.
+
+## Measured
+
+On 2026-12-30, on `o1`: RTX 5080 with 16 GB, Ryzen 9 9900X. The time is from the end of a recording to its text,
+for 2.4 and 10.6 seconds of speech. All of them understood both recordings.
+
+| Engine and model | 2.4 s | 10.6 s | GPU memory |
+|---|---|---|---|
+| **faster-whisper, large-v3-turbo, GPU** (int8_float16) | 0.07 s | 0.2 to 0.3 s | 1.1 to 1.4 GB |
+| faster-whisper, large-v3-turbo, GPU (float16) | 0.08 s | | 2.2 GB |
+| faster-whisper, small, GPU | 0.04 s | | 0.6 GB |
+| faster-whisper, base, GPU | 0.02 s | | |
+| faster-whisper, large-v3-turbo, CPU (int8) | 2.1 s | 3.2 s | none |
+| **Parakeet, CPU** (int8) | 0.07 s | 0.18 s | none |
+| ONNX Runtime, Whisper large-v3-turbo, CPU (int8) | 1.7 s | 1.7 s | none |
+| ONNX Runtime, Whisper large-v3-turbo, GPU (fp16), not built in | 0.05 s | 0.05 s | about 4 GB |
+| ONNX Runtime, Parakeet, GPU (fp16), not built in | 0.01 to 0.25 s | | about 3.3 GB |
+
+- ONNX Runtime was a little faster on the GPU, but needed about three times the memory, and failed with 3.5 GB
+  free. Ollama's model needs that room.
+- Switching from the GPU to the CPU frees the model. About 260 MB stays for NVIDIA's driver until the app restarts.
+- The very first start on a GPU takes about 10 seconds longer, while the driver prepares its programs. They are kept
+  in the data volume.

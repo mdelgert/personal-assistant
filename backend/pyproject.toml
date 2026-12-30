@@ -31,6 +31,13 @@ dev = [
     "pytest==9.2.0",
     "ruff==0.17.8",
 ]
+# Whisper on an NVIDIA GPU. It isn't in the image: see gpu.py.
+gpu = [
+    "ctranslate2==4.9.4",
+    "faster-whisper==1.2.1",
+    "nvidia-cublas-cu12==12.9.3.13",
+    "nvidia-cudnn-cu12==9.29.0.40",
+]
 
 [tool.uv]
 # The app runs from src through PYTHONPATH, so it needs no build backend.

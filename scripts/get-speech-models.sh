@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
 # Download the speech models once, about 1 GB. Voice stays off without them.
-#   scripts/get-speech-models.sh [folder] [whisper-base|whisper-small|whisper-large-v3-turbo]
+#   scripts/get-speech-models.sh [folder] [more models from the list below...]
 # Kokoro speaks: Kokoro-82M v1.0 by hexgrad, Apache-2.0, converted by thewh1teagle.
 # Parakeet listens: Parakeet TDT 0.6B v3 by NVIDIA, CC-BY-4.0, converted by istupakov.
-# Whisper can listen instead: by OpenAI, MIT, converted by onnx-community. Name one to add it, then
-# set PA_LISTENER to the same name.
+# Whisper can listen instead: by OpenAI, MIT, converted by onnx-community, and for the GPU by Systran
+# and Mobius Labs. Settings, Voice downloads one when it is chosen, so naming one here is optional.
 set -euo pipefail
 folder=${1:-${XDG_DATA_HOME:-$HOME/.local/share}/personal-assistant/speech}
-whisper=${2:-}
+shift || true
 hugging=https://huggingface.co
 declare -A source=(
   [kokoro]=https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0
@@ -15,13 +15,18 @@ declare -A source=(
   [whisper-base]=$hugging/onnx-community/whisper-base/resolve/27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c
   [whisper-small]=$hugging/onnx-community/whisper-small/resolve/36050c46d777d46dc4b5f43f6d90574fc38f8732
   [whisper-large-v3-turbo]=$hugging/onnx-community/whisper-large-v3-turbo/resolve/20ccdf3fb3c2a33b7f66a4da0ce50b4b1c2db0c0
+  [faster-whisper-base]=$hugging/Systran/faster-whisper-base/resolve/ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66
+  [faster-whisper-small]=$hugging/Systran/faster-whisper-small/resolve/536b0662742c02347bc0e980a01041f333bce120
+  [faster-whisper-large-v3-turbo]=$hugging/mobiuslabsgmbh/faster-whisper-large-v3-turbo/resolve/0a363e9161cbc7ed1431c9597a8ceaf0c4f78fcf
 )
-[ -z "$whisper" ] || [ -n "${source[$whisper]:-}" ] || { echo "Unknown model: $whisper" >&2; exit 2; }
+for model in "$@"; do
+  [ -n "${source[$model]:-}" ] || { echo "Unknown model: $model" >&2; exit 2; }
+done
 mkdir -p "$folder"
 cd "$folder"
 while read -r sum file; do
   model=${file%%/*}
-  case $model in kokoro | parakeet | "$whisper") ;; *) continue ;; esac
+  [[ " kokoro parakeet $* " == *" $model "* ]] || continue
   echo "$sum  $file" | sha256sum --check --status 2>/dev/null && continue
   mkdir -p "$(dirname "$file")"
   echo "Downloading $file"
@@ -51,6 +56,19 @@ ec07c3cbb64172c39791e26ee870a65ac22b458c36722bfe2776b3dbf741e0c9  whisper-small/
 e44c0d5cfcc6ad283011602a738fa28dfa1ad7f7540c9503205479072a9cc1ef  whisper-large-v3-turbo/onnx/encoder_model_int8.onnx
 e2aa043ef015641d363d8288e7c241c85e36a5c761fb303598e0710233344387  whisper-large-v3-turbo/vocab.json
 3c51f66c4c21f9e126970078f11ae77a78c74aee8df606ee9daba86e467108e0  whisper-large-v3-turbo/added_tokens.json
+56a6d8110d311f19c8f0471e562832c7527f146b567275bfca59fcf7c184da9a  faster-whisper-base/config.json
+d01c3014881c9c6f3133c182f3d2887eb6ca1c789a7538c5c007196857a0a6a9  faster-whisper-base/model.bin
+fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab  faster-whisper-base/tokenizer.json
+34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913  faster-whisper-base/vocabulary.txt
+b55496ac7940a7ae47d2c01eab40edfd8701feec1229d9cce3b40014383fb828  faster-whisper-small/config.json
+3e305921506d8872816023e4c273e75d2419fb89b24da97b4fe7bce14170d671  faster-whisper-small/model.bin
+fb7b63191e9bb045082c79fd742a3106a12c99513ab30df4a0d47fa6cb6fd0ab  faster-whisper-small/tokenizer.json
+34ce3fe1c5041027b3f8d42912270993f986dbc4bb34cf27f951e34a1e453913  faster-whisper-small/vocabulary.txt
+b0253ea6c0d3bea6b1e19e91a02acfd3b53f4467362efcb5a3e6b16c9b3a9b7e  faster-whisper-large-v3-turbo/config.json
+e76620f83d5f5b69efd3d87e3dc180c1bd21df9fbebacfd4335e5e1efcc018da  faster-whisper-large-v3-turbo/model.bin
+7ccc62c6f2765af1f3b46c00c9b5894426835a05021c8b9c01eecb6dfb542711  faster-whisper-large-v3-turbo/preprocessor_config.json
+297b13372ac43916285644fb9687add3cc62ee2a1adb60da3dc25cc94c1871fd  faster-whisper-large-v3-turbo/tokenizer.json
+c69260f2ab26d659b7c398f9a2b2b48ed0df16c3b47d7326782fd9cba71690c1  faster-whisper-large-v3-turbo/vocabulary.json
 FILES
 chmod -R a+rX "$folder"
 echo "The speech models are in $folder"

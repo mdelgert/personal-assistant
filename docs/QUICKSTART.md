@@ -19,7 +19,8 @@ A bar shows the call: mute the microphone or hang up there, and keep typing if y
 - Talk over a reply and it stops to listen. **Esc** or **Stop speaking** silences it but keeps the
   text.
 - A headset stops the assistant from hearing itself.
-- Choose one of 28 voices under **Account**, **Settings**, **Voice**.
+- Choose one of 28 voices under **Account**, **Settings**, **Voice**, and [who listens](VOICE.md): Parakeet or
+  Whisper, on the CPU or an NVIDIA GPU.
 
 ## Keyboard
 

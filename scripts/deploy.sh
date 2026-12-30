@@ -55,16 +55,24 @@ pull() { # :commit or @digest -> prints the image by digest; fails if it isn't p
   docker image inspect -f '{{if .RepoDigests}}{{index .RepoDigests 0}}{{else}}{{.Id}}{{end}}' "$tag"
 }
 
+# Docker can pass an NVIDIA GPU on. The tests use an image without support for it.
+has_gpu() { [[ $environment != test* ]] && grep -q "nvidia\.com/gpu" <<<"$(docker info 2>/dev/null)"; }
+made_for_gpu() { [ "$(docker image inspect -f '{{index .Config.Labels "personal-assistant.gpu"}}' "$1" 2>/dev/null)" = 1 ]; }
+
 compose() { # commit image arguments...
-  local commit=$1 image=$2
+  local commit=$1 image=$2 files=(-f "$work/compose.yaml")
   shift 2
   if [[ $environment = test* ]]; then
     cp compose.yaml "$work/compose.yaml"
   else
     git show "$commit:compose.yaml" >"$work/compose.yaml"
   fi
+  if has_gpu && made_for_gpu "$image"; then
+    git show "$commit:compose.gpu.yaml" >"$work/compose.gpu.yaml"
+    files+=(-f "$work/compose.gpu.yaml")
+  fi
   PA_PROJECT=$project PA_IMAGE=$image PA_ENV_FILE=$env_file PA_ENVIRONMENT=$environment \
-    PA_PORT=$port PA_LOCKS=$locks PA_SPEECH=$speech docker compose -f "$work/compose.yaml" "$@"
+    PA_PORT=$port PA_LOCKS=$locks PA_SPEECH=$speech docker compose "${files[@]}" "$@"
 }
 
 data_command() { # image arguments... ; works on the data while the app is stopped
@@ -220,7 +228,9 @@ if [ -z "$tried_on" ]; then
     exit 0
   fi
   # Publishing takes a few minutes after a merge. The timer tries again.
-  image=$(pull ":$commit") || { say "$commit isn't published yet"; exit 0; }
+  tag=$commit
+  ! has_gpu || tag=$commit-gpu
+  image=$(pull ":$tag") || { say "$commit isn't published yet"; exit 0; }
   replace_with "$commit" "$image"
 else
   commit=$2

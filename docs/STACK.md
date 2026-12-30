@@ -37,14 +37,18 @@ software and licenses under **About**, **Third-party notices**.
 | [Pipecat](https://docs.pipecat.ai/) | Runs the conversation: listening, replying, being interrupted | `pipecat-ai` 1.19.0 | BSD-2-Clause |
 | [Pipecat's web client](https://github.com/pipecat-ai/pipecat-client-web) | The microphone, sound and waveform in the browser | `@pipecat-ai/client-js` 1.20.0 | BSD-2-Clause |
 | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | Turns speech into text | [ONNX files](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx) | CC-BY-4.0 |
-| [Whisper](https://github.com/openai/whisper) | Can do that instead: base, small or large-v3-turbo | [ONNX files](https://huggingface.co/onnx-community/whisper-large-v3-turbo) | MIT |
-| [onnx-asr](https://istupakov.github.io/onnx-asr/) | Loads Parakeet and Whisper | `onnx-asr` 0.13.0 | MIT |
+| [Whisper](https://github.com/openai/whisper) | Can do that instead: base, small or large-v3-turbo | [ONNX files](https://huggingface.co/onnx-community/whisper-large-v3-turbo) for the CPU, [CTranslate2 files](https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo) for the GPU | MIT |
+| [onnx-asr](https://istupakov.github.io/onnx-asr/) | Loads Parakeet and Whisper on the CPU | `onnx-asr` 0.13.0 | MIT |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | Runs Whisper on an NVIDIA GPU. Only in the image `gpu` | `faster-whisper` 1.2.1 | MIT |
+| [CTranslate2](https://opennmt.net/CTranslate2/) | What faster-whisper is made with. Same image | `ctranslate2` 4.9.4 | MIT, with Intel's MKL inside |
+| [cuBLAS](https://docs.nvidia.com/cuda/cublas/) and [cuDNN](https://docs.nvidia.com/deeplearning/cudnn/) | NVIDIA's libraries for it. Same image | `nvidia-cublas-cu12` 12.9.3.13, `nvidia-cudnn-cu12` 9.29.0.40 | NVIDIA's own |
 | [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) | Turns text into speech | v1.0 | Apache-2.0 |
 | [kokoro-onnx](https://github.com/thewh1teagle/kokoro-onnx) | Loads Kokoro | `kokoro-onnx` 0.6.1 | MIT |
 | [eSpeak NG](https://github.com/espeak-ng/espeak-ng) | Works out how words sound | `espeakng-loader` 0.2.4 | GPL-3.0-or-later |
 | [ONNX Runtime](https://onnxruntime.ai/docs/) | Runs the speech models on the processor | `onnxruntime` 1.32.0 | MIT |
 
-The speech models are pinned by checksum in `scripts/get-speech-models.sh`.
+The speech models are pinned by checksum in `scripts/get-speech-models.sh`. [Who listens](VOICE.md) compares the
+engines, with measurements.
 
 ## Page
 

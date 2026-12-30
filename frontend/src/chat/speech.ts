@@ -16,8 +16,8 @@ function localVoice() {
   );
 }
 
-/** Whether the app itself can speak. Asked once, when the first reply is on the page. */
-let server: boolean | undefined;
+/** Whether the app itself can speak and hold a voice chat. Asked once, and after each change. */
+let server: VoiceState | undefined;
 let asked = false;
 const listeners = new Set<() => void>();
 
@@ -25,8 +25,8 @@ function askServer() {
   if (asked) return;
   asked = true;
   read<VoiceState>("voice").then(
-    ({ available }) => {
-      server = available;
+    (state) => {
+      server = state;
       for (const listener of listeners) listener();
     },
     () => {
@@ -35,7 +35,15 @@ function askServer() {
   );
 }
 
-export const canSpeak = () => server || localVoice() !== undefined;
+/** Ask again: the owner chose who listens, or a download is done. */
+export function speechChanged() {
+  asked = false;
+  askServer();
+}
+
+export const voiceState = () => server;
+
+export const canSpeak = () => server?.speaks || localVoice() !== undefined;
 
 export function onSpeechChange(listener: () => void) {
   askServer();
@@ -141,5 +149,5 @@ function browserSpeech(text: string) {
 }
 
 export const speech: SpeechSynthesisAdapter = {
-  speak: (text) => (server ? serverSpeech(text) : browserSpeech(text)),
+  speak: (text) => (server?.speaks ? serverSpeech(text) : browserSpeech(text)),
 };

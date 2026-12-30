@@ -17,8 +17,8 @@ class Settings:
     static_dir: Path | None = None
     lock_file: Path | None = None
     speech_dir: Path | None = None
-    listener: str = "parakeet"
-    """Or a Whisper model that scripts/get-speech-models.sh downloaded, such as whisper-small."""
+    listener: str = ""
+    """Who listens until the owner chooses in Settings, such as whisper-small."""
     commit: str = "unknown"
     model: str = "qwen3.5:4b"
     ollama_url: str = "http://127.0.0.1:11434/v1"
