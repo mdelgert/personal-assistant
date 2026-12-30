@@ -12,4 +12,4 @@ Read AGENTS.md, docs/plan.md and the code involved. Return text only:
 - whether the change is sensitive under AGENTS.md;
 - what is out of scope, and any question only Matthew can answer.
 
-If it would pass 400 lines or 15 files, propose separate issues.
+If it would pass 400 lines or 15 files, propose separate issues where that makes sense, or say why not.

@@ -16,7 +16,6 @@ import type { VoiceState as Available, ChatMessages } from "../api-types";
 import { preferences } from "../preferences";
 import { conversation } from "../voice/conversation";
 import { path } from "./runtime";
-import { SettingsDialog } from "./SettingsDialog";
 
 const Waveform = lazy(() => import("./Waveform"));
 
@@ -130,9 +129,8 @@ const takeFocus = (button: HTMLButtonElement | null) => {
 };
 
 /** Made of assistant-ui's buttons. Its own voice control keeps the chat's replies out of the call. */
-export function VoiceBar() {
+export function VoiceBar({ onSettings }: { onSettings: () => void }) {
   const { status, muted, since, problem } = useConversation();
-  const [settings, setSettings] = useState(false);
   if (status === "off")
     return (
       problem && (
@@ -150,7 +148,7 @@ export function VoiceBar() {
     >
       <img src="/icon.svg" alt="" className="size-5" />
       {!connecting && client && (
-        <span aria-hidden className="motion-reduce:hidden">
+        <span aria-hidden className="min-w-0 overflow-hidden motion-reduce:hidden">
           <Suspense>
             <Waveform client={client} />
           </Suspense>
@@ -166,7 +164,7 @@ export function VoiceBar() {
           <VolumeXIcon />
         </TooltipIconButton>
       )}
-      <TooltipIconButton tooltip="Settings" onClick={() => setSettings(true)}>
+      <TooltipIconButton tooltip="Settings" onClick={onSettings}>
         <SettingsIcon />
       </TooltipIconButton>
       {!connecting && (
@@ -188,7 +186,6 @@ export function VoiceBar() {
       >
         <PhoneOffIcon />
       </TooltipIconButton>
-      <SettingsDialog open={settings} onOpenChange={setSettings} />
     </section>
   );
 }

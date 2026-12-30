@@ -10,6 +10,8 @@
   &:where([data-state="closed"], [data-closed]:not([data-closed="false"]))
 );
 @custom-variant dark (&:is(.dark *));
+@custom-variant data-horizontal (&[data-orientation="horizontal"]);
+@custom-variant data-vertical (&[data-orientation="vertical"]);
 
 @theme inline {
   --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;

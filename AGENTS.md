@@ -18,7 +18,9 @@ The plan is in `docs/plan.md`; milestones are in `docs/milestones.md`.
 2. Claim the issue with `scripts/claim.sh <number>`, which creates
    `issue/<number>` on GitHub from `main`. If it exists, stop. Work on that
    branch in your own worktree.
-3. Make the smallest change that meets the acceptance test.
+3. Make the smallest change that meets the acceptance test. Aim for at most 400 lines and
+   15 files, without lockfiles and generated files. A larger PR may merge when CI is green:
+   say in its description why it wasn't split.
 4. Test as described below. Open one PR with `Closes #<number>`, and keep using
    it for every fix.
 5. Squash-merge when `ci` is green and the branch is current, unless the change
@@ -134,7 +136,6 @@ Production
 
 ## Stop and report when
 - the same problem survives three fixes;
-- the diff passes 400 lines or 15 files, excluding lockfiles and generated files;
 - the work goes beyond the issue: propose a new issue instead;
 - 60 minutes pass without a PR, or 120 in total;
 - data, a secret or a control is at risk.

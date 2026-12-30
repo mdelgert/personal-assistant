@@ -68,12 +68,12 @@ Desktop it is not tested yet.
 <table>
   <tr>
     <td width="40%"><img src="docs/images/confirm.png" alt="A tool that deletes a note waits, with Deny and Allow once buttons"></td>
-    <td width="40%"><img src="docs/images/settings.png" alt="Settings with models, instructions and voice"></td>
+    <td width="40%"><img src="docs/images/settings.png" alt="Settings, with sections for models, instructions, voice, MCP connectors and about"></td>
     <td width="20%"><img src="docs/images/phone.png" alt="A voice conversation in a narrow window"></td>
   </tr>
   <tr>
     <td>A tool that deletes something waits for you</td>
-    <td>Models, instructions and voice in Settings</td>
+    <td>All settings in one place</td>
     <td>A voice conversation</td>
   </tr>
 </table>

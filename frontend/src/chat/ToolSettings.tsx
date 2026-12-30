@@ -231,7 +231,7 @@ export function ToolSettings() {
   const servers = useServers(reload);
   const problem = error || servers.error;
   return (
-    <div className="flex max-h-[70dvh] flex-col gap-4 overflow-y-auto p-1">
+    <div className="flex flex-col gap-4">
       <p className="text-muted-foreground text-[13px]">
         Each box is one MCP server, with the tools it brings. Set all its tools at once, a group, or
         one by one. Unreviewed tools ask every time, unless they are blocked. A server can still ask

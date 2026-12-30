@@ -19,7 +19,7 @@ A bar shows the call: mute the microphone or hang up there, and keep typing if y
 - Talk over a reply and it stops to listen. **Esc** or **Stop speaking** silences it but keeps the
   text.
 - A headset stops the assistant from hearing itself.
-- Choose one of 28 voices under **Account**, **Settings**.
+- Choose one of 28 voices under **Account**, **Settings**, **Voice**.
 
 ## Keyboard
 
@@ -34,15 +34,18 @@ The menu at the top right of a chat has the rest.
 
 ## Settings
 
-Under **Account**, at the bottom of the sidebar:
+**Account**, at the bottom of the sidebar, has **Settings**, and **Sign out** if there is a password.
+The gear in the message box opens Settings too. It has these sections:
 
-- **Settings**: the model for new chats, model services, your instructions, and the voice.
+- **Models**: the model for new chats, and model services.
+- **Instructions**: what the assistant should always know.
+- **Voice**: its voice, and whether new chats start with it.
 - **MCP connectors**: [MCP servers](MCP.md), and what each tool may do.
 - **About**: the version, the API's documentation and the licenses.
 
 ## Models from a service
 
-**Settings**, **Add a service** takes OpenAI, Anthropic, OpenRouter, an Ollama on another computer,
+**Settings**, **Models**, **Add a service** takes OpenAI, Anthropic, OpenRouter, an Ollama on another computer,
 or anything that works like OpenAI's API. Enter its key, then choose which of its models to show.
 
 - What you send in a chat with such a model leaves your computer, and the service may charge you.

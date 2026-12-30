@@ -1,7 +1,7 @@
 # MCP tools
 
 The assistant uses tools through [MCP](https://modelcontextprotocol.io) servers. One is built in: a
-clock. Add yours under **Account**, **MCP connectors**, **Add a server**: a short name, and the web address,
+clock. Add yours under **Account**, **Settings**, **MCP connectors**, **Add a server**: a short name, and the web address,
 which usually ends in `/mcp`. The app never starts programs, so a server must already be running.
 
 | The server | What to do |

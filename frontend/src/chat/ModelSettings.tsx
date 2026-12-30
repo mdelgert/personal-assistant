@@ -84,7 +84,6 @@ export function ModelSettings() {
 
   return (
     <section aria-label="Models" className="flex flex-col gap-3">
-      <h3 className="text-[13px] font-medium">Models</h3>
       <div className="flex items-center gap-2 text-[13px]">
         <span className="flex-1">Model for new chats</span>
         <Select

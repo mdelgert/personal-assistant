@@ -6,6 +6,8 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
 
 - **Voices:** Kokoro speaks, with 28 voices to choose from and hear in Settings. Whisper can listen
   instead of Parakeet. **Before updating, run `scripts/get-speech-models.sh` again**, or voice is off.
+- **Settings** is one screen with sections: Models, Instructions, Voice, MCP connectors and About.
+  A gear in the message box opens it too.
 - **MCP connectors** is the new name of the Tools screen. Each server has its own box, can be turned off or
   deleted, built-in ones too, and has one setting for all its tools or for a group.
 - **Voice chats** have a call bar with a live waveform, a timer, settings, mute and hang up.
