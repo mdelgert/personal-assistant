@@ -229,7 +229,9 @@ Tests required as each feature arrives:
 - Forged, repeated or altered approvals never run the wrong call.
 - Every route except sign-in and health refuses strangers.
 - Chats and pending approvals survive a restart.
-- The page contacts no other site, and the image works offline.
+- The page contacts no other site, and the image works offline. `make test-offline` on `o1` uses the
+  production image with real models and no network except a relay to Ollama: sign-in, chat, a tool and
+  voice, then again after a restart. CI has no Ollama, so run it when dependencies or models change.
 
 ## Third-party licenses
 
