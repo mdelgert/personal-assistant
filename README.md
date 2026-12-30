@@ -110,7 +110,8 @@ make help    # everything else
 The first run pulls or builds the test container, which is several gigabytes. See the
 [plan](docs/plan.md), [milestones](docs/milestones.md), [repository setup](docs/setup.md), [the two published
 images](docs/setup.md#the-two-published-images), [where the defaults are](docs/DEFAULTS.md), [how to test
-voice](docs/VOICE-TESTS.md) and the [rules for coding agents](AGENTS.md).
+voice](docs/VOICE-TESTS.md), the [plan for sharing the voice code](docs/VOICE_ADAPTER_PLAN.md) and the
+[rules for coding agents](AGENTS.md).
 
 ## Security
 
