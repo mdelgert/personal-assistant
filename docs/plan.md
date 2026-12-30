@@ -106,6 +106,9 @@ empty. An admin screen comes later.
 the legacy flow (the server waits mid-call). A server's question never replaces an approval, and an
 approval never answers the question. Until M6 the app doesn't declare support.
 
+**Servers** are added in the app by name and web address, and kept in `app.db`. One that doesn't answer
+is asked again every 30 seconds, and the others go on working.
+
 **The test server** (`notes_server.py`) is a small MCP server with one tool of each kind: read-only,
 write, destructive and no hints. It runs on staging and in tests, never in production, and needs no
 outside service.

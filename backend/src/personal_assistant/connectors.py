@@ -1,16 +1,16 @@
-"""MCP servers, and the only way to their tools: through the permission core."""
+"""The MCP servers in use, and the only way to their tools: through the permission core."""
 
 import asyncio
 import logging
 import re
 import sys
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable
 from contextlib import suppress
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from fastmcp.client.transports import ClientTransport, StdioTransport
+from fastmcp.client.transports import ClientTransport, StdioTransport, StreamableHttpTransport
 from mcp.types import Tool as McpTool
 from pydantic_ai import RunContext, ToolDefinition
 from pydantic_ai.exceptions import ApprovalRequired, ModelRetry, ToolFailed
@@ -38,6 +38,8 @@ class Server:
     trusted: bool
     """Whether to believe what it says about its tools the first time they are seen."""
     connect: Callable[[], ClientTransport]
+    url: str | None = None
+    """Where it is, for a server the owner added. Built-in servers have none."""
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-z0-9-]{1,20}", self.name):
@@ -69,6 +71,10 @@ def notes(folder: Path) -> Server:
     return Server("notes", trusted=True, connect=connect)
 
 
+def web(name: str, url: str, *, trusted: bool) -> Server:
+    return Server(name, trusted, lambda: StreamableHttpTransport(url), url)
+
+
 def definition_of(tool: McpTool) -> Definition:
     said = tool.annotations
     return Definition(
@@ -89,43 +95,64 @@ def definition_of(tool: McpTool) -> Definition:
 
 class Connectors:
     def __init__(
-        self, servers: Sequence[Server], tools: Tools, approvals: Approvals, locks: LockFile
+        self, servers: Iterable[Server], tools: Tools, approvals: Approvals, locks: LockFile
     ) -> None:
-        self.servers = servers
+        self.servers = {server.name: server for server in servers}
         self.tools = tools
         self.approvals = approvals
         self.locks = locks
         self.offered: dict[str, list[Definition]] = {}
         """What each server offered when last asked. A server that never answered isn't here."""
+        self.failing: set[str] = set()
+        """The servers that didn't answer when last asked."""
+
+    def add(self, server: Server) -> None:
+        self.servers[server.name] = server
+
+    def remove(self, name: str) -> None:
+        """Forget the server, its tools and any approvals that wait for them."""
+        del self.servers[name]
+        self.offered.pop(name, None)
+        self.failing.discard(name)
+        self.tools.forget(name)
+        self.approvals.forget_server(name)
 
     async def ask(self, server: Server, session: MCPToolset[None]) -> dict[str, Definition]:
         found = [definition_of(tool) for tool in await session.list_tools()]
+        if self.servers.get(server.name) is not server:
+            raise ToolFailed("The owner removed this server, so nothing was done.")
         self.tools.learn(server.name, found, trusted=server.trusted)
         self.offered[server.name] = found
         return {definition.name: definition for definition in found}
 
+    async def check(self, server: Server) -> bool:
+        """Ask one server for its tools. Whether it answered."""
+        try:
+            async with server.session() as session:
+                await self.ask(server, session)
+        except Exception as error:
+            log.warning("%s didn't answer: %s", server.name, type(error).__name__)
+            if self.servers.get(server.name) is server:
+                self.failing.add(server.name)
+            return False
+        self.failing.discard(server.name)
+        return True
+
     async def refresh(self) -> bool:
         """Ask every server for its tools. Whether they all answered."""
-
-        async def one(server: Server) -> bool:
-            try:
-                async with server.session() as session:
-                    await self.ask(server, session)
-            except Exception as error:
-                log.warning("%s didn't answer: %s", server.name, error)
-                return False
-            return True
-
-        return all(await asyncio.gather(*(one(server) for server in self.servers)))
+        return all(await asyncio.gather(*map(self.check, list(self.servers.values()))))
 
     async def keep_fresh(self) -> None:
-        while self.servers:
-            answered = await self.refresh()
-            await asyncio.sleep(REFRESH_SECONDS if answered else RETRY_SECONDS)
+        while True:
+            await self.refresh()
+            for _ in range(int(REFRESH_SECONDS / RETRY_SECONDS)):
+                await asyncio.sleep(RETRY_SECONDS)
+                again = [server for name, server in self.servers.items() if name in self.failing]
+                await asyncio.gather(*map(self.check, again))
 
     def toolsets(self) -> list[AbstractToolset[None]]:
         """For one reply. A server that hasn't answered yet has no tools."""
-        return [GuardedTools(self, s) for s in self.servers if s.name in self.offered]
+        return [GuardedTools(self, s) for s in self.servers.values() if s.name in self.offered]
 
 
 class GuardedTools(AbstractToolset[None]):

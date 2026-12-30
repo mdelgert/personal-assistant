@@ -22,6 +22,7 @@ from personal_assistant.models import Models, OllamaModels
 from personal_assistant.permissions import LockFile
 from personal_assistant.replies import Replies, reply_routes
 from personal_assistant.security import SecurityMiddleware, cookie_name, session_token
+from personal_assistant.servers import SavedServers, server_routes
 from personal_assistant.settings import Settings
 from personal_assistant.tool_routes import tool_routes
 from personal_assistant.tools import Tools
@@ -85,6 +86,9 @@ def create_app(
         # The test server isn't useful for real work.
         servers = [] if settings.environment == "production" else [notes(settings.data_dir)]
     connectors = Connectors(servers, Tools(database), approvals, LockFile(settings.lock_file))
+    saved = SavedServers(database)
+    for server in saved.all():
+        connectors.add(server)
     replies = Replies(chats, create_agent(), models, connectors)
 
     @asynccontextmanager
@@ -119,6 +123,7 @@ def create_app(
     app.include_router(chat_routes(chats, models, replies))
     app.include_router(reply_routes(replies))
     app.include_router(tool_routes(connectors))
+    app.include_router(server_routes(connectors, saved))
     if settings.static_dir:
         app.mount("/", StaticFiles(directory=settings.static_dir, html=True))
     return app

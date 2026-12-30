@@ -3,7 +3,9 @@
 It has one tool of each kind the permission core must handle: read-only, write, destructive and
 one that says nothing about itself. Its notes are in one file, so a test can see what really ran.
 
-    python -m personal_assistant.notes_server FILE
+    python -m personal_assistant.notes_server FILE [PORT]
+
+With a port it is a web server at /mcp, otherwise it uses standard input and output.
 """
 
 import json
@@ -66,4 +68,8 @@ def notes_server(path: Path) -> MCPServer:
 
 
 if __name__ == "__main__":
-    notes_server(Path(sys.argv[1])).run("stdio")
+    server = notes_server(Path(sys.argv[1]))
+    if len(sys.argv) > 2:
+        server.run("streamable-http", port=int(sys.argv[2]))
+    else:
+        server.run("stdio")

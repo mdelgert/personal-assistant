@@ -80,6 +80,10 @@ class Approvals:
             for call_id, server, tool, fingerprint, offer_always, expires_at in rows
         ]
 
+    def forget_server(self, server: str) -> None:
+        with self.database.connect() as connection:
+            connection.execute("DELETE FROM approvals WHERE server = ?", (server,))
+
     def forget(self, chat_id: str) -> None:
         with self.database.connect() as connection:
             connection.execute("DELETE FROM approvals WHERE chat_id = ?", (chat_id,))
