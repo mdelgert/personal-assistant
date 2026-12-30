@@ -138,9 +138,16 @@ test("a lost connection comes back by itself", async ({ page }) => {
   await page.addInitScript(fakeMicrophone);
   await open(page);
   let cut = () => {};
-  await page.routeWebSocket(/\/api\/voice/, (socket) => {
+  // Connecting again takes half a second, too short to be sure to see it. So it waits for the test.
+  let connectAgain = () => {};
+  let mayConnect = Promise.resolve();
+  await page.routeWebSocket(/\/api\/voice/, async (socket) => {
+    await mayConnect;
     const server = socket.connectToServer();
     cut = () => {
+      mayConnect = new Promise((resolve) => {
+        connectAgain = resolve;
+      });
       server.close();
       socket.close({ code: 1011 });
     };
@@ -149,6 +156,7 @@ test("a lost connection comes back by itself", async ({ page }) => {
   await button(page, "Mute").click();
   cut();
   await expect(panel(page)).toContainText("Connecting");
+  connectAgain();
   await expect(panel(page)).toContainText("Muted");
   await button(page, "Unmute").click();
   await say(page, "question");
