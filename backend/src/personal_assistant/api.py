@@ -125,8 +125,8 @@ def create_app(
         # The test server isn't useful for real work.
         if settings.environment != "production":
             servers.append(notes(settings.data_dir))
-    connectors = Connectors(servers, Tools(database), approvals, LockFile(settings.lock_file))
-    saved = SavedServers(database, SignIns(settings.data_dir), box)
+    connectors = Connectors([], Tools(database), approvals, LockFile(settings.lock_file))
+    saved = SavedServers(database, SignIns(settings.data_dir), box, servers)
     for server in saved.all():
         connectors.add(server)
     replies = Replies(chats, create_agent(), every_model, connectors, preferences, clock)

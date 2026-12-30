@@ -35,6 +35,14 @@ export type ChatSummary = {
   model?: string | null;
 };
 
+export type Choice = {
+  server: string;
+  name: string;
+  setting: Setting;
+  fingerprint: string;
+  was: Setting;
+};
+
 export type ChosenModels = {
   models: Array<ModelName>;
 };
@@ -119,6 +127,7 @@ export type ServerInfo = {
   url: string | null;
   trusted: boolean;
   has_token: boolean;
+  about: string;
   state: ServerState;
 };
 
@@ -146,14 +155,6 @@ export type Switched = {
   on: boolean;
 };
 
-export type ToolChoice = {
-  server: string;
-  name: string;
-  setting: Setting;
-  fingerprint: string;
-  was: Setting;
-};
-
 export type ToolInfo = {
   server: string;
   name: string;
@@ -161,6 +162,7 @@ export type ToolInfo = {
   title: string;
   description: string;
   hints: Hints;
+  read_only: boolean;
   setting: Setting;
   reviewed: boolean;
   lock: Lock | null;

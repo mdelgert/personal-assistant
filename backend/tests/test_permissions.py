@@ -7,7 +7,7 @@ import pytest
 
 from personal_assistant.database import Database
 from personal_assistant.permissions import Decision, Lock, LockFile, Mode, Setting, decide
-from personal_assistant.tools import Definition, Hints, SettingChanged, Tools, first_setting
+from personal_assistant.tools import Choice, Definition, Hints, SettingChanged, Tools, first_setting
 
 RUN, ASK, EACH_TIME, REFUSE = Decision
 SETTINGS: tuple[Setting, ...] = get_args(Setting.__value__)
@@ -166,3 +166,57 @@ def test_a_choice_made_from_an_old_page_is_refused(database: Database) -> None:
         tools.choose("notes", "read", "blocked", fingerprint=READ.fingerprint, was="needs_approval")
     tool = tools.get("notes", "read")
     assert tool and tool.setting == "always_allow"
+
+
+WRITE = Definition(name="write", hints=Hints(read_only=False, destructive=False))
+DELETE = Definition(name="delete", hints=Hints(destructive=True))
+
+
+def choices(tools: Tools, server: str, setting: Setting) -> list[Choice]:
+    return [
+        Choice(
+            server=server,
+            name=tool.definition.name,
+            setting=setting,
+            fingerprint=tool.fingerprint,
+            was=tool.setting,
+        )
+        for tool in tools.all()
+        if tool.server == server
+    ]
+
+
+@pytest.mark.parametrize(("setting", "mode", "safe"), list(product(SETTINGS, MODES, (True, False))))
+def test_a_group_set_at_once_is_decided_like_single_tools(
+    database: Database, setting: Setting, mode: Mode, safe: bool
+) -> None:
+    tools = Tools(database)
+    for server in ("notes", "other"):
+        tools.learn(server, [READ, WRITE, DELETE], trusted=False)
+    before = [tool for tool in tools.all() if tool.server == "other"]
+    tools.choose_all(choices(tools, "notes", setting))
+    manual, unsure, sure = REVIEWED[setting]
+    expected = manual if mode == "manual" else sure if safe else unsure
+    for tool in tools.all():
+        if tool.server == "notes":
+            unlocked, asking, blocking = (
+                decide(tool.setting, reviewed=tool.reviewed, mode=mode, lock=lock, safe=safe)
+                for lock in (None, "ask", "block")
+            )
+            strict = REFUSE if setting == "blocked" else EACH_TIME
+            assert (unlocked, asking, blocking) == (expected, strict, REFUSE)
+    assert [tool for tool in tools.all() if tool.server == "other"] == before
+    # One tool can still differ from its group.
+    tools.choose("notes", "read", "blocked", fingerprint=READ.fingerprint, was=setting)
+    assert {tool.setting for tool in tools.all() if tool.server == "notes"} == {setting, "blocked"}
+
+
+def test_a_group_with_a_changed_tool_is_left_alone(database: Database) -> None:
+    tools = Tools(database)
+    tools.learn("notes", [READ, WRITE], trusted=True)
+    seen = choices(tools, "notes", "blocked")
+    before = tools.all()
+    seen[-1].fingerprint = "old"
+    with pytest.raises(SettingChanged):
+        tools.choose_all(seen)
+    assert tools.all() == before

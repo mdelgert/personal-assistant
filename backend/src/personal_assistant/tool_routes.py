@@ -6,7 +6,7 @@ from pydantic import BaseModel
 from personal_assistant.approvals import Approval
 from personal_assistant.connectors import Connectors
 from personal_assistant.permissions import Lock, Setting
-from personal_assistant.tools import Hints, SettingChanged
+from personal_assistant.tools import Choice, Hints, SettingChanged, first_setting
 
 
 class ToolInfo(BaseModel):
@@ -16,18 +16,12 @@ class ToolInfo(BaseModel):
     title: str
     description: str
     hints: Hints
+    read_only: bool
+    """A server the owner trusts says so. Anything else may write or delete."""
     setting: Setting
     reviewed: bool
     lock: Lock | None
     fingerprint: str
-
-
-class ToolChoice(BaseModel):
-    server: str
-    name: str
-    setting: Setting
-    fingerprint: str
-    was: Setting
 
 
 def tool_routes(connectors: Connectors) -> APIRouter:
@@ -45,6 +39,10 @@ def tool_routes(connectors: Connectors) -> APIRouter:
                 title=tool.definition.title or tool.definition.name,
                 description=tool.definition.description,
                 hints=tool.definition.hints,
+                read_only=first_setting(
+                    tool.definition.hints, trusted=servers[tool.server].trusted
+                )[0]
+                == "always_allow",
                 setting=tool.setting,
                 reviewed=tool.reviewed,
                 lock=connectors.locks.lock(tool.server, tool.definition.name),
@@ -55,17 +53,12 @@ def tool_routes(connectors: Connectors) -> APIRouter:
         ]
 
     @router.put("/tools", status_code=204)
-    def choose(choice: ToolChoice) -> None:  # pyright: ignore[reportUnusedFunction]
+    def choose(choices: list[Choice]) -> None:  # pyright: ignore[reportUnusedFunction]
+        """One tool, or a whole group at once. It only saves each tool's own setting."""
         try:
-            connectors.tools.choose(
-                choice.server,
-                choice.name,
-                choice.setting,
-                fingerprint=choice.fingerprint,
-                was=choice.was,
-            )
+            connectors.tools.choose_all(choices)
         except SettingChanged:
-            raise HTTPException(409, "This tool changed. Reload the page and look again") from None
+            raise HTTPException(409, "A tool changed. Reload the page and look again") from None
 
     @router.get("/chats/{chat_id}/approvals")
     def waiting(chat_id: str) -> list[Approval]:  # pyright: ignore[reportUnusedFunction]

@@ -2,6 +2,8 @@
 
 import asyncio
 import hashlib
+from collections.abc import Iterable
+from dataclasses import replace
 from typing import Annotated, Literal, Self
 from urllib.parse import urlsplit
 
@@ -61,6 +63,7 @@ class ServerInfo(BaseModel):
     url: str | None
     trusted: bool
     has_token: bool
+    about: str
     state: ServerState
 
 
@@ -75,7 +78,12 @@ class SignInAnswer(BaseModel):
 
 
 class SavedServers:
-    def __init__(self, database: Database, sign_ins: SignIns, box: SecretBox) -> None:
+    """The built-in servers as the owner left them, and those the owner added."""
+
+    def __init__(
+        self, database: Database, sign_ins: SignIns, box: SecretBox, built_in: Iterable[Server]
+    ) -> None:
+        self.built_in = {server.name: server for server in built_in}
         self.database = database
         self.box = box
         self.sign_ins = sign_ins
@@ -85,7 +93,13 @@ class SavedServers:
             rows = connection.execute(
                 "SELECT name, url, trusted, token, enabled FROM servers ORDER BY name"
             ).fetchall()
-        return [
+            states = dict(connection.execute("SELECT name, state FROM built_in_servers").fetchall())
+        built_in = [
+            replace(server, enabled=name not in states)
+            for name, server in self.built_in.items()
+            if states.get(name) != "removed"
+        ]
+        return built_in + [
             web(
                 name,
                 url,
@@ -106,13 +120,23 @@ class SavedServers:
         auth = self.sign_ins.auth(new.name, new.url)
         return web(new.name, new.url, auth, trusted=new.trusted, token=new.token or None)
 
-    def switch(self, name: str, on: bool) -> None:
+    def switch(self, server: Server, on: bool) -> None:
+        if server.url is None:
+            return self.keep_built_in(server.name, None if on else "off")
         with self.database.connect() as connection:
-            connection.execute("UPDATE servers SET enabled = ? WHERE name = ?", (on, name))
+            connection.execute("UPDATE servers SET enabled = ? WHERE name = ?", (on, server.name))
 
-    def remove(self, name: str) -> None:
+    def remove(self, server: Server) -> None:
+        if server.url is None:
+            return self.keep_built_in(server.name, "removed")
         with self.database.connect() as connection:
-            connection.execute("DELETE FROM servers WHERE name = ?", (name,))
+            connection.execute("DELETE FROM servers WHERE name = ?", (server.name,))
+
+    def keep_built_in(self, name: str, state: Literal["off", "removed"] | None) -> None:
+        with self.database.connect() as connection:
+            connection.execute("DELETE FROM built_in_servers WHERE name = ?", (name,))
+            if state:
+                connection.execute("INSERT INTO built_in_servers VALUES (?, ?)", (name, state))
 
 
 async def sign_out(server: Server) -> None:
@@ -147,12 +171,13 @@ def server_routes(connectors: Connectors, saved: SavedServers, cookie: str) -> A
             url=server.url,
             trusted=server.trusted,
             has_token=server.has_token,
+            about=server.about,
             state=state_of(server.name),
         )
 
-    def added(name: str) -> Server:
+    def existing(name: str) -> Server:
         server = connectors.servers.get(name)
-        if server is None or server.url is None:
+        if server is None:
             raise HTTPException(404, NOT_FOUND)
         return server
 
@@ -165,6 +190,8 @@ def server_routes(connectors: Connectors, saved: SavedServers, cookie: str) -> A
         """It is kept even if it doesn't answer now."""
         if new.name in connectors.servers:
             raise HTTPException(409, "There is already a server with this name")
+        if new.name in saved.built_in:
+            raise HTTPException(409, "This is the name of a built-in server")
         server = saved.add(new)
         connectors.add(server)
         await connectors.check(server)
@@ -172,7 +199,7 @@ def server_routes(connectors: Connectors, saved: SavedServers, cookie: str) -> A
 
     @router.post("/{name}/check")
     async def check(name: str) -> ServerInfo:  # pyright: ignore[reportUnusedFunction]
-        server = added(name)
+        server = existing(name)
         await connectors.check(server)
         return info(server)
 
@@ -180,24 +207,39 @@ def server_routes(connectors: Connectors, saved: SavedServers, cookie: str) -> A
     async def switch(  # pyright: ignore[reportUnusedFunction]
         name: str, wanted: Switched
     ) -> ServerInfo:
-        added(name)
-        saved.switch(name, wanted.on)
-        server = connectors.switch(added(name), wanted.on)
+        saved.switch(existing(name), wanted.on)
+        server = connectors.switch(existing(name), wanted.on)
         await connectors.check(server)
         return info(server)
 
     @router.delete("/{name}", status_code=204)
     async def remove(name: str) -> None:  # pyright: ignore[reportUnusedFunction]
-        server = added(name)
-        saved.remove(name)
+        server = existing(name)
+        saved.remove(server)
         connectors.remove(name)
         await sign_out(server)
+
+    @router.get("/removed")
+    def removed() -> list[str]:  # pyright: ignore[reportUnusedFunction]
+        """The built-in servers that can be added again."""
+        return [name for name in saved.built_in if name not in connectors.servers]
+
+    @router.post("/{name}/restore")
+    async def restore(name: str) -> ServerInfo:  # pyright: ignore[reportUnusedFunction]
+        """A built-in server comes back as if it were new."""
+        server = saved.built_in.get(name)
+        if server is None or name in connectors.servers:
+            raise HTTPException(404, NOT_FOUND)
+        saved.keep_built_in(name, None)
+        connectors.add(server)
+        await connectors.check(server)
+        return info(server)
 
     @router.post("/{name}/sign-in")
     async def start_sign_in(  # pyright: ignore[reportUnusedFunction]
         name: str, request: Request
     ) -> SignInAddress:
-        added(name)
+        existing(name)
         needed = connectors.locked.get(name)
         if needed is None:
             raise HTTPException(409, "This server doesn't ask for a sign-in")
@@ -225,7 +267,7 @@ def server_routes(connectors: Connectors, saved: SavedServers, cookie: str) -> A
             denied = error.reason == "access_denied"
             said = "You didn't allow it" if denied else "The sign-in didn't work. Start it again"
             raise HTTPException(422, said) from None
-        server = added(name)
+        server = existing(name)
         await connectors.check(server)
         return info(server)
 

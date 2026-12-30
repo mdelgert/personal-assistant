@@ -55,7 +55,7 @@ function Prompt({ toolCallId, args, tool, name, answer }: PromptProps) {
   const always = async (approval: Approval) => {
     try {
       const was = "needs_approval"; // The only setting that offers this.
-      await chooseSetting({ ...approval, name: approval.tool, setting: was }, "always_allow");
+      await chooseSetting([{ ...approval, name: approval.tool, setting: was }], "always_allow");
       answer(true);
     } catch (reason) {
       setError((reason as Error).message);

@@ -44,6 +44,16 @@ class Tool(BaseModel):
     reviewed: bool
 
 
+class Choice(BaseModel):
+    """A new setting for the tool as the owner saw it."""
+
+    server: str
+    name: str
+    setting: Setting
+    fingerprint: str
+    was: Setting
+
+
 class SettingChanged(Exception):
     """The tool or its setting isn't what the owner was looking at."""
 
@@ -122,11 +132,18 @@ class Tools:
         self, server: str, name: str, setting: Setting, *, fingerprint: str, was: Setting
     ) -> None:
         """The owner's choice, which also reviews the tool, as long as it is still the same."""
+        choice = Choice(server=server, name=name, setting=setting, fingerprint=fingerprint, was=was)
+        self.choose_all([choice])
+
+    def choose_all(self, choices: Iterable[Choice]) -> None:
+        """All of them, or none if one is no longer the same."""
         with self.database.connect() as connection:
-            changed = connection.execute(
-                "UPDATE tools SET setting = ?, reviewed = 1"
-                " WHERE server = ? AND name = ? AND fingerprint = ? AND setting = ?",
-                (setting, server, name, fingerprint, was),
-            ).rowcount
-        if not changed:
-            raise SettingChanged
+            for choice in choices:
+                changed = connection.execute(
+                    "UPDATE tools SET setting = :setting, reviewed = 1"
+                    " WHERE server = :server AND name = :name AND fingerprint = :fingerprint"
+                    " AND setting = :was",
+                    choice.model_dump(),
+                ).rowcount
+                if not changed:
+                    raise SettingChanged

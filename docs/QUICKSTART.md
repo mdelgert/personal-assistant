@@ -37,7 +37,7 @@ The menu at the top right of a chat has the rest.
 Under **Account**, at the bottom of the sidebar:
 
 - **Settings**: the model for new chats, model services, your instructions, and the voice.
-- **Tools**: [MCP servers](MCP.md), and what each tool may do.
+- **MCP connectors**: [MCP servers](MCP.md), and what each tool may do.
 - **About**: the version, the API's documentation and the licenses.
 
 ## Models from a service

@@ -1,7 +1,7 @@
 # MCP tools
 
 The assistant uses tools through [MCP](https://modelcontextprotocol.io) servers. One is built in: a
-clock. Add yours under **Account**, **Tools**, **Add a server**: a short name, and the web address,
+clock. Add yours under **Account**, **MCP connectors**, **Add a server**: a short name, and the web address,
 which usually ends in `/mcp`. The app never starts programs, so a server must already be running.
 
 | The server | What to do |
@@ -10,7 +10,8 @@ which usually ends in `/mcp`. The app never starts programs, so a server must al
 | asks for a sign-in | Press **Sign in**. Its own page sends you back |
 | gave you an access token | Paste it when you add the server. It is encrypted, and sent only to `https`, or to this computer |
 
-The switch beside a server turns it off without forgetting its tools' settings.
+The screen has a box for each server, with its tools inside. The switch turns a server off and keeps its
+tools' settings. **Delete** forgets them too. Built-in servers can also be turned off, deleted and added back.
 
 ## What a tool may do
 
@@ -21,8 +22,13 @@ The switch beside a server turns it off without forgetting its tools' settings.
 | Always ask | It asks every time |
 | Blocked | It never runs |
 
-- New tools ask, until you have looked at them. If you say that you trust a server when you add it,
-  the tools it calls read-only run at once.
+- Set a whole server, its read-only tools or its write and delete tools at once, or each tool by
+  itself. A group whose tools differ says Mixed.
+- New tools ask, until you have looked at them.
+- **I trust what this server says about its tools** changes that: the tools it calls read-only run
+  without asking, and its others count as looked at. The risk is that a server writes this about itself.
+  A careless or dishonest one could call a tool read-only that changes, sends or deletes something.
+- A server can also ask you a question of its own while a tool runs. No setting stops that.
 - If a tool changes, it asks again.
 - An approval is for one exact call and expires. Nothing said aloud can give one.
 - A tool's answer can hold instructions from someone else. Read the details before you allow a call.

@@ -65,8 +65,17 @@ export function AddServer({
           onChange={(event) => setTrusted(event.target.checked)}
           className="mt-0.5"
         />
-        I trust what this server says about its tools. Those it calls read-only then run without
-        asking.
+        <span>
+          <span className="text-foreground">I trust what this server says about its tools</span>
+          <br />
+          With this on, tools that the server calls read-only run without asking you, and its other
+          tools count as already looked at. With it off, every tool asks until you have looked at
+          it.
+          <br />
+          The risk: the server writes this about itself, and the app can't check it. A careless or
+          dishonest server could call a tool read-only that changes, sends or deletes something, and
+          it would run without asking. Leave it off unless you run the server or know who does.
+        </span>
       </label>
     </form>
   );

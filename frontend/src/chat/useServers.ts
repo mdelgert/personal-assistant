@@ -7,11 +7,15 @@ const path = (name: string, action = "") => `servers/${encodeURIComponent(name)}
 /** `changed` runs after each change, because a server's tools come and go with it. */
 export function useServers(changed: () => Promise<void>) {
   const [servers, setServers] = useState<ServerInfo[]>([]);
+  const [removed, setRemoved] = useState<string[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const reload = useCallback(
     () =>
-      read<ServerInfo[]>("servers").then(setServers, (reason: Error) => setError(reason.message)),
+      Promise.all([
+        read<ServerInfo[]>("servers").then(setServers),
+        read<string[]>("servers/removed").then(setRemoved),
+      ]).catch((reason: Error) => setError(reason.message)),
     [],
   );
   useEffect(() => {
@@ -34,6 +38,8 @@ export function useServers(changed: () => Promise<void>) {
   };
   return {
     servers,
+    /** Built-in servers that can come back. */
+    removed,
     error,
     busy,
     add: (server: NewServer) => change(api("servers", server)),
@@ -47,5 +53,6 @@ export function useServers(changed: () => Promise<void>) {
     check: (name: string) => change(api(path(name, "/check"), {})),
     turn: (name: string, on: boolean) => change(api(path(name, "/switch"), { on }, "PUT")),
     remove: (name: string) => change(api(path(name), undefined, "DELETE")),
+    restore: (name: string) => change(api(path(name, "/restore"), {})),
   };
 }

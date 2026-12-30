@@ -94,6 +94,10 @@ delete, send, spend, run commands or change access are Always ask. Conversations
 4. The app suggests likely read-only tools per connector, and Matthew confirms them in bulk.
 5. A new or changed tool goes back to Unreviewed.
 
+**Groups:** Settings can set a server, its read-only group or its write/delete group at once. That only
+saves the setting of each tool in it, all or none, so the layers above work as before. Always allow for
+tools that can make changes, or are unreviewed, has to be confirmed.
+
 **Approvals** are kept on the server and cover one exact call: the chat, tool, tool definition and
 arguments. Each works once and expires after an hour. Just before a call the app asks the server for
 its tools again, so a tool that changed goes back to Unreviewed before it can run.

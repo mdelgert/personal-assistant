@@ -70,6 +70,8 @@ class Server:
     auth: UserAuth | None = None
     has_token: bool = False
     enabled: bool = True
+    about: str = ""
+    """What a built-in server is for."""
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-z0-9-]{1,20}", self.name):
@@ -93,6 +95,10 @@ class Server:
 
 def notes(folder: Path) -> Server:
     """The built-in test server."""
+    about = (
+        "The built-in test server. All its tools work on the same made-up notes, and are there to "
+        "try out reading, changing, deleting, pictures, progress and questions."
+    )
 
     def connect() -> ClientTransport:
         # The server gets only these and a few harmless variables such as PATH, never the app's own.
@@ -100,7 +106,7 @@ def notes(folder: Path) -> Server:
         arguments = ["-m", "personal_assistant.notes_server", str(folder / "test-notes.json")]
         return StdioTransport(sys.executable, arguments, env=env, keep_alive=False)
 
-    return Server("notes", trusted=True, connect=connect)
+    return Server("notes", trusted=True, connect=connect, about=about)
 
 
 def web(
@@ -352,8 +358,8 @@ class GuardedTools(AbstractToolset[None]):
             log.warning("%s/%s failed: %s", self.server.name, wanted, type(error).__name__)
             if self.connectors.failed(self.server, error):
                 raise ToolFailed(
-                    "The owner has to sign in to this server first, under Account and Tools. "
-                    "Nothing was done."
+                    "The owner has to sign in to this server first, under Account and "
+                    "MCP connectors. Nothing was done."
                 ) from None
             if reached:
                 raise ToolFailed(

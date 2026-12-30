@@ -42,7 +42,7 @@ export function Account({ onSignOut }: { onSignOut: (() => void) | undefined }) 
               </Menu.Item>
               <Menu.Item className={menuItemClass} onClick={() => setTools(true)}>
                 <WrenchIcon className="size-3.5" />
-                Tools
+                MCP connectors
               </Menu.Item>
               <Menu.Item className={menuItemClass} onClick={() => setAbout(true)}>
                 <InfoIcon className="size-3.5" />
@@ -61,7 +61,7 @@ export function Account({ onSignOut }: { onSignOut: (() => void) | undefined }) 
       <SettingsDialog open={settings} onOpenChange={setSettings} />
       <Dialog open={tools} onOpenChange={setTools}>
         <DialogContent className="sm:max-w-xl">
-          <DialogTitle>Tools</DialogTitle>
+          <DialogTitle>MCP connectors</DialogTitle>
           <ToolSettings />
         </DialogContent>
       </Dialog>
