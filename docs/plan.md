@@ -350,6 +350,8 @@ what runs, and nothing is edited by hand:
 **Settled**
 - Public repository, GPL-3.0-only since 2026-12-30. Matthew chose it so the voice stack can use GPL parts.
 - Agents merge green PRs for `ready` issues, except sensitive changes.
+- Several agents may work and have PRs open at once, since 2026-12-30. A branch must be up to date with `main`
+  before it merges, so conflicts and broken combinations show up in CI first.
 - Production deploys only when Matthew asks. Staging updates by itself.
 - Coding agents use T3's full-access mode, one worktree each, with no sandbox.
 - Staging and production are reached at `localhost` on `o1`, with no domain names for now.
@@ -365,4 +367,3 @@ what runs, and nothing is edited by hand:
 | Before the first production deploy | Which other machine holds the second backup |
 | During M1b | Which model checks risk in Auto |
 | Any time | Which model service, if any. Add it in Settings, with its key |
-| When M1a is working and stable | Whether to allow two parallel coding agents on independent areas, such as backend and frontend. The cost is more merge conflicts and review. Until then: one agent, one open PR |
