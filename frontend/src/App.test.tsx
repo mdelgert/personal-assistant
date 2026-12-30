@@ -39,6 +39,6 @@ test.each([
   await screen.findByLabelText("Password");
   await vi.waitFor(() => expect(document.querySelector("link")?.getAttribute("href")).toBe(icon));
   expect(screen.queryByText("No sign-in (dev mode)")).toBeNull();
-  expect(Boolean(screen.queryByText(/^STAGING/))).toBe(environment === "staging");
+  expect(screen.queryByText(/staging/i)).toBeNull();
   unmount();
 });
