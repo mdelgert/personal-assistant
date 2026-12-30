@@ -1,1 +1,1 @@
-__version__ = "0.1.0"
+"""The app. `Settings.version` says which version runs."""

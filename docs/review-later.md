@@ -120,6 +120,26 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | The screenshots in the README were not taken on staging as asked, because agents don't read its password. They show the same code with a real local model and made-up notes | `docs/images` | Take them again on staging |
 | Agents didn't set the repository's description and topics: `.claude/settings.json` forbids `gh repo edit`, and another command would have been a way around that. The command is in the "Review overnight decisions" issue | GitHub settings | Run it |
 
+## How the open points were settled
+
+On 2026-12-30 Matthew left the open points of the "Review overnight decisions" issue (#19) to an agent, to be settled
+with sensible defaults, and the issue was closed. The decisions in the table above stand.
+
+| Open point | Outcome |
+|---|---|
+| Passwords, and looking around signed in | Done by Matthew |
+| Social preview image | Uploaded by Matthew |
+| Repository description and topics; the test volumes `pa-try67`, `pa-try69` and `pa-readme-try-data` | Approved by Matthew, but not done: `.claude/settings.json` refuses both commands to agents. The commands are in #19 |
+| AI Scan for pull requests, Copilot code review, extra secret-scanning options | Stay off: they cost money or need a paid plan |
+| The old Supertonic voice files on `o1`, 381 MB | Left alone. Nothing uses them, and they are outside the repository |
+| How much `make evals` may vary | The risk check runs three times, the middle result counts, and a clear rise only warns (#153). Auto stays unavailable |
+| The chat that is gone from production | Most likely deleted by Matthew. Nothing was restored or deleted. The backups up to 2026-12-30 07:12 UTC hold it, but not for long: the app keeps only the newest of each day, so its first production backup after 2026-12-31 07:12 UTC deletes them. To keep the chat, first copy one out: `docker cp personal-assistant-app-1:/data/backups/2026-12-30T07-12-32-074810Z ~/` |
+| Dependabot #22 and #44 | Both merged. #22 took only uv 0.14.0, because `onnxruntime` has no build for Python 3.15 |
+| Default model | Stays `qwen3.5:4b`. [DEFAULTS.md](DEFAULTS.md#chat) recommends `gemma4:12b` for tools |
+| Work limits in `AGENTS.md` | Size and time are guidelines (#155) |
+| Two coding agents at once (#10) | Allowed (#147) |
+| Real microphone, a real model service, the Windows installer, Docker Desktop, T3 Code's MCP server | Not tested by agents. Not blocking: open an issue if one fails |
+
 ## The overnight permissions have ended
 
 They ended on 2026-12-30, when the last overnight work was reported. **`AGENTS.md` applies as

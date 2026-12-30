@@ -50,13 +50,19 @@ default would stop later improvements from arriving.
 | Setting | Default | Where | Change it in | Kept in |
 |---|---|---|---|---|
 | Starters on an empty chat | Five: road trip, dinner party, Monty Hall, table, code. At most 8 | [`starter_routes.py:20`](../backend/src/personal_assistant/starter_routes.py#L20) | Settings, Starters | SQLite, `preferences`. Never saved while they are the default |
-| Default model | `qwen3.5:4b` | [`settings.py:26`](../backend/src/personal_assistant/settings.py#L26) | Settings, Models, or `PA_MODEL` for before you choose | SQLite, `preferences`, or env file |
+| Default model | `qwen3.5:4b` | [`settings.py:28`](../backend/src/personal_assistant/settings.py#L28) | Settings, Models, or `PA_MODEL` for before you choose | SQLite, `preferences`, or env file |
 | Model of a chat | The default model | [`chats.py:173`](../backend/src/personal_assistant/chats.py#L173) | The menu under the message box | SQLite, with the chat |
 | Thinking before a reply | Off for Ollama | [`agent.py:34`](../backend/src/personal_assistant/agent.py#L34) | Code only | Code |
 | Longest reply, Anthropic | 8192 tokens | [`providers.py:39`](../backend/src/personal_assistant/providers.py#L39) | Code only | Code |
 | Model requests in one reply | 20 | [`replies.py:37`](../backend/src/personal_assistant/replies.py#L37) | Code only | Code |
 | Model requests in one chat | 1000 | [`replies.py:38`](../backend/src/personal_assistant/replies.py#L38) | Code only | Code |
 | Longest chat title | 60 letters | [`chats.py:41`](../backend/src/personal_assistant/chats.py#L41) | Code only | Code |
+
+**A larger model for tools: `gemma4:12b`.** The default stays `qwen3.5:4b`, because it is small, local and quick.
+If you use tools a lot, choose `gemma4:12b` in Settings, Models. In this app's [evals](plan.md#evals) it tried a change
+nobody asked for in 11 of 160 runs, against 40, and was about as fast on `o1`. It needs an 8 GB download, against
+3.3 GB, and more of the graphics card's memory, which speech on the GPU also uses. Either way, a change asks
+first unless you set its tool to Always allow.
 
 ### Attachments
 
@@ -90,27 +96,27 @@ default would stop later improvements from arriving.
 | What a tool may do | Reading, on a server you trust: Always allow. Saving: Needs approval. Deleting: Always ask. New tools ask until you have looked at them | [`tools.py:67`](../backend/src/personal_assistant/tools.py#L67) | Settings, MCP connectors. The lock file `tools.json` wins | SQLite, and the lock file |
 | An approval expires | 1 hour | [`approvals.py:11`](../backend/src/personal_assistant/approvals.py#L11) | Code only | Code |
 | A tool may take | 2 minutes, and 4 to answer its question | [`connectors.py:45`](../backend/src/personal_assistant/connectors.py#L45) | Code only | Code |
-| Built-in servers | The clock. Outside production also the notes test server | [`api.py:135`](../backend/src/personal_assistant/api.py#L135) | Settings, MCP connectors | SQLite, `built_in_servers` |
+| Built-in servers | The clock. Outside production also the notes test server | [`api.py:134`](../backend/src/personal_assistant/api.py#L134) | Settings, MCP connectors | SQLite, `built_in_servers` |
 
 ### Computer and deployment
 
 | Setting | Default | Where | Change it in | Kept in |
 |---|---|---|---|---|
-| Ollama's address | `http://127.0.0.1:11434/v1` | [`settings.py:27`](../backend/src/personal_assistant/settings.py#L27) | `PA_OLLAMA_URL` | Env file |
-| Port, production and by hand | 8710 | [`Dockerfile:54`](../Dockerfile#L54) | `UVICORN_PORT`, or `--port` of the installer | Image, or the container's options |
+| Ollama's address | `http://127.0.0.1:11434/v1` | [`settings.py:29`](../backend/src/personal_assistant/settings.py#L29) | `PA_OLLAMA_URL` | Env file |
+| Port, production and by hand | 8710 | [`Dockerfile:55`](../Dockerfile#L55) | `UVICORN_PORT`, or `--port` of the installer | Image, or the container's options |
 | Ports of both environments | 8710 production, 8711 staging | [`environment.sh:5`](../scripts/environment.sh#L5) | Code only | Code |
 | Address it listens on | `127.0.0.1` | [`settings.py:15`](../backend/src/personal_assistant/settings.py#L15) | `UVICORN_HOST` | Env file, or the container's options. See [Remote access](REMOTE_ACCESS.md) |
 | Names it may be opened at, besides `localhost` | None | [`settings.py:17`](../backend/src/personal_assistant/settings.py#L17) | `PA_ALLOWED_HOSTS` | Env file |
 | Password | None, so only this computer may use it | [`settings.py:13`](../backend/src/personal_assistant/settings.py#L13) | `PA_PASSWORD_HASH`, or `scripts/setup-environment.sh` | Env file |
 | Shortest password | 12 characters | [`auth.py:17`](../backend/src/personal_assistant/auth.py#L17) | `--set-password` takes any length | Code |
 | A sign-in lasts | 30 days | [`auth.py:14`](../backend/src/personal_assistant/auth.py#L14) | Code only | Code |
-| Data folder | `/data` | [`settings.py:36`](../backend/src/personal_assistant/settings.py#L36) | `PA_DATA_DIR` | Env file |
-| Speech models | None, so voice is off | [`settings.py:33`](../backend/src/personal_assistant/settings.py#L33) | `PA_SPEECH_DIR` | Set by `compose.yaml`, or the container's options |
-| Tool lock file | None | [`settings.py:32`](../backend/src/personal_assistant/settings.py#L32) | `PA_LOCK_FILE` | Set by `compose.yaml`, or the container's options |
+| Data folder | `/data` | [`settings.py:38`](../backend/src/personal_assistant/settings.py#L38) | `PA_DATA_DIR` | Env file |
+| Speech models | None, so voice is off | [`settings.py:35`](../backend/src/personal_assistant/settings.py#L35) | `PA_SPEECH_DIR` | Set by `compose.yaml`, or the container's options |
+| Tool lock file | None | [`settings.py:34`](../backend/src/personal_assistant/settings.py#L34) | `PA_LOCK_FILE` | Set by `compose.yaml`, or the container's options |
 | Kind of environment | `development` | [`settings.py:12`](../backend/src/personal_assistant/settings.py#L12) | `PA_ENVIRONMENT` | Set by `compose.yaml` |
 | Backups kept | All of the last day, then 7 days and 4 weeks | [`backup.py:27`](../backend/src/personal_assistant/backup.py#L27) | Code only | Code |
 | Staging looks for a new version | Every 5 minutes | [`personal-assistant-staging.timer:6`](../deploy/personal-assistant-staging.timer#L6) | That file | systemd |
-| Memory of the container | 4 GB | [`compose.yaml:44`](../compose.yaml#L44) | That file | Code |
+| Memory of the container | 4 GB | [`compose.yaml:46`](../compose.yaml#L46) | That file | Code |
 
 ## Possible changes
 

@@ -31,6 +31,19 @@ The proxy ends HTTPS and passes plain HTTP to the app. In this example it is ano
 | `<app-ip>` | The address of the computer that runs the app, such as `192.168.1.40` |
 | `<port>` | `8711` for staging, `8710` for production |
 
+**Before you start**, you need:
+
+- The app running and healthy on its own computer: `curl http://127.0.0.1:<port>/api/health` answers `"status":"ok"`.
+- A proxy that is already running, with a certificate for the name. On a home network, a wildcard
+  certificate from a DNS challenge needs no port open to the internet.
+- DNS on your network that answers the name with `<proxy-ip>`, not with `<app-ip>`.
+- **Addresses that stay the same.** Reserve a DHCP lease for the app's computer and for the proxy, usually in the
+  router's settings. The proxy forwards to `<app-ip>`, and the firewall and the app trust `<proxy-ip>`, so either
+  one changing breaks access. `ip -4 addr` shows this computer's address.
+- `ufw`, or another firewall, turned on. If you use SSH, allow it before you turn the firewall on.
+
+Do steps 1 to 4 once for each environment, each with its own name, port and proxy host.
+
 **1. A password.** It is typed twice and not shown. Only its hash is saved.
 
 ```sh
@@ -44,7 +57,9 @@ sudo ufw allow from <proxy-ip> to any port <port> proto tcp
 sudo ufw status verbose    # must say "Status: active" and "deny (incoming)"
 ```
 
-**3. The name and the proxy.**
+To take the rule out again, put `delete` after `ufw`: `sudo ufw delete allow from ...`.
+
+**3. The name and the proxy.** This restarts the app, and refuses if there is no password yet.
 
 ```sh
 scripts/setup-environment.sh staging --remote pa.example.com <proxy-ip>
@@ -107,12 +122,32 @@ Manager, make an **Access List** with your network, such as `192.168.1.0/24`, un
 choose it in the proxy host. Leave its user names empty: the app has its own sign-in. In plain nginx, add
 `allow 192.168.1.0/24;` and `deny all;` to the `location`.
 
-**6. Check it.** Open `https://pa.example.com` on the phone and sign in.
+**6. Check it.** On the app's computer:
+
+```sh
+ss -ltn | grep <port>                       # 0.0.0.0:<port>, not 127.0.0.1:<port>
+sudo ufw status | grep <port>               # ALLOW, from <proxy-ip> only
+getent hosts pa.example.com                 # <proxy-ip>
+curl -H 'Host: pa.example.com' http://127.0.0.1:<port>/api/health    # not "Unknown host"
+curl https://pa.example.com/api/health      # through the proxy: "status":"ok" and "sign_in":true
+```
+
+The last one gets `403` if the proxy's access list leaves out this computer. Then open `https://pa.example.com`
+on the phone, sign in, send a message and try voice.
+
+### If it doesn't work
+
+Run the checks above in order. The first one that fails is the one to fix.
 
 | What you see | Likely cause |
 |---|---|
-| It hangs, or `504` | The firewall stops the proxy |
-| `502` | Nothing listens there: `ss -ltn` should show `0.0.0.0:<port>` |
+| `502`, `504` or it hangs | The proxy can't reach the app. The next three rows say why |
+| ... and `ss` shows `127.0.0.1:<port>` | The app still listens on its own computer only. Do step 3. A proxy host and a firewall rule don't change this |
+| ... and `ufw status` has no rule for the port | The firewall drops the proxy's requests, which shows as a long wait, then `504` (after 90 seconds in Nginx Proxy Manager). Do step 2 |
+| ... and both are right | The proxy host has the wrong address, port or scheme. It must be `http`, and `<app-ip>` must still be this computer's address |
+| The name isn't found, or opens something else | DNS doesn't answer with `<proxy-ip>`. The phone may use other DNS, such as mobile data, a VPN or private DNS |
+| A certificate warning | The proxy host has no certificate for this name |
+| `--remote` says there is no password | Do step 1 first |
 | "Unknown host" | The name isn't in `PA_ALLOWED_HOSTS`, or the proxy doesn't pass it on |
 | "Requests from another site are refused" when you sign in | `FORWARDED_ALLOW_IPS` isn't the address the proxy connects from, or `X-Forwarded-Proto` is missing |
 | `403` from the proxy itself | Its access list doesn't include your phone |

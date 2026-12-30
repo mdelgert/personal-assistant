@@ -28,9 +28,13 @@ fail() {
   exit 1
 }
 
-# The state folder holds "current" and "passed", with lines of: commit image time
+# The state folder holds "current" and "passed", with lines of: commit image time release
 current_commit() { [ -f "$state/current" ] && cut -d' ' -f1 "$state/current" || true; }
 current_image() { [ -f "$state/current" ] && cut -d' ' -f2 "$state/current" || true; }
+new_release="" # Only production gets one, before it deploys.
+release_of() { # commit ; what runs keeps its own, also when a new version is taken back
+  if [ "$1" = "$(current_commit)" ]; then cut -d' ' -f4 "$state/current"; else echo "$new_release"; fi
+}
 
 fetch_main() {
   # HTTPS, because a timer has no SSH key. The repository is public.
@@ -78,7 +82,7 @@ compose() { # commit image arguments...
     files+=(-f "$work/compose.gpu.yaml")
   fi
   PA_PROJECT=$project PA_IMAGE=$image PA_ENV_FILE=$env_file PA_ENVIRONMENT=$environment \
-    PA_PORT=$port PA_LISTEN=$listen PA_LOCKS=$locks PA_SPEECH=$speech docker compose "${files[@]}" "$@"
+    PA_PORT=$port PA_LISTEN=$listen PA_RELEASE=$(release_of "$commit") PA_LOCKS=$locks PA_SPEECH=$speech docker compose "${files[@]}" "$@"
 }
 
 data_command() { # image arguments... ; works on the data while the app is stopped
@@ -152,7 +156,7 @@ replace_with() { # commit image ; the same steps for every environment
     fi
   fi
   if start "$commit" "$image"; then
-    echo "$commit $image $(date -Is)" | tee "$state/current" >>"$state/passed"
+    echo "$commit $image $(date -Is) $new_release" | tee "$state/current" >>"$state/passed"
     say "now runs $commit"
     return
   fi
@@ -202,15 +206,19 @@ wait_until_healthy() { # container
   return 1
 }
 
-release() { # commit
-  local day tag number=1
+next_release() { # prints today's next tag
+  local day tags last
   day=v$(date +%Y.%m.%d)
-  while gh release view "$day.$number" --repo "$repository" >/dev/null 2>&1; do number=$((number + 1)); done
-  tag=$day.$number
-  if gh release create "$tag" --repo "$repository" --target "$1" --generate-notes; then
-    say "tagged as $tag"
+  tags=$(gh api "repos/$repository/git/matching-refs/tags/$day." --jq '.[].ref') || return 1
+  last=$(sed 's/.*\.//' <<<"$tags" | sort -n | tail -n 1)
+  echo "$day.$((${last:-0} + 1))"
+}
+
+release() { # commit
+  if gh release create "$new_release" --repo "$repository" --target "$1" --generate-notes; then
+    say "tagged as $new_release"
   else
-    say "deployed, but the release couldn't be created. Make it by hand for $1"
+    say "deployed, but the release couldn't be created. Make $new_release by hand for $1"
   fi
 }
 
@@ -259,6 +267,11 @@ else
   [ -n "$image" ] || fail "$commit hasn't passed on $tried_on"
   [ "$commit" != "$(current_commit)" ] || { say "already runs $commit"; exit 0; }
   [[ $image != *@* ]] || pull "@${image#*@}" >/dev/null || fail "$image can't be pulled"
+  if [ "$environment" = production ]; then
+    new_release=$(next_release) || fail "GitHub didn't give the next release number, so nothing was changed"
+  else
+    new_release=release-of-$commit
+  fi
   [ -z "$(current_image)" ] || rehearse "$commit" "$image"
   replace_with "$commit" "$image"
   [ "$environment" != production ] || release "$commit"
