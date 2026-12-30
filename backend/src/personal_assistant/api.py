@@ -1,5 +1,6 @@
 """HTTP routes. Sign-in is enforced in security.py, not route by route."""
 
+import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from typing import Annotated
@@ -12,6 +13,7 @@ from pydantic_ai.models import Model
 from personal_assistant import __version__
 from personal_assistant.agent import create_agent, ollama_model
 from personal_assistant.auth import SESSION_SECONDS, WAIT_SECONDS, Auth, TooManyAttempts
+from personal_assistant.backup import Backups
 from personal_assistant.chats import chat_routes, open_store
 from personal_assistant.database import Database
 from personal_assistant.replies import Replies, reply_routes
@@ -73,7 +75,9 @@ def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        daily = asyncio.create_task(Backups(settings.data_dir).run_daily())
         yield
+        daily.cancel()
         await replies.stop()
 
     # Built-in API docs load scripts from a public CDN, so they stay off.
