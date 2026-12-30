@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { About } from "./About";
 import { ApiError, api } from "./api";
 import type { Health } from "./api-types";
-import { Chats } from "./Chats";
+import { ChatRuntime } from "./chat/runtime";
+import { Shell } from "./chat/Shell";
 import { SignIn } from "./SignIn";
 
 /** Staging looks different, so it isn't mistaken for production. */
@@ -19,7 +19,13 @@ function StagingBanner() {
     document.title = "STAGING: Personal assistant";
     document.querySelector("link[rel=icon]")?.setAttribute("href", "/icon-staging.svg");
   }, [staging]);
-  return staging && <p className="staging">STAGING: test copy, data may be deleted</p>;
+  return (
+    staging && (
+      <p className="bg-[#c2410c] px-4 py-0.5 text-center text-sm font-semibold text-white">
+        STAGING: test copy, data may be deleted
+      </p>
+    )
+  );
 }
 
 type State = "loading" | "signed-in" | "signed-out" | { error: string };
@@ -52,27 +58,24 @@ export function App() {
   }
 
   return (
-    <main>
+    <main className="flex h-dvh flex-col">
       <StagingBanner />
-      <header>
-        <h1>Personal assistant</h1>
-        {state === "signed-in" && (
-          <button type="button" onClick={signOut}>
-            Sign out
-          </button>
-        )}
-      </header>
       {state === "signed-out" && <SignIn onSignedIn={() => setState("signed-in")} />}
-      {state === "signed-in" && <Chats />}
+      {state === "signed-in" && (
+        <div className="min-h-0 flex-1">
+          <ChatRuntime>
+            <Shell onSignOut={signOut} />
+          </ChatRuntime>
+        </div>
+      )}
       {typeof state === "object" && (
-        <p role="alert">
+        <p role="alert" className="m-auto text-sm">
           {state.error}{" "}
-          <button type="button" onClick={check}>
+          <button type="button" onClick={check} className="underline underline-offset-2">
             Try again
           </button>
         </p>
       )}
-      <About />
     </main>
   );
 }

@@ -18,9 +18,8 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Chat uses `qwen3.5:4b` with thinking turned off, for quick replies. `gemma4:12b` and `qwen3.8:27b` are also on `o1` | `PA_MODEL`; `backend/src/personal_assistant/agent.py` | Set `PA_MODEL` in the private env file |
 | Closing the page or losing the connection stops the reply and saves what was written, instead of finishing it in the background | `backend/src/personal_assistant/replies.py` | Don't cancel in `ReplyResponse` |
 | Removed the library's limit of 50 model requests per chat. The agent has no tools yet, so it can't loop. Decide on a limit per reply before tools arrive (M1b) | `backend/src/personal_assistant/replies.py` | Set `request_limit` |
-| Added two runtime dependencies for Markdown: `react-markdown` 10.1.0 and `remark-gfm` 4.0.1 (both MIT) | `frontend/package.json` | Revert the PR for #5 |
+| Added `remark-gfm` 4.0.1 (MIT) for Markdown tables | `frontend/package.json` | Remove it from `MarkdownText.tsx` |
 | Generate the API types with a small script, because `openapi-typescript` doesn't support TypeScript 7 | `scripts/api_types.py` | Switch to that package when it does |
-| Opening another chat reloads the page, so a reply still being written is stopped and saved as it is | `frontend/src/Chats.tsx` | Revisit with chat management in M2 |
 | Shipped `use-composed-ref` (part of assistant-ui) with the standard MIT text: its author declares MIT but publishes no license file | `licenses/use-composed-ref.txt` | Replace the text if the author adds one |
 | Merged #5 although its diff is over the 400-line limit in `AGENTS.md`. About half is browser tests and styles | PR for #5 | Review it, or raise the limit |
 | The app makes the daily backup itself, at startup and then hourly if a day has passed, instead of a timer on `o1` | `backend/src/personal_assistant/backup.py` | Call the `create` command from a timer |
@@ -39,6 +38,14 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | After each reply the chat's own model writes up to three suggested messages. A new reply cancels them | `backend/src/personal_assistant/suggestions.py` | Return nothing from `suggest` |
 | Thumbs up and down are only stored. Nothing uses them yet | `backend/src/personal_assistant/migrations/0002_feedback.sql` | Ignore the table |
 | Named `httpx2` as a direct dependency. Pydantic AI already installed it | `backend/pyproject.toml` | Remove the line |
+| Rebuilt the page as a copy of the assistant-ui.com demo: its layout, dark colours, fonts and components, copied from commit `2cbc312` (MIT). Lint rules are off for the copied folder only | `frontend/src/components/README.md`, `frontend/biome.json` | Revert the PR for #34 |
+| Added the runtime packages the demo's components use, among them Base UI, `lucide-react`, `cmdk` and `assistant-stream`, and Tailwind to build the styles | `frontend/package.json` | Revert the PR for #34 |
+| Allowed the font license OFL-1.1 for the demo's two fonts, Public Sans and JetBrains Mono. The app serves them itself | `licenses/policy.toml` | Use system fonts and remove the lines |
+| Opening the app starts a new thread, as the demo does, instead of the latest chat | `frontend/src/chat/runtime.tsx` | Choose the newest chat in `ChatRuntime` |
+| Left out of the demo's page: slash commands, memory, quoting, the reason box after a thumbs down, switching between old versions of a reply, and coloured code | `frontend/src/chat/` | Open an issue for any that are wanted |
+| Read aloud uses only voices installed on the computer, because Chrome's other voices send the text to Google. With no such voice the button is off | `frontend/src/chat/speech.ts` | Drop the `localService` filter |
+| The attach button is off until M2 and the microphone until M5 | `frontend/src/chat/Composer.tsx` | They come with those milestones |
+| Did not sign in to staging or production to check the page: agents may not read the password files. The same commit was checked in a throwaway copy with real Ollama | `AGENTS.md`, `.claude/settings.json` | Sign in and look |
 
 ## Restore normal rules after the MVP
 
@@ -48,11 +55,11 @@ these rules, because agents use Matthew's own account.
 
 | Relaxed on 2026-12-29 | Rule that returns when the row is deleted |
 |---|---|
-| Agents merged sensitive changes without Matthew's review: sign-in, stored data, CI, dependencies, licenses, deploy scripts and Compose (#17, #20, #24, #25, #27, #28, #29, #30, and the documentation PR for #31) | `AGENTS.md`, Sensitive changes: Matthew approves before merge |
+| Agents merged sensitive changes without Matthew's review: sign-in, stored data, CI, dependencies, licenses, deploy scripts and Compose (#17, #20, #24, #25, #27, #28, #29, #30, #32, #35 and the PR for #34) | `AGENTS.md`, Sensitive changes: Matthew approves before merge |
 | Agents may deploy production without a request for that deploy | `AGENTS.md`, Production: deploy only on Matthew's explicit request |
-| Agents labelled issues `ready` (#1 to #9, #18, #31) | `AGENTS.md`, Hard rule 2: only Matthew decides that an issue is ready |
+| Agents labelled issues `ready` (#1 to #9, #18, #31, #33, #34) | `AGENTS.md`, Hard rule 2: only Matthew decides that an issue is ready |
 | Agents changed GitHub settings (the ruleset and CodeQL) | `AGENTS.md`, Sensitive changes: GitHub settings |
-| Agents went past the 400-line limit (#27) and prepared the next issue while a PR was in CI | `AGENTS.md`, Stop and report when; Hard rule 3 |
+| Agents went past the 400-line limit (#27, #35 and the PR for #34) and prepared the next issue while a PR was in CI | `AGENTS.md`, Stop and report when; Hard rule 3 |
 | Agents may delete or reset any personal-assistant data, because all of it is throwaway | `AGENTS.md`, Data: deleting real data needs Matthew's OK. Delete this row before entering real data |
 
 Not relaxed, and staying as it is: agents merge ordinary PRs themselves when `ci` is green.

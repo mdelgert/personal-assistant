@@ -30,11 +30,16 @@ export async function checkedFetch(
   );
 }
 
-export function api(path: string, body?: unknown): Promise<Response> {
-  if (body === undefined) return checkedFetch(`/api/${path}`);
+/** Sends the body as JSON. The method is POST when there is a body, unless given. */
+export function api(path: string, body?: unknown, method?: string): Promise<Response> {
+  if (body === undefined) return checkedFetch(`/api/${path}`, { method: method ?? "GET" });
   return checkedFetch(`/api/${path}`, {
-    method: "POST",
+    method: method ?? "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+export async function read<T>(path: string): Promise<T> {
+  return (await api(path)).json();
 }

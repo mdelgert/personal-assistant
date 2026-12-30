@@ -31,7 +31,7 @@ test.each([
     "fetch",
     vi.fn(async (path: string) =>
       path === "/api/health"
-        ? Response.json({ environment })
+        ? Response.json({ environment, version: "1.0.0", commit: "abcdef0" })
         : new Response(JSON.stringify({ detail: "" }), { status: 401 }),
     ),
   );
