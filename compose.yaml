@@ -11,6 +11,8 @@ services:
         format: raw
     environment:
       PA_ENVIRONMENT: ${PA_ENVIRONMENT:?}
+      # The release tag. Empty on staging, which shows the version in the image.
+      PA_RELEASE: ${PA_RELEASE:-}
       UVICORN_PORT: ${PA_PORT:?}
       UVICORN_HOST: ${PA_LISTEN:-127.0.0.1}
       PA_LOCK_FILE: /locks/tools.json

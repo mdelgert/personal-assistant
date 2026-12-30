@@ -85,7 +85,7 @@ test("sign-in lasts through a reload and ends at sign-out", async ({ page }) => 
 test("About shows the version", async ({ page }) => {
   await page.goto("/");
   await page.getByText("About", { exact: true }).click();
-  await expect(page.getByText(/^Version \d+\.\d+\.\d+, commit/)).toBeVisible();
+  await expect(page.getByText(/^Version dev, commit/)).toBeVisible();
   await expect(page.getByRole("link", { name: "Third-party notices" })).toHaveAttribute(
     "href",
     "/third-party-notices.txt",

@@ -45,6 +45,7 @@ COPY --from=licenses /build/notices.txt ./static/third-party-notices.txt
 RUN rm static/licenses.json && install -d -o 10001 -g 10001 /data
 VOLUME /data
 ARG COMMIT=unknown
+ARG VERSION=dev
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONPATH=/app/src \
     PYTHONUNBUFFERED=1 \
@@ -55,7 +56,8 @@ ENV PATH=/app/.venv/bin:$PATH \
     PA_DATA_DIR=/data \
     LD_LIBRARY_PATH=/app/.venv/lib/python3.14/site-packages/nvidia/cublas/lib:/app/.venv/lib/python3.14/site-packages/nvidia/cudnn/lib \
     CUDA_CACHE_PATH=/data/gpu-cache \
-    PA_COMMIT=$COMMIT
+    PA_COMMIT=$COMMIT \
+    PA_VERSION=$VERSION
 USER 10001
 # Run with host networking, not -p: see Networking in docs/plan.md. The app listens on
 # the computer's loopback address only. Staging sets UVICORN_PORT=8711.
