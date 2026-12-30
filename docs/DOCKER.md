@@ -1,0 +1,64 @@
+# Docker
+
+The image is `ghcr.io/mdelgert/personal-assistant`, for amd64. `latest` is the newest commit on
+`main` that passed the tests; every commit also has a tag of its own.
+
+```sh
+docker run -d --name personal-assistant --pull always --network host -v personal-assistant-data:/data ghcr.io/mdelgert/personal-assistant:latest
+```
+
+It uses `--network host`, and not `-p`, because it listens on `127.0.0.1` only and expects Ollama
+there too. Docker Desktop needs **Settings, Resources, Network, Enable host networking**; that is
+not tested yet.
+
+## Everyday
+
+| To | Run |
+|---|---|
+| Update | `docker rm -f personal-assistant`, then the command above. Chats stay in the volume |
+| Stop, start | `docker stop personal-assistant`, `docker start personal-assistant` |
+| Start with the computer | Add `--restart unless-stopped` |
+| See the log | `docker logs personal-assistant` |
+| Remove it, **with all chats** | `docker rm -f personal-assistant && docker volume rm personal-assistant-data` |
+
+## Options
+
+Add them before the image's name.
+
+| Option | For |
+|---|---|
+| `-e UVICORN_PORT=8720` | Another port |
+| `-e PA_MODEL=<name>` | Another model in Ollama. You can also choose one in Settings |
+| `-e PA_OLLAMA_URL=http://<address>:11434/v1` | Ollama somewhere else. Chats then cross your network unencrypted |
+| `-e 'PA_PASSWORD_HASH=<hash>'` | A sign-in, see below |
+
+## Voice
+
+Download the speech models once, about 1 GB:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mdelgert/personal-assistant/main/scripts/get-speech-models.sh | bash -s -- ~/speech
+```
+
+Then add `-v ~/speech:/speech:ro -e PA_SPEECH_DIR=/speech`. Speech runs on the processor and needs
+about 2 GB of memory.
+
+To listen with Whisper instead of Parakeet, add `whisper-small` after `~/speech` in the download,
+and `-e PA_LISTENER=whisper-small` to the app. `whisper-base` is faster, and
+`whisper-large-v3-turbo` is slower but makes fewer mistakes.
+
+## A password
+
+Without one, everyone who can use this computer is the owner. To make one:
+
+```sh
+docker run --rm -it --entrypoint python ghcr.io/mdelgert/personal-assistant:latest -m personal_assistant.auth
+```
+
+It prints `PA_PASSWORD_HASH=` and a hash. Add all of it after `-e`, in single quotes, because the hash
+contains `$`.
+
+## Backups
+
+The app backs up its databases every day, inside the volume. The keys of model services and MCP
+servers are encrypted, and what opens them is left out of the backups.

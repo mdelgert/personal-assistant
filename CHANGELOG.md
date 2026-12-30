@@ -1,0 +1,24 @@
+# Changelog
+
+Every commit on `main` is a version. This lists what changed for whoever uses the app.
+
+## 2026-12-30
+
+- **Voices:** Kokoro speaks, with 28 voices to choose from and hear in Settings. Whisper can listen
+  instead of Parakeet. **Before updating, run `scripts/get-speech-models.sh` again**, or voice is off.
+- **Voice controls:** Stop speaking and Esc, a keyboard shortcut, start muted, start new chats with
+  voice, and a lost connection comes back by itself.
+- **Model services:** add OpenAI, Anthropic, OpenRouter, another Ollama or a similar service in
+  Settings, with its key encrypted. The `PA_CLOUD_` settings are gone.
+- **Instructions** for the assistant can be edited in Settings.
+- **MCP servers** can have an access token, and can be turned off.
+- **Chats:** deleting asks first, messages show their time, and replies their model. The assistant
+  can tell the time.
+- **API documentation** at `/api/docs`.
+- **No password needed** on a computer of your own, and one command to run the app anywhere.
+- **License:** GPL-3.0-only, instead of MIT.
+
+## 2026-12-29
+
+- The first version: chat with local models in Ollama, pictures, MCP tools with approvals, voice,
+  backups, staging and production.
