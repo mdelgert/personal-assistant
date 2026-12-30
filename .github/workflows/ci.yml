@@ -58,6 +58,7 @@ jobs:
           persist-credentials: false
       - run: make image
       - run: make smoke
+      - run: make test-deploy
 
   dependency-review:
     runs-on: ubuntu-24.04

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# What is in progress: open PRs, claimed issues and worktrees.
+# What is in progress and what each environment runs.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 repo=mdelgert/personal-assistant
@@ -10,4 +10,23 @@ echo "Claimed issues:"
 git ls-remote --heads origin 'issue/*' | sed 's/^/  /'
 echo "Worktrees:"
 git worktree list | sed 's/^/  /'
-echo "Staging and production: not set up yet (M1a)."
+show() ( # in a subshell, because environment.sh sets the same names each time
+  source scripts/environment.sh "$1"
+  if [ ! -f "$state/current" ]; then
+    echo "$1: not deployed"
+    return
+  fi
+  read -r commit _ since <"$state/current"
+  health=$(curl -s --max-time 3 "http://localhost:$port/api/health" || true)
+  running=$(sed -n 's/.*"commit":"\([^"]*\)".*/\1/p' <<<"$health")
+  if [ "$running" = "$commit" ]; then
+    echo "$1: http://localhost:$port runs ${commit:0:7} since $since"
+  else
+    echo "$1: PROBLEM. It should run ${commit:0:7}, but http://localhost:$port runs ${running:-nothing}"
+  fi
+  if [ -s "$state/failed" ]; then
+    echo "  Failed and skipped: $(cut -c1-7 "$state/failed" | tail -3 | xargs)"
+  fi
+)
+show staging
+echo "Newest merged commit: $(git ls-remote origin refs/heads/main | cut -c1-7)"

@@ -21,3 +21,23 @@ test("offers to try again when the server fails", async () => {
   expect((await screen.findByRole("alert")).textContent).toContain("Server error 500");
   expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
 });
+
+test.each([
+  ["staging", "/icon-staging.svg"],
+  ["production", "/icon.svg"],
+])("%s has its own look", async (environment, icon) => {
+  document.head.innerHTML = '<link rel="icon" href="/icon.svg">';
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) =>
+      path === "/api/health"
+        ? Response.json({ environment })
+        : new Response(JSON.stringify({ detail: "" }), { status: 401 }),
+    ),
+  );
+  const { unmount } = render(<App />);
+  await screen.findByLabelText("Password");
+  await vi.waitFor(() => expect(document.querySelector("link")?.getAttribute("href")).toBe(icon));
+  expect(Boolean(screen.queryByText(/^STAGING/))).toBe(environment === "staging");
+  unmount();
+});

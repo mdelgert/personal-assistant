@@ -4,11 +4,11 @@ A personal assistant for one owner: a FastAPI and
 [Pydantic AI](https://pydantic.dev/docs/ai/) backend with an
 [assistant-ui](https://www.assistant-ui.com/) front end.
 
-**Status:** an empty skeleton. Chat comes next, in milestone M1a.
+**Status:** early. Typed chat with a local Ollama model works. Tools, images and voice come later.
 
 ## Run it
 
-You need Docker, Git and Make. Everything else is in the test container.
+You need Docker, Git, Make, and [Ollama](https://ollama.com/) with `qwen3.5:4b`. Everything else is in the test container.
 
 ```sh
 make dev     # throwaway run at http://localhost:5173, password "development"

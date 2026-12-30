@@ -14,6 +14,7 @@ export type Health = {
   status: string;
   commit: string;
   version: string;
+  environment: string;
 };
 
 export type SignIn = {
