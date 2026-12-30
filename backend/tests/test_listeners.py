@@ -4,7 +4,6 @@ import hashlib
 import re
 import time
 from collections.abc import Callable
-from dataclasses import replace
 from pathlib import Path
 
 import httpx2
@@ -214,20 +213,18 @@ def test_without_its_gpu_the_same_files_run_on_the_cpu(
     settings: Settings,
     network: dict[str, bytes],
     monkeypatch: pytest.MonkeyPatch,
-    tmp_path: Path,
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     model = settings.data_dir / "speech/faster-whisper-small/model"
     model.parent.mkdir(parents=True)
     model.write_bytes(GOOD)
     monkeypatch.setattr(gpu.Gpu, "problem", "")
-    settings = replace(settings, gpu_dir=tmp_path)
     with owner(settings, network, FakeSpeech()) as client:
         client.put("/api/voice/listening", json={"listener": "whisper-small", "device": "gpu"})
     monkeypatch.setattr(gpu.Gpu, "problem", "No NVIDIA GPU was found.")
     with owner(settings, network, FakeSpeech()) as client:
         assert not client.get("/api/voice").json()["available"], "nothing here can run them"
-    monkeypatch.setattr(gpu.Gpu, "folder", tmp_path)
+    monkeypatch.setattr(gpu.Gpu, "installed", True)
     with owner(settings, network, FakeSpeech()) as client:
         wait_for_tools(client)
         assert loaded_by_talking(client) == "Whisper small on the CPU"
@@ -243,24 +240,11 @@ def test_parakeet_stays_on_the_cpu(
         assert client.put("/api/voice/listening", json=change).json()["device"] == "cpu"
 
 
-def test_why_there_is_no_gpu(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    listed = tmp_path / "gpu.txt"
-    monkeypatch.setattr(gpu, "LIST", listed)
-    monkeypatch.setattr(gpu, "cards", lambda: 0)
-    assert gpu.Gpu(tmp_path, tmp_path).problem == "No NVIDIA GPU was found."
+def test_why_there_is_no_gpu(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(gpu, "cards", lambda: 1)
-    assert "Run the installer" in gpu.Gpu(tmp_path, tmp_path).problem
-    listed.write_text("a==1")
-    gpu.place(tmp_path, "a==1").mkdir()
-    assert not gpu.Gpu(tmp_path, tmp_path).problem
-    # Another version of the app needs other files.
-    listed.write_text("a==2")
-    assert "Run the installer" in gpu.Gpu(tmp_path, tmp_path).problem
-
-
-def test_what_the_image_has_is_not_downloaded_again() -> None:
-    numpy = gpu.version("numpy")
-    other = "av==1.0 ; y \\\n    --hash=sha256:b\n"
-    listed = f"# made by uv\nnumpy=={numpy} \\\n    --hash=sha256:a\n    # via x\n{other}"
-    assert gpu.missing(listed) == other
-    assert "numpy==0.1" in gpu.missing("numpy==0.1 \\\n    --hash=sha256:a\n")
+    monkeypatch.setattr(gpu.Gpu, "installed", False)
+    assert "run the installer with --gpu" in gpu.Gpu().problem
+    monkeypatch.setattr(gpu.Gpu, "installed", True)
+    assert not gpu.Gpu().problem
+    monkeypatch.setattr(gpu, "cards", lambda: 0)
+    assert gpu.Gpu().problem == "No NVIDIA GPU was found."

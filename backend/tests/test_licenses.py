@@ -51,6 +51,13 @@ def test_exception_covers_only_the_named_package_and_license() -> None:
     assert problem("regex", "GPL-2.0-only", POLICY)
 
 
+def test_the_gpu_brings_only_what_was_accepted_by_name() -> None:
+    nvidia = "LicenseRef-NVIDIA-Proprietary"
+    assert problem("nvidia-cublas-cu12", nvidia, POLICY) is None
+    assert problem("ctranslate2", "", POLICY) is None
+    assert problem("nvidia-other", nvidia, POLICY)
+
+
 def test_shipped_package_without_a_license_text_fails() -> None:
     package = {"name": "example", "version": "1.0", "identifier": "MIT"}
     with pytest.raises(SystemExit, match="example"):

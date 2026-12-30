@@ -22,7 +22,7 @@ What was set when the repository was created, and what is left.
 | What it is | The app. Staging and production run it | The toolbox for tests, in CI and on your own computer |
 | Holds | The app and what it needs to run | Playwright with its browsers, Python with uv, Node, pnpm, gitleaks and every locked dependency. No app code and no secrets |
 | Made from | `Dockerfile` | `docker/test.Dockerfile` |
-| Tag | The commit. `latest` is the newest one, for trying the app elsewhere | A hash of its Dockerfile and the dependency files, from `scripts/test-image.sh` |
+| Tag | The commit, and with `-gpu` after it the one for [an NVIDIA GPU](VOICE.md#turn-on-the-gpu). `latest` and `gpu` are the newest ones, for trying the app elsewhere | A hash of its Dockerfile and the dependency files, from `scripts/test-image.sh` |
 | Size | About 0.9 GB | About 5 GB |
 
 - **Deploying:** staging runs the image of the newest commit on `main`. Production gets the very

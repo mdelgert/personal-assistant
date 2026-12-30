@@ -19,8 +19,6 @@ class Settings:
     speech_dir: Path | None = None
     listener: str = ""
     """Who listens until the owner chooses in Settings, such as whisper-small."""
-    gpu_dir: Path | None = None
-    """What an NVIDIA GPU needs. See gpu.py."""
     commit: str = "unknown"
     model: str = "qwen3.5:4b"
     ollama_url: str = "http://127.0.0.1:11434/v1"
@@ -30,7 +28,6 @@ class Settings:
         static_dir = env.get("PA_STATIC_DIR")
         lock_file = env.get("PA_LOCK_FILE")
         speech_dir = env.get("PA_SPEECH_DIR")
-        gpu_dir = env.get("PA_GPU_DIR")
         return cls(
             data_dir=Path(env.get("PA_DATA_DIR") or "/data"),
             environment=env.get("PA_ENVIRONMENT") or "development",
@@ -40,7 +37,6 @@ class Settings:
             lock_file=Path(lock_file) if lock_file else None,
             speech_dir=Path(speech_dir) if speech_dir else None,
             listener=env.get("PA_LISTENER") or cls.listener,
-            gpu_dir=Path(gpu_dir) if gpu_dir else None,
             commit=env.get("PA_COMMIT") or "unknown",
             model=env.get("PA_MODEL") or cls.model,
             ollama_url=env.get("PA_OLLAMA_URL") or cls.ollama_url,

@@ -26,15 +26,21 @@ It needs an NVIDIA GPU and the
 curl -fsSL https://raw.githubusercontent.com/mdelgert/personal-assistant/main/scripts/get-docker.sh | bash -s -- --gpu
 ```
 
-This downloads faster-whisper and NVIDIA's libraries, about 1.5 GB, and Whisper large-v3-turbo, 1.6 GB. The
-installer remembers it, and `--no-gpu` turns it off. [By hand](DOCKER.md#an-nvidia-gpu) works too.
+This uses the image with the tag `gpu`, and also downloads Whisper large-v3-turbo, 1.6 GB. The installer
+remembers it, and `--no-gpu` goes back. [By hand](DOCKER.md#an-nvidia-gpu) works too.
 
-They are an add-on and not in the image, because most people don't need them, they
-take 2.4 GB on the disk, and NVIDIA and Intel have license terms of their own for them. The versions and
-checksums are pinned in `backend/uv.lock`, group `gpu`.
+`docker info` should list `nvidia.com/gpu`. If it doesn't, run
+`sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml`.
 
-With `scripts/deploy.sh`, make the folder `~/.local/share/personal-assistant/gpu`. The next deploy of each
-environment fills it and uses the GPU.
+There are two images from one `Dockerfile` and one lockfile. `GPU=1` adds faster-whisper and NVIDIA's
+libraries, the group `gpu` in `backend/pyproject.toml`:
+
+| Tag | Download | On the disk |
+|---|---|---|
+| `latest` | 0.2 GB | 0.6 GB |
+| `gpu` | 1.7 GB | 3.0 GB |
+
+`scripts/deploy.sh` takes the one with `-gpu` after the commit if Docker offers an NVIDIA GPU.
 
 ## Measured
 

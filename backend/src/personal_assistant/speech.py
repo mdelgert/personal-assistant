@@ -4,6 +4,7 @@ The models are files that scripts/get-speech-models.sh downloads once. Without t
 """
 
 import ctypes
+import importlib
 import re
 import threading
 from pathlib import Path
@@ -18,7 +19,6 @@ import onnx_asr
 import onnxruntime  # pyright: ignore[reportMissingTypeStubs]
 
 from personal_assistant.ears import Ears, Listener
-from personal_assistant.gpu import Gpu
 from personal_assistant.listeners import Choice, Device
 
 assert pipecat_setup  # noqa: S101
@@ -182,9 +182,9 @@ class FasterWhisper:
     NO_SPEECH = 0.4
     """Pipecat's limit. Whisper makes up words for a part that is more likely silence than this."""
 
-    def __init__(self, folder: Path, gpu: Gpu, device: Device) -> None:
+    def __init__(self, folder: Path, device: Device) -> None:
         kind, numbers = ("cuda", "int8_float16") if device == "gpu" else ("cpu", "int8")
-        self.model: Any = gpu.faster_whisper().WhisperModel(
+        self.model: Any = importlib.import_module("faster_whisper").WhisperModel(
             str(folder), device=kind, compute_type=numbers, cpu_threads=THREADS
         )
         # The first time is slow, and shows whether it works.
@@ -201,7 +201,7 @@ class FasterWhisper:
         self.model = None
 
 
-def load_listener(gpu: Gpu, choice: Choice, folder: Path) -> Listener:
+def load_listener(choice: Choice, folder: Path) -> Listener:
     if folder.name.startswith("faster-"):
-        return FasterWhisper(folder, gpu, choice.device)
+        return FasterWhisper(folder, choice.device)
     return Parakeet(folder) if choice.listener == "parakeet" else Whisper(folder)

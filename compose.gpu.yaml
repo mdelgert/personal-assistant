@@ -1,13 +1,5 @@
-# Added by scripts/deploy.sh when Docker offers an NVIDIA GPU and its files are there. See docs/VOICE.md.
+# Added by scripts/deploy.sh for the image with the tag -gpu. See docs/VOICE.md.
 services:
   app:
-    gpus: all
-    environment:
-      PA_GPU_DIR: /gpu
-    volumes:
-      - type: bind
-        source: ${PA_GPU:?}
-        target: /gpu
-        read_only: true
-        bind:
-          create_host_path: false
+    devices:
+      - nvidia.com/gpu=all # needs the NVIDIA Container Toolkit's CDI spec

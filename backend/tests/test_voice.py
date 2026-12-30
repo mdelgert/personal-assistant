@@ -124,6 +124,16 @@ def test_it_hears_a_question_and_starts_to_speak_before_the_reply_is_finished(
     assert saved(client) == [caller.said[0], "".join(SENTENCES)]
 
 
+def test_a_slow_listener_loses_no_words(client: TestClient, speech: FakeSpeech) -> None:
+    # Longer than the wait for the end of a turn, like Whisper on a busy CPU.
+    speech.slowness = 3
+    with conversation(client) as caller:
+        for number in range(1, 4):
+            caller.say("question")
+            caller.wait(lambda wanted=number: len(caller.said) >= wanted, 10)
+            assert set(caller.said[-1].split()) == {"words"}
+
+
 @pytest.mark.parametrize("still_writing", [True, False])
 def test_talking_over_a_reply_stops_it_and_keeps_only_what_was_heard(
     client: TestClient, talker: Talker, still_writing: bool

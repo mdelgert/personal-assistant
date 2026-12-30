@@ -103,7 +103,7 @@ class Voices:
             raise SystemExit(f"PA_LISTENER must be one of: {', '.join(NAMES)}")
         self.folder = settings.speech_dir
         self.library = Library(settings.speech_dir, settings.data_dir / "speech", transport)
-        self.gpu = Gpu(settings.gpu_dir, settings.data_dir / "gpu-cache")
+        self.gpu = Gpu()
         self.default = settings.listener
         self.preferences = preferences
         self.replies = replies
@@ -123,13 +123,18 @@ class Voices:
             return self.fake
         from personal_assistant.speech import load_listener
 
-        return load_listener(self.gpu, choice, folder)
+        return load_listener(choice, folder)
 
     def find(self, choice: Choice) -> Path | None:
         if self.fake and choice == PARAKEET:
             return Path()
         folder = self.library.find(choice)
-        if folder is None and runs_on_gpu(choice.listener) and self.gpu.folder and self.gpu.problem:
+        if (
+            folder is None
+            and runs_on_gpu(choice.listener)
+            and self.gpu.installed
+            and self.gpu.problem
+        ):
             # The GPU is gone. faster-whisper also runs its files on the CPU, so voice stays on.
             folder = self.library.find(Choice(choice.listener, "gpu"))
         return folder
@@ -188,7 +193,7 @@ class Voices:
     async def ready(self) -> Speech:
         speech = await self.speaker()
         choice = self.choice
-        if self.gpu.root and self.gpu.problem:
+        if self.gpu.installed and self.gpu.problem:
             log.warning("Speech runs on the CPU. %s", self.gpu.problem)
         folder = self.find(choice)
         assert folder is not None  # noqa: S101

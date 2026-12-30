@@ -60,7 +60,7 @@ def problem(name: str, license_: str, policy: Policy) -> str | None:
     license_ = policy["aliases"].get(license_, license_)
     allowed = set(policy["allowed"])
     if exception := policy["exceptions"].get(name):
-        allowed.add(exception["license"])
+        allowed.update(exception["license"].split(" AND "))
     if permitted(license_, allowed):
         return None
     return f"{name}: license not allowed: {license_ or 'unknown'}"
@@ -117,6 +117,9 @@ def python_text(package: Distribution) -> str:
 
 def notices(bundle: list[dict[str, str]], policy: Policy) -> str:
     shipped = [(n, v, lic, python_text(p)) for n, v, lic, p in python_packages(policy)]
+    # The GPU's packages are only in its image, so `make check` doesn't see them.
+    if denied := [found for n, _, lic, _ in shipped if (found := problem(n, lic, policy))]:
+        raise SystemExit("\n".join(denied))
     shipped += [(p["name"], p["version"], p["identifier"], p.get("text") or "") for p in bundle]
     parts = [(POLICY_DIR / "source.txt").read_text()]
     missing: list[str] = []

@@ -8,6 +8,7 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
   instead of Parakeet. **Before updating, run `scripts/get-speech-models.sh` again**, or voice is off.
 - **Who listens** can be chosen in Settings: Parakeet or Whisper, on the CPU or an NVIDIA GPU, without a restart.
   For the GPU, run the installer with `--gpu`. See `docs/VOICE.md`.
+- **Voice** no longer loses what was said when the model that listens is slow.
 - **Settings** is one screen with sections: Models, Instructions, Voice, MCP connectors and About.
   A gear in the message box opens it too.
 - **MCP connectors** is the new name of the Tools screen. Each server has its own box, can be turned off or

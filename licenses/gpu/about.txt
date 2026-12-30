@@ -1,0 +1,13 @@
+This copy of personal-assistant can use an NVIDIA GPU, and holds parts that are not open source:
+
+- NVIDIA libraries (cuBLAS, cuDNN, NVRTC and the CUDA runtime), (c) NVIDIA Corporation, under NVIDIA's own
+  license agreements, which are below. The GPL does not cover these files. NVIDIA lets them be passed on
+  unmodified, as part of this application and not on their own.
+- The Intel(R) oneAPI Math Kernel Library, inside CTranslate2, (c) Intel Corporation, under the Intel
+  Simplified Software License, which is below. The GPL does not cover it. It may be passed on
+  unmodified, with that license.
+
+FFmpeg, x264, x265 and the other libraries inside PyAV (av): their exact versions, build scripts, patches and
+source addresses are at https://github.com/PyAV-Org/pyav-ffmpeg/tree/9.1-2
+Portions of this software are copyright (c) The FreeType Project (https://freetype.org). All rights reserved.
+FFmpeg is a trademark of Fabrice Bellard. x264 is (c) the x264 project, x265 (c) MulticoreWare, Inc.

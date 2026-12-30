@@ -35,8 +35,8 @@ audit: ## Known vulnerabilities in locked dependencies (needs the network)
 licenses: ## Only the license check from `make check`
 	$(TEST_RUN) python scripts/licenses.py check
 
-image: ## Build the production image
-	docker build --build-arg COMMIT=$$(git rev-parse HEAD) -t $(IMAGE) .
+image: ## Build the production image. GPU=1 for the one that can use an NVIDIA GPU
+	docker build --build-arg GPU=$(GPU) --build-arg COMMIT=$$(git rev-parse HEAD) -t $(IMAGE) .
 
 smoke: ## Start the production image with no network and check it
 	scripts/smoke.sh $(IMAGE)

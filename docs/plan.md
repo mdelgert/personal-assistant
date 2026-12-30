@@ -161,8 +161,9 @@ speaker    <- page <- web socket <- text to speech <- the reply, sentence by sen
 - **Whisper can listen instead**, chosen in Settings. On the CPU it runs in ONNX Runtime, like Parakeet. On an
   NVIDIA GPU it runs in faster-whisper, which needs a third of the memory. [Who listens](VOICE.md) compares them.
 - **Only one model that listens is loaded.** The old one is unloaded before the next one loads.
-- **The GPU's files are an add-on**, downloaded from PyPI to the computer that uses them. CTranslate2 holds Intel's
-  library and needs NVIDIA's, and publishing those together with GPL code is an open question.
+- **What the GPU needs is in an image of its own**, with the tag `gpu`, because it is five times as large. It holds
+  NVIDIA's and Intel's libraries, which may be passed on under their makers' terms. Whether they and GPL code in one
+  process are one work is an open question; `licenses/policy.toml` names each of them.
 - **The models are files** in `~/.local/share/personal-assistant/speech`, not in the image or the
   repository. `scripts/get-speech-models.sh` downloads and checks them. Without them voice is off.
 - **Tests** play recorded speech into the real pipeline, with no browser and then from the page. `scripts/try-voice.sh` does the

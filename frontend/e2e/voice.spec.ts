@@ -368,9 +368,8 @@ test("another model that listens is downloaded, and used from the next voice cha
     await expect(page.getByRole("listbox")).toHaveCount(0);
   };
   await expect(listener).toContainText("Parakeet");
-  // There is no NVIDIA GPU here.
   await expect(section.getByRole("combobox", { name: "Runs on" })).toContainText("CPU");
-  await expect(section).toContainText("No NVIDIA GPU was found.");
+  await expect(section).toContainText("To use an NVIDIA GPU, run the installer with --gpu.");
   await section.getByRole("combobox", { name: "Runs on" }).click();
   await expect(page.getByRole("option", { name: "GPU" })).toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
