@@ -21,7 +21,7 @@ import { type ReactNode, useSyncExternalStore } from "react";
 import { MessageTiming } from "@/components/assistant-ui/elements/message-timing.aui";
 import { cn } from "@/lib/utils";
 import { Made } from "./Made";
-import { canSpeak, onVoicesChange } from "./speech";
+import { canSpeak, onSpeechChange } from "./speech";
 import { actionButtonClass, menuContentClass, menuItemClass } from "./styles";
 
 function Feedback(): ReactNode {
@@ -47,7 +47,7 @@ function Feedback(): ReactNode {
 }
 
 export function AssistantActionBar(): ReactNode {
-  const speech = useSyncExternalStore(onVoicesChange, canSpeak);
+  const speech = useSyncExternalStore(onSpeechChange, canSpeak);
 
   return (
     <ActionBarPrimitive.Root
@@ -68,7 +68,11 @@ export function AssistantActionBar(): ReactNode {
         <ActionBarPrimitive.Speak
           aria-label="Read aloud"
           disabled={!speech}
-          title={speech ? undefined : "This browser has no voice of its own"}
+          title={
+            speech
+              ? undefined
+              : "Voice needs its speech models on the server: scripts/get-speech-models.sh"
+          }
           className={actionButtonClass}
         >
           <Volume2Icon className="size-4" />

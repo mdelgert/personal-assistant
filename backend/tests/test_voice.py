@@ -5,8 +5,10 @@ test image, so fakes stand in for them. scripts/try-voice.sh uses the real ones.
 """
 
 import asyncio
+import io
 import threading
 import time
+import wave
 from collections.abc import AsyncIterator, Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
@@ -24,6 +26,7 @@ from personal_assistant.chats import keep_heard
 from personal_assistant.connectors import Server
 from personal_assistant.settings import Settings
 from personal_assistant.voice import VoiceSession
+from personal_assistant.voice_names import DEFAULT_VOICE
 
 from .caller import SOCKET_URL, Caller, call
 from .conftest import BASE_URL
@@ -235,6 +238,22 @@ def test_the_chosen_voice_speaks(client: TestClient, speech: FakeSpeech) -> None
         client.websocket_connect(f"{SOCKET_URL}?id=a&voice=nobody", headers={"origin": BASE_URL}),
     ):
         pass
+
+
+def test_a_reply_is_read_aloud_by_the_sentence(client: TestClient, speech: FakeSpeech) -> None:
+    text = "# Milk\n\nIt costs **3.5** dollars. See [the shop](https://shop.example).\n\n---\n\nBye"
+    answer = client.post("/api/voice/read", json={"text": text, "voice": "bf_emma"})
+    assert speech.spoken == ["Milk", "It costs 3.5 dollars.", "See the shop.", "Bye"]
+    assert speech.voice == "bf_emma"
+    files = [b"RIFF" + rest for rest in answer.content.split(b"RIFF")[1:]]
+    assert len(files) == 4
+    for file in files:
+        # The page finds the end of each file with this.
+        assert int.from_bytes(file[4:8], "little") + 8 == len(file)
+        with wave.open(io.BytesIO(file)) as sound:
+            assert (sound.getframerate(), sound.getnframes()) == (speech.says_at, speech.says_at)
+    client.post("/api/voice/read", json={"text": "Hi", "voice": "from_an_older_version"})
+    assert speech.voice == DEFAULT_VOICE
 
 
 def test_only_text_that_was_heard_is_kept() -> None:

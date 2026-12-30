@@ -3,12 +3,14 @@
 import asyncio
 import io
 import wave
+from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from anyio.to_thread import run_sync
 from fastapi import APIRouter, HTTPException, Response, WebSocket
-from pydantic import BaseModel
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
 
 from personal_assistant.replies import Replies
 from personal_assistant.voice_names import DEFAULT_VOICE, KINDS, PREVIEW, VOICES
@@ -34,6 +36,11 @@ class VoiceState(BaseModel):
     available: bool
     voices: list[VoiceChoice]
     default: str
+
+
+class ReadAloud(BaseModel):
+    text: str = Field(max_length=200_000)
+    voice: str = DEFAULT_VOICE
 
 
 class Voices:
@@ -131,6 +138,23 @@ def voice_routes(voices: Voices) -> APIRouter:
         speech = await voices.ready()
         sound = await run_sync(speech.say, PREVIEW, voice)
         return Response(as_wav(sound, speech.says_at), media_type="audio/wav")
+
+    @router.post("/voice/read", response_class=StreamingResponse)
+    async def read_aloud(request: ReadAloud) -> StreamingResponse:  # pyright: ignore[reportUnusedFunction]
+        """One WAV file for each sentence, one after another, each sent as soon as it is ready."""
+        if not voices.available:
+            raise HTTPException(404, "Voice needs its speech models")
+        # The page may remember a voice that is gone.
+        voice = request.voice if request.voice in VOICES else DEFAULT_VOICE
+        speech = await voices.ready()
+        from personal_assistant.voice import aloud
+
+        async def sentences() -> AsyncIterator[bytes]:
+            for sentence in aloud(request.text):
+                if sound := await run_sync(speech.say, sentence, voice):
+                    yield as_wav(sound, speech.says_at)
+
+        return StreamingResponse(sentences(), media_type="application/octet-stream")
 
     @router.get("/voice/ended/{id}")
     def ended(id: str) -> bool:  # pyright: ignore[reportUnusedFunction]

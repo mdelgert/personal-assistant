@@ -1,4 +1,7 @@
 import type { SpeechSynthesisAdapter } from "@assistant-ui/react";
+import { checkedFetch, read } from "../api";
+import type { ReadAloud, VoiceState } from "../api-types";
+import { preferences } from "../preferences";
 
 const voices = () => (typeof speechSynthesis === "undefined" ? [] : speechSynthesis.getVoices());
 
@@ -13,44 +16,130 @@ function localVoice() {
   );
 }
 
-export const canSpeak = () => localVoice() !== undefined;
+/** Whether the app itself can speak. Asked once, when the first reply is on the page. */
+let server: boolean | undefined;
+let asked = false;
+const listeners = new Set<() => void>();
 
-export function onVoicesChange(listener: () => void) {
-  if (typeof speechSynthesis === "undefined") return () => {};
-  speechSynthesis.addEventListener("voiceschanged", listener);
-  return () => speechSynthesis.removeEventListener("voiceschanged", listener);
+function askServer() {
+  if (asked) return;
+  asked = true;
+  read<VoiceState>("voice").then(
+    ({ available }) => {
+      server = available;
+      for (const listener of listeners) listener();
+    },
+    () => {
+      asked = false;
+    },
+  );
 }
 
-export const localSpeech: SpeechSynthesisAdapter = {
-  speak(text) {
-    const utterance = new SpeechSynthesisUtterance(text);
-    const listeners = new Set<() => void>();
-    const end = (reason: "finished" | "cancelled" | "error", error?: unknown) => {
-      if (result.status.type === "ended") return;
-      result.status = { type: "ended", reason, error };
-      for (const listener of listeners) listener();
-    };
-    const result: SpeechSynthesisAdapter.Utterance = {
-      status: { type: "running" },
-      cancel: () => {
-        speechSynthesis.cancel();
-        end("cancelled");
-      },
-      subscribe: (listener) => {
-        listeners.add(listener);
-        return () => listeners.delete(listener);
-      },
-    };
-    const voice = localVoice();
-    if (!voice) {
-      queueMicrotask(() => end("error", "This browser has no voice of its own"));
-      return result;
+export const canSpeak = () => server || localVoice() !== undefined;
+
+export function onSpeechChange(listener: () => void) {
+  askServer();
+  listeners.add(listener);
+  if (typeof speechSynthesis !== "undefined")
+    speechSynthesis.addEventListener("voiceschanged", listener);
+  return () => {
+    listeners.delete(listener);
+    if (typeof speechSynthesis !== "undefined")
+      speechSynthesis.removeEventListener("voiceschanged", listener);
+  };
+}
+
+/** What assistant-ui follows while a reply is read. `stop` is called once, however it ends. */
+function utterance(stop: () => void) {
+  const listeners = new Set<() => void>();
+  const end = (reason: "finished" | "cancelled" | "error", error?: unknown) => {
+    if (result.status.type === "ended") return;
+    result.status = { type: "ended", reason, error };
+    stop();
+    for (const listener of listeners) listener();
+  };
+  const result: SpeechSynthesisAdapter.Utterance = {
+    status: { type: "running" },
+    cancel: () => end("cancelled"),
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+  return { result, end };
+}
+
+/** Each WAV file in the stream. Its fifth to eighth byte say how long the rest is. */
+async function* files(stream: ReadableStream<Uint8Array>) {
+  const reader = stream.getReader();
+  let bytes = new Uint8Array();
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    const joined = new Uint8Array(bytes.length + value.length);
+    joined.set(bytes);
+    joined.set(value, bytes.length);
+    bytes = joined;
+    while (bytes.length >= 8) {
+      const size = new DataView(bytes.buffer, bytes.byteOffset).getUint32(4, true) + 8;
+      if (bytes.length < size) break;
+      yield bytes.slice(0, size).buffer;
+      bytes = bytes.slice(size);
     }
-    utterance.voice = voice;
-    utterance.lang = voice.lang;
-    utterance.addEventListener("end", () => end("finished"));
-    utterance.addEventListener("error", (event) => end("error", event.error));
-    speechSynthesis.speak(utterance);
+  }
+}
+
+/** The app's own voice, the one from Settings. It starts with the first sentence that is ready. */
+function serverSpeech(text: string) {
+  // Made at the press of the button, or the browser would keep it silent.
+  const context = new AudioContext();
+  const request = new AbortController();
+  const { result, end } = utterance(() => {
+    request.abort();
+    void context.close();
+  });
+  const play = async () => {
+    const { voice } = preferences();
+    const body: ReadAloud = { text, ...(voice && { voice }) };
+    const response = await checkedFetch("/api/voice/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+      signal: request.signal,
+    });
+    let until = 0;
+    if (response.body)
+      for await (const file of files(response.body)) {
+        const sound = context.createBufferSource();
+        sound.buffer = await context.decodeAudioData(file);
+        sound.connect(context.destination);
+        const start = Math.max(until, context.currentTime);
+        sound.start(start);
+        until = start + sound.buffer.duration;
+      }
+    setTimeout(() => end("finished"), Math.max(0, until - context.currentTime) * 1000);
+  };
+  // After Stop this changes nothing: it has ended already.
+  play().catch((error) => end("error", error));
+  return result;
+}
+
+function browserSpeech(text: string) {
+  const { result, end } = utterance(() => speechSynthesis.cancel());
+  const voice = localVoice();
+  if (!voice) {
+    queueMicrotask(() => end("error", "This browser has no voice of its own"));
     return result;
-  },
+  }
+  const words = new SpeechSynthesisUtterance(text);
+  words.voice = voice;
+  words.lang = voice.lang;
+  words.addEventListener("end", () => end("finished"));
+  words.addEventListener("error", (event) => end("error", event.error));
+  speechSynthesis.speak(words);
+  return result;
+}
+
+export const speech: SpeechSynthesisAdapter = {
+  speak: (text) => (server ? serverSpeech(text) : browserSpeech(text)),
 };

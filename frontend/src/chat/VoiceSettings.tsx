@@ -125,7 +125,7 @@ export function VoiceSettings() {
         </div>
       )}
       <p className="text-muted-foreground text-xs">
-        Used from the next voice conversation on. Kept in this browser.
+        Reads aloud, and speaks from the next voice conversation on. Kept in this browser.
       </p>
     </section>
   );

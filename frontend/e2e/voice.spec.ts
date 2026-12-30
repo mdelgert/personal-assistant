@@ -7,6 +7,8 @@ declare global {
   interface Window {
     asked: number;
     microphone?: MediaStreamTrack;
+    played: number;
+    read?: string;
     silenced: number;
     say(recording: string): Promise<void>;
   }
@@ -295,4 +297,59 @@ test("the voice chosen in Settings is previewed, remembered and used", async ({ 
   const socket = page.waitForEvent("websocket");
   await start(page);
   expect((await socket).url()).toContain("voice=bf_emma");
+});
+
+test("a reply is read aloud in the chosen voice, until its end or Stop", async ({ page }) => {
+  await page.addInitScript(() => {
+    localStorage.setItem("personal-assistant", JSON.stringify({ voice: "bf_emma" }));
+    window.played = 0;
+    const { start } = AudioBufferSourceNode.prototype;
+    AudioBufferSourceNode.prototype.start = function (...when) {
+      window.played += this.buffer?.duration ?? 0;
+      start.apply(this, when);
+    };
+  });
+  await open(page);
+  await send(page, "Hi");
+  const asked = page.waitForRequest("**/api/voice/read");
+  await button(page, "Read aloud").click();
+  expect((await asked).postDataJSON()).toMatchObject({ voice: "bf_emma" });
+  await expect(button(page, "Stop reading")).toBeVisible();
+  await expect(button(page, "Read aloud")).toBeVisible();
+  // The fake voice needs a second for each sentence.
+  expect(await page.evaluate(() => window.played)).toBeCloseTo(1, 1);
+
+  await send(page, "Count");
+  await expect(reply(page)).toContainText(COUNTED);
+  await button(page, "Read aloud").last().click();
+  await expect.poll(() => page.evaluate(() => window.played)).toBeGreaterThan(5);
+  await button(page, "Stop reading").click();
+  await expect(button(page, "Stop reading")).toHaveCount(0);
+});
+
+test("without speech models, the browser's own voice reads aloud", async ({ page }) => {
+  await page.route("**/api/voice", (route) =>
+    route.fulfill({ json: { available: false, voices: [], default: "" } }),
+  );
+  await open(page);
+  await send(page, "Hi");
+  await expect(button(page, "Read aloud")).toBeDisabled();
+
+  await page.addInitScript(() => {
+    window.SpeechSynthesisUtterance = class extends EventTarget {
+      constructor(readonly text: string) {
+        super();
+      }
+    } as never;
+    speechSynthesis.getVoices = () => [{ localService: true, lang: "en-US" }] as never;
+    speechSynthesis.speak = (words) => {
+      window.read = words.text;
+      setTimeout(() => words.dispatchEvent(new Event("end")), 500);
+    };
+  });
+  await page.reload();
+  await button(page, "Read aloud").click();
+  await expect(button(page, "Stop reading")).toBeVisible();
+  await expect(button(page, "Read aloud")).toBeVisible();
+  expect(await page.evaluate(() => window.read)).toBeTruthy();
 });
