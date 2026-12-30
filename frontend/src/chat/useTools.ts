@@ -11,20 +11,20 @@ export const SETTINGS: Record<Setting, string> = {
 
 export const readTools = () => read<ToolInfo[]>("tools");
 
-/** The server refuses if the tool or its setting isn't what `tool` says it was. */
+/** All or nothing: the server refuses if a tool or its setting isn't what `tools` says it was. */
 export const chooseSetting = (
-  tool: Pick<ToolInfo, "server" | "name" | "fingerprint" | "setting">,
+  tools: Pick<ToolInfo, "server" | "name" | "fingerprint" | "setting">[],
   setting: Setting,
 ) =>
   api(
     "tools",
-    {
+    tools.map((tool) => ({
       server: tool.server,
       name: tool.name,
       fingerprint: tool.fingerprint,
       was: tool.setting,
       setting,
-    },
+    })),
     "PUT",
   );
 
@@ -38,9 +38,9 @@ export function useTools() {
   useEffect(() => {
     reload();
   }, [reload]);
-  const choose = async (tool: ToolInfo, setting: Setting) => {
+  const choose = async (tools: ToolInfo[], setting: Setting) => {
     setError("");
-    await chooseSetting(tool, setting).catch((reason: Error) => setError(reason.message));
+    await chooseSetting(tools, setting).catch((reason: Error) => setError(reason.message));
     await reload();
   };
   return { tools, error, choose, reload };

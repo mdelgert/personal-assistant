@@ -97,7 +97,7 @@ def choose(client: TestClient, name: str, setting: str) -> None:
     tool = tools(client)[name]
     choice = {k: tool[k] for k in ("server", "name", "fingerprint")}
     choice |= {"setting": setting, "was": tool["setting"]}
-    assert client.put("/api/tools", json=choice).status_code == 204
+    assert client.put("/api/tools", json=[choice]).status_code == 204
 
 
 def ask(client: TestClient, text: str) -> list[dict[str, Any]]:
@@ -276,7 +276,7 @@ def test_always_allow_stops_the_questions_and_survives_a_restart(
 def test_a_setting_chosen_on_an_old_page_is_refused(client: TestClient) -> None:
     choice = {"server": "notes", "name": "save_note", "setting": "always_allow"}
     choice |= {"fingerprint": "old", "was": "needs_approval"}
-    assert client.put("/api/tools", json=choice).status_code == 409
+    assert client.put("/api/tools", json=[choice]).status_code == 409
 
 
 def test_a_server_that_stops_answering_is_reported_to_the_model(

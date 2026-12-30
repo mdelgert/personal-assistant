@@ -54,7 +54,7 @@ def test_a_server_can_be_added_used_and_removed(client: TestClient, web: WebServ
     assert client.get("/api/servers").json() == []
     added = add(client, f"{web.url}/mcp")
     expected = {"name": "notes", "url": f"{web.url}/mcp", "trusted": False}
-    expected |= {"has_token": False, "state": "ready"}
+    expected |= {"has_token": False, "about": "", "state": "ready"}
     assert (added.status_code, added.json()) == (201, expected)
     # Nobody vouched for it, so even its read-only tools ask.
     assert settings_of(client)["read_note"] == ("needs_approval", False)
@@ -150,13 +150,50 @@ def test_bad_names_and_addresses_are_refused(client: TestClient, name: str, url:
     assert client.get("/api/servers").json() == []
 
 
-def test_names_are_used_once_and_built_in_servers_stay(settings: Settings, web: WebServer) -> None:
-    models = FakeModels({"first": FunctionModel(stream_function=obedient)})
-    with client_for(create_app(settings, models)) as client:
+def test_only_a_trusted_server_has_read_only_tools(client: TestClient, web: WebServer) -> None:
+    def read_only() -> set[str]:
+        return {name for name, tool in tools(client).items() if tool["read_only"]}
+
+    add(client, f"{web.url}/mcp")
+    assert read_only() == set()
+    client.delete("/api/servers/notes")
+    add(client, f"{web.url}/mcp", trusted=True)
+    assert read_only() == {"list_notes", "read_note", "draw_notes", "count_notes", "print_note"}
+
+
+def test_built_in_servers_can_be_turned_off_removed_and_brought_back(
+    settings: Settings, web: WebServer
+) -> None:
+    def start() -> TestClient:
+        models = FakeModels({"first": FunctionModel(stream_function=obedient)})
+        return client_for(create_app(settings, models))
+
+    def states(client: TestClient) -> dict[str, str]:
+        client.post("/api/servers/notes/check")
+        return {server["name"]: server["state"] for server in client.get("/api/servers").json()}
+
+    with start() as client:
+        assert states(client)["notes"] == "ready"
         assert add(client, f"{web.url}/mcp").status_code == 409
-        assert client.delete("/api/servers/notes").status_code == 404
-        assert client.post("/api/servers/notes/check").status_code == 404
-        assert [server["url"] for server in client.get("/api/servers").json()] == [None, None]
+        client.put("/api/servers/notes/switch", json={"on": False})
+        assert "read_note" not in tools(client)
+    with start() as client:
+        assert states(client)["notes"] == "off"
+        client.put("/api/servers/notes/switch", json={"on": True})
+        assert "read_note" in tools(client)
+        choice = {k: tools(client)["read_note"][k] for k in ("server", "name", "fingerprint")}
+        choice |= {"was": "always_allow", "setting": "blocked"}
+        assert client.put("/api/tools", json=[choice]).status_code == 204
+        assert client.delete("/api/servers/notes").status_code == 204
+    with start() as client:
+        assert "notes" not in states(client)
+        assert client.get("/api/servers/removed").json() == ["notes"]
+        # Its name stays taken, or it could not come back.
+        assert add(client, f"{web.url}/mcp").status_code == 409
+        assert client.post("/api/servers/notes/restore").json()["state"] == "ready"
+        assert settings_of(client)["read_note"] == ("always_allow", True)
+        assert client.post("/api/servers/notes/restore").status_code == 404
+        assert client.get("/api/servers/removed").json() == []
 
 
 def test_visitors_get_nothing(visitor: TestClient) -> None:
@@ -228,3 +265,4 @@ def test_a_server_can_be_turned_off_and_on(settings: Settings, web: WebServer) -
 
 def test_turning_a_server_off_needs_the_owner(visitor: TestClient) -> None:
     assert visitor.put("/api/servers/notes/switch", json={"on": False}).status_code == 401
+    assert visitor.post("/api/servers/notes/restore").status_code == 401

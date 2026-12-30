@@ -4,7 +4,7 @@
 coding threads are running, read what an agent answered, or send one a message.
 
 1. In T3 Code, open **Settings**, **Sharing & access** and copy the **MCP URL**. Or run `t3 mcp url`.
-2. In the assistant, open **Account**, **Tools**, **Add a server**. Name it `t3` and paste the address.
+2. In the assistant, open **Account**, **MCP connectors**, **Add a server**. Name it `t3` and paste the address.
 3. Press **Sign in to t3**. T3's page asks what the assistant may do. Start with **Read only**.
 4. Ask "What are my latest T3 threads?"
 

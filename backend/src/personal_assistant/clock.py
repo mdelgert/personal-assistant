@@ -40,4 +40,7 @@ class Clock:
             self.zone = timezone(timedelta(minutes=minutes), name)
 
     def connector(self) -> Server:
-        return Server("clock", trusted=True, connect=lambda: FastMCPTransport(self.server))
+        about = "Built in. It tells the assistant the date and time where you are."
+        return Server(
+            "clock", trusted=True, connect=lambda: FastMCPTransport(self.server), about=about
+        )

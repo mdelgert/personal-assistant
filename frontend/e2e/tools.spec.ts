@@ -4,6 +4,12 @@ import { account, messageBox, send, signIn } from "./helpers";
 // These use the built-in test server, which runs as its own process.
 const reply = (page: Page) => page.locator("[data-reply]").last();
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+const pick = async (page: Page, label: string, setting: string) => {
+  await page.getByLabel(label, { exact: true }).click();
+  await page.getByRole("option", { name: setting }).click();
+  // The next menu can't open while this one fades out.
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+};
 
 test.describe.configure({ mode: "serial" });
 
@@ -46,11 +52,11 @@ test("Always allow stops the questions, and Settings can bring them back", async
   await send(page, 'Use save_note {"name": "two", "text": "2"}');
   await expect(reply(page)).toContainText("The tool said: Saved two.");
 
-  await account(page, "Tools");
+  await account(page, "MCP connectors");
   const setting = page.getByLabel("Setting for Save a note");
-  await expect(setting).toHaveValue("always_allow");
-  await setting.selectOption("Blocked");
-  await expect(setting).toHaveValue("blocked");
+  await expect(setting).toContainText("Always allow");
+  await pick(page, "Setting for Save a note", "Blocked");
+  await expect(setting).toContainText("Blocked");
   await page.keyboard.press("Escape");
   await send(page, 'Use save_note {"name": "three", "text": "3"}');
   await expect(reply(page)).toContainText("The owner has blocked this tool");
@@ -63,7 +69,7 @@ test("a tool that says nothing about itself is Unreviewed until it is looked at"
   await expect(button(page, "Allow once")).toBeVisible();
   await expect(button(page, "Always allow")).toHaveCount(0);
 
-  await account(page, "Tools");
+  await account(page, "MCP connectors");
   await expect(page.getByText("Unreviewed", { exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Mark Tidy notes as reviewed" }).click();
   await expect(page.getByText("Unreviewed", { exact: true })).toHaveCount(0);
@@ -84,7 +90,7 @@ test("Manual is the only mode", async ({ page }) => {
 });
 
 test("a server can be added, used and removed", async ({ page }) => {
-  await account(page, "Tools");
+  await account(page, "MCP connectors");
   const form = page.getByRole("form", { name: "Add a server" });
   await form.getByLabel("Name").fill("notes");
   await form.getByLabel("Address").fill("http://127.0.0.1:8731/mcp");
@@ -96,28 +102,99 @@ test("a server can be added, used and removed", async ({ page }) => {
   await button(page, "Add").click();
   const web = page.getByRole("region", { name: "web", exact: true });
   await expect(web.getByText("http://127.0.0.1:8731/mcp")).toBeVisible();
-  await expect(web.getByLabel("Setting for Read a note")).toHaveValue("always_allow");
-  await expect(web.getByLabel("Setting for Delete a note")).toHaveValue("always_ask");
+  await expect(web.getByLabel("Setting for Read a note")).toContainText("Always allow");
+  await expect(web.getByLabel("Setting for Delete a note")).toContainText("Always ask");
   await expect(form.getByLabel("Name")).toHaveValue("");
 
   await web.getByRole("switch", { name: "Use web" }).click();
   await expect(web.getByLabel("Setting for Read a note")).toHaveCount(0);
   await web.getByRole("switch", { name: "Use web" }).click();
-  await expect(web.getByLabel("Setting for Read a note")).toHaveValue("always_allow");
+  await expect(web.getByLabel("Setting for Read a note")).toContainText("Always allow");
 
   await page.keyboard.press("Escape");
   await send(page, 'Use web:read_note {"name": "garage"}');
   await expect(reply(page)).toContainText("The tool said: The spare key is on the hook");
   await page.reload();
-  await account(page, "Tools");
+  await account(page, "MCP connectors");
   page.once("dialog", (dialog) => dialog.accept());
-  await button(page, "Remove web").click();
+  await button(page, "Delete web").click();
   await expect(web).toHaveCount(0);
   await expect(page.getByRole("region", { name: "notes", exact: true })).toBeVisible();
 });
 
+test("a whole server or group is set at once, and a tool can still differ", async ({ page }) => {
+  await account(page, "MCP connectors");
+  const form = page.getByRole("form", { name: "Add a server" });
+  await form.getByLabel("Name").fill("lab");
+  await form.getByLabel("Address").fill("http://127.0.0.1:8731/mcp");
+  await form.getByRole("checkbox").check();
+  await button(page, "Add").click();
+  const lab = page.getByRole("region", { name: "lab", exact: true });
+  const all = lab.getByLabel("Setting for all tools in lab");
+  const reading = lab.getByLabel("Setting for all read-only tools in lab");
+  const writing = lab.getByLabel("Setting for all write and delete tools in lab");
+  await expect(all).toContainText("Mixed");
+  await expect(reading).toContainText("Always allow");
+
+  await pick(page, "Setting for all read-only tools in lab", "Needs approval");
+  await expect(lab.getByLabel("Setting for Read a note")).toContainText("Needs approval");
+  await expect(lab.getByLabel("Setting for Delete a note")).toContainText("Always ask");
+  await pick(page, "Setting for all tools in lab", "Blocked");
+  await expect(reading).toContainText("Blocked");
+  await expect(writing).toContainText("Blocked");
+  await expect(lab.getByText("Unreviewed", { exact: true })).toHaveCount(0);
+
+  // Allowing tools that make changes has to be confirmed.
+  page.once("dialog", (dialog) => dialog.dismiss());
+  await pick(page, "Setting for all write and delete tools in lab", "Always allow");
+  await expect(writing).toContainText("Blocked");
+  page.once("dialog", (dialog) => {
+    expect(dialog.message()).toContain("Delete a note");
+    dialog.accept();
+  });
+  await pick(page, "Setting for all write and delete tools in lab", "Always allow");
+  await expect(writing).toContainText("Always allow");
+  await lab.getByLabel("Setting for Delete a note").click();
+  await page.getByRole("option", { name: "Always ask" }).click();
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(writing).toContainText("Mixed");
+  // The other server has the same tools, and its settings stay.
+  const notes = page.getByRole("region", { name: "notes", exact: true });
+  await expect(notes.getByLabel("Setting for Read a note")).toContainText("Always allow");
+  await page.keyboard.press("Escape");
+
+  // The setting lets the tool run, and its server still asks its own question.
+  await send(page, 'Use lab:print_note {"name": "shopping"}');
+  await expect(reply(page)).toContainText("The owner has blocked this tool");
+  await account(page, "MCP connectors");
+  await pick(page, "Setting for all read-only tools in lab", "Always allow");
+  await expect(reading).toContainText("Always allow");
+  await page.keyboard.press("Escape");
+  await send(page, 'Use lab:print_note {"name": "shopping"}');
+  await expect(page.getByText("How should shopping be printed?")).toBeVisible();
+  await account(page, "MCP connectors");
+  page.once("dialog", (dialog) => dialog.accept());
+  await button(page, "Delete lab").click();
+  await expect(lab).toHaveCount(0);
+});
+
+test("a built-in server can be turned off, deleted and added back", async ({ page }) => {
+  await account(page, "MCP connectors");
+  const clock = page.getByRole("region", { name: "clock", exact: true });
+  await expect(clock).toContainText("Built-in server");
+  await clock.getByRole("switch", { name: "Use clock" }).click();
+  await expect(clock).toContainText("The assistant can't use its tools");
+  await clock.getByRole("switch", { name: "Use clock" }).click();
+  await expect(clock.getByLabel("Setting for Tell the time")).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await button(page, "Delete clock").click();
+  await expect(clock).toHaveCount(0);
+  await button(page, "Add clock back").click();
+  await expect(clock.getByLabel("Setting for Tell the time")).toContainText("Always allow");
+});
+
 test("a server that isn't there says so", async ({ page }) => {
-  await account(page, "Tools");
+  await account(page, "MCP connectors");
   const form = page.getByRole("form", { name: "Add a server" });
   await form.getByLabel("Name").fill("gone");
   await form.getByLabel("Address").fill("http://127.0.0.1:9/mcp");
@@ -126,12 +203,12 @@ test("a server that isn't there says so", async ({ page }) => {
   await button(page, "Try gone again").click();
   await expect(page.getByText("This server isn't answering, or refuses its token.")).toBeVisible();
   page.once("dialog", (dialog) => dialog.accept());
-  await button(page, "Remove gone").click();
+  await button(page, "Delete gone").click();
   await expect(page.getByText("This server isn't answering, or refuses its token.")).toHaveCount(0);
 });
 
 test("the owner signs in to a server's account in the browser", async ({ page }) => {
-  await account(page, "Tools");
+  await account(page, "MCP connectors");
   const form = page.getByRole("form", { name: "Add a server" });
   await form.getByLabel("Name").fill("account");
   await form.getByLabel("Address").fill("http://127.0.0.1:8732/mcp");
@@ -144,9 +221,9 @@ test("the owner signs in to a server's account in the browser", async ({ page })
   await page.getByRole("link", { name: "Back to the assistant" }).click();
   await send(page, "Use account:who_am_i {}");
   await expect(reply(page)).toContainText("The tool said: You are the test user.");
-  await account(page, "Tools");
+  await account(page, "MCP connectors");
   page.once("dialog", (dialog) => dialog.accept());
-  await button(page, "Remove account").click();
+  await button(page, "Delete account").click();
   await expect(page.getByRole("region", { name: "account", exact: true })).toHaveCount(0);
 });
 
