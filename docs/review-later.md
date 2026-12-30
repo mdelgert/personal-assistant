@@ -15,3 +15,6 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Left the GHCR packages private: GitHub has no API to make them public. `o1` uses the `gh` login to pull | GitHub package settings | Make both packages public by hand |
 | Sessions last 30 days, and five wrong passwords start a 30-second wait | `backend/src/personal_assistant/auth.py` | Change the constants |
 | Every migration first copies `app.db` to `backups/before-migration-<version>-app.db`. These copies stay until deleted by hand | `backend/src/personal_assistant/database.py` | Delete old files from the data volume |
+| Chat uses `qwen3.5:4b` with thinking turned off, for quick replies. `gemma4:12b` and `qwen3.8:27b` are also on `o1` | `PA_MODEL`; `backend/src/personal_assistant/agent.py` | Set `PA_MODEL` in the private env file |
+| Closing the page or losing the connection stops the reply and saves what was written, instead of finishing it in the background | `backend/src/personal_assistant/replies.py` | Don't cancel in `ReplyResponse` |
+| Removed the library's limit of 50 model requests per chat. The agent has no tools yet, so it can't loop. Decide on a limit per reply before tools arrive (M1b) | `backend/src/personal_assistant/replies.py` | Set `request_limit` |
