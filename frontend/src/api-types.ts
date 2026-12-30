@@ -51,6 +51,7 @@ export type Lock = "ask" | "block";
 export type ModelInfo = {
   name: string;
   context: number;
+  images?: boolean;
 };
 
 export type Rating = "positive" | "negative";

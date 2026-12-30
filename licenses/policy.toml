@@ -18,6 +18,7 @@ allowed = [
 "@fontsource-variable/jetbrains-mono" = { license = "OFL-1.1", reason = "Unmodified font, shipped with its license" }
 "@fontsource-variable/public-sans" = { license = "OFL-1.1", reason = "Unmodified font, shipped with its license" }
 "certifi" = { license = "MPL-2.0", reason = "Unmodified certificate list, shipped with its own license file" }
+"pillow" = { license = "MIT-CMU", reason = "Permissive like MIT, shipped with its own license file" }
 "lightningcss" = { license = "MPL-2.0", reason = "Build tool only, not shipped" }
 "lightningcss-linux-x64-gnu" = { license = "MPL-2.0", reason = "Build tool only, not shipped" }
 

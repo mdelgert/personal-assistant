@@ -14,6 +14,8 @@ class ModelInfo(BaseModel):
     name: str
     context: int
     """How many tokens a chat can hold before the oldest are cut off."""
+    images: bool = False
+    """Whether it can see pictures."""
 
 
 class ModelsUnavailable(Exception):
@@ -55,6 +57,7 @@ class OllamaModels(Models):
                 ModelInfo(
                     name=m["name"],
                     context=self.loaded.get(m["name"]) or m["details"].get("context_length") or 0,
+                    images="vision" in m["capabilities"],
                 )
                 for m in installed
                 if "completion" in m.get("capabilities", [])
