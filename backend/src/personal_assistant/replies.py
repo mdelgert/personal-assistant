@@ -19,7 +19,8 @@ from starlette.responses import StreamingResponse
 from starlette.types import Message, Receive, Scope, Send
 
 from personal_assistant.agent import Output
-from personal_assistant.chats import OWNER, SDK_VERSION, Chats, has_images, usage_of
+from personal_assistant.chats import OWNER, SDK_VERSION, Chats, about, has_images
+from personal_assistant.clock import Clock
 from personal_assistant.connectors import Connectors
 from personal_assistant.images import LARGEST_BODY, BadImage, clean_message
 from personal_assistant.models import AllModels, ModelInfo, ModelsUnavailable, fallback
@@ -83,7 +84,7 @@ class Reply:
 
     async def completed(self, result: AgentRunResult[Output]) -> AsyncGenerator[BaseChunk]:
         self.saved = True
-        yield MessageMetadataChunk(message_metadata={"usage": usage_of(result.response)})
+        yield MessageMetadataChunk(message_metadata=about(result.response))
         await self.chats.after_reply(
             result.conversation.conversation_id, result.all_messages(), self.model
         )
@@ -179,12 +180,14 @@ class Replies:
         models: AllModels,
         connectors: Connectors,
         preferences: Preferences,
+        clock: Clock,
     ) -> None:
         self.chats = chats
         self.agent = agent
         self.models = models
         self.connectors = connectors
         self.preferences = preferences
+        self.clock = clock
         self.voices: dict[str, Listener] = {}
         self.active: dict[str, Reply] = {}
         self.suggesting: set[asyncio.Task[list[str]]] = set()
@@ -212,6 +215,7 @@ class Replies:
             raise HTTPException(422, str(problem)) from None
         except ValueError, KeyError, TypeError, AttributeError:
             raise HTTPException(422, "Not a chat request") from None
+        self.clock.set_zone(body.get("zone"))
         try:
             model = await self.model_for(chat_id, asked)
         except ModelsUnavailable:

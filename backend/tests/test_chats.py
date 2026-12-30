@@ -130,6 +130,10 @@ def test_reply_has_the_same_id_and_usage_live_and_after_a_reload(client: TestCli
     assert reply["id"] == start
     assert metadata["usage"]["totalTokens"] > metadata["usage"]["outputTokens"] > 0
     assert reply["metadata"]["usage"] == metadata["usage"]
+    assert reply["metadata"]["custom"] == metadata["custom"]
+    assert reply["metadata"]["custom"]["model"].startswith("function:")
+    asked = messages(client)[0]["metadata"]["custom"]["at"]
+    assert asked <= reply["metadata"]["custom"]["at"]
 
 
 def test_feedback_is_kept(client: TestClient) -> None:
