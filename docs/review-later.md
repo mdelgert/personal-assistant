@@ -14,3 +14,4 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | The page, its notices and the SBOM's package names can be read without signing in. The source is public anyway | `Dockerfile` | Move the notices behind sign-in |
 | Left the GHCR packages private: GitHub has no API to make them public. `o1` uses the `gh` login to pull | GitHub package settings | Make both packages public by hand |
 | Sessions last 30 days, and five wrong passwords start a 30-second wait | `backend/src/personal_assistant/auth.py` | Change the constants |
+| Every migration first copies `app.db` to `backups/before-migration-<version>-app.db`. These copies stay until deleted by hand | `backend/src/personal_assistant/database.py` | Delete old files from the data volume |

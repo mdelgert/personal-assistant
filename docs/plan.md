@@ -110,7 +110,8 @@ approval never answers the question. Until M6 the app doesn't declare support.
 
 - **Two SQLite files:** the Harness owns `conversations.db`; the app owns `app.db` for settings,
   permissions and sign-in.
-- **App changes** use numbered SQL migrations, run once at startup in a transaction. Where possible
+- **App changes** use numbered SQL migrations, run once at startup in a transaction. The
+  app copies `app.db` first, and a failed copy or migration changes nothing. Where possible
   the previous version can still read the data.
 - **Harness changes:** no upgrade mechanism was found, so test each upgrade against a saved older
   database.
