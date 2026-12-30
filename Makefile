@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
-.PHONY: help check test-backend test-frontend test-e2e evals audit image smoke dev fmt lock
+.PHONY: help check test-backend test-frontend test-e2e evals audit image smoke dev api-types fmt lock
 
 USER_ARGS := --user $(shell id -u):$(shell id -g) -e HOME=/tmp
 MOUNT_RO := -v $(CURDIR):/work:ro --tmpfs /tmp:exec,mode=1777
@@ -39,6 +39,9 @@ smoke: ## Start the production image with no network and check it
 dev: ## Throwaway run: http://localhost:5173, password "development"
 	docker run --rm --init -it --network host $(USER_ARGS) $(MOUNT_RO) $$(scripts/test-image.sh) \
 	  bash -c 'PA_DEV_PASSWORD=development scripts/dev-server.sh 8720 --reload --reload-dir backend/src & cd frontend && exec vite --configLoader native'
+
+api-types: ## Update the front end's types after changing the API
+	docker run --rm --init --network none $(USER_ARGS) -v $(CURDIR):/work $$(scripts/test-image.sh) python scripts/api_types.py write
 
 fmt: ## Format and fix lint
 	docker run --rm --init --network none $(USER_ARGS) -v $(CURDIR):/work $$(scripts/test-image.sh) \

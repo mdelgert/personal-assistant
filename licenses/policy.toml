@@ -27,3 +27,4 @@ allowed = [
 [texts]
 "@ai-sdk/provider-utils" = "Apache-2.0.txt"
 "fastmcp-slim" = "Apache-2.0.txt"
+"use-composed-ref" = "use-composed-ref.txt"

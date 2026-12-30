@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signIn } from "./helpers";
+import { send, signIn } from "./helpers";
 
 test("the page works and contacts no other site", async ({ page, baseURL }) => {
   const elsewhere: string[] = [];
@@ -12,7 +12,9 @@ test("the page works and contacts no other site", async ({ page, baseURL }) => {
     if (message.text().includes("Content Security Policy")) problems.push(message.text());
   });
   await signIn(page);
-  await expect(page.getByText("Chat isn't built yet.")).toBeVisible();
+  await send(page, "Rich");
+  await expect(page.getByRole("table")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(elsewhere).toEqual([]);
   expect(problems).toEqual([]);

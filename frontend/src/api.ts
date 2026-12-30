@@ -7,16 +7,16 @@ export class ApiError extends Error {
   }
 }
 
-/** Calls the server. Throws ApiError with the server's own explanation, or status 0 if it can't be reached. */
-export async function api(path: string, body?: unknown): Promise<Response> {
+/** Like fetch, but throws ApiError with the server's own explanation, or status 0 if it can't be reached. */
+export async function checkedFetch(
+  input: RequestInfo | URL,
+  init?: RequestInit,
+): Promise<Response> {
   let response: Response;
   try {
-    response = await fetch(`/api/${path}`, {
-      method: body === undefined ? "GET" : "POST",
-      headers: body === undefined ? {} : { "Content-Type": "application/json" },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch {
+    response = await fetch(input, init);
+  } catch (reason) {
+    if (init?.signal?.aborted) throw reason;
     throw new ApiError(0, "The server can't be reached. Is it running?");
   }
   if (response.ok) return response;
@@ -28,4 +28,13 @@ export async function api(path: string, body?: unknown): Promise<Response> {
     response.status,
     typeof detail === "string" && detail ? detail : `Server error ${response.status}`,
   );
+}
+
+export function api(path: string, body?: unknown): Promise<Response> {
+  if (body === undefined) return checkedFetch(`/api/${path}`);
+  return checkedFetch(`/api/${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }

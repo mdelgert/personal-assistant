@@ -18,3 +18,8 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Chat uses `qwen3.5:4b` with thinking turned off, for quick replies. `gemma4:12b` and `qwen3.8:27b` are also on `o1` | `PA_MODEL`; `backend/src/personal_assistant/agent.py` | Set `PA_MODEL` in the private env file |
 | Closing the page or losing the connection stops the reply and saves what was written, instead of finishing it in the background | `backend/src/personal_assistant/replies.py` | Don't cancel in `ReplyResponse` |
 | Removed the library's limit of 50 model requests per chat. The agent has no tools yet, so it can't loop. Decide on a limit per reply before tools arrive (M1b) | `backend/src/personal_assistant/replies.py` | Set `request_limit` |
+| Added two runtime dependencies for Markdown: `react-markdown` 10.1.0 and `remark-gfm` 4.0.1 (both MIT) | `frontend/package.json` | Revert the PR for #5 |
+| Generate the API types with a small script, because `openapi-typescript` doesn't support TypeScript 7 | `scripts/api_types.py` | Switch to that package when it does |
+| Opening another chat reloads the page, so a reply still being written is stopped and saved as it is | `frontend/src/Chats.tsx` | Revisit with chat management in M2 |
+| Shipped `use-composed-ref` (part of assistant-ui) with the standard MIT text: its author declares MIT but publishes no license file | `licenses/use-composed-ref.txt` | Replace the text if the author adds one |
+| Merged #5 although its diff is over the 400-line limit in `AGENTS.md`. About half is browser tests and styles | PR for #5 | Review it, or raise the limit |

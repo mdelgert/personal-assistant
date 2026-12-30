@@ -30,6 +30,7 @@ Changing GitHub settings needs Matthew's say-so.
 
 ## Updating versions
 - Edit the exact version, then run `make lock`. It works in a container.
+- After changing the API, run `make api-types` to update the front end's types.
 - Python, Node, uv and pnpm versions also appear in `mise.toml` and the Dockerfiles, and the
   Playwright package must match its image. `make check` fails if they differ, so a Dependabot PR
   that changes only one of them needs the others updated by hand.
