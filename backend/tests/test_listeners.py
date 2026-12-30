@@ -16,7 +16,7 @@ from personal_assistant.ears import Ears
 from personal_assistant.listeners import FILES, Choice, Files
 from personal_assistant.settings import Settings
 
-from .caller import call
+from .caller import Caller, call
 from .conftest import BASE_URL, PASSWORD
 from .fake_speech import FakeSpeech
 from .test_connectors import wait_for_tools
@@ -154,10 +154,14 @@ def wait(client: TestClient, ready: Callable[[dict[str, object]], object]) -> di
 
 
 def loaded_by_talking(client: TestClient) -> object:
-    connecting, _ = call(client)
+    connecting, voice = call(client)
     with connecting.connection:
-        # Hanging up earlier would stop it from loading.
-        return wait(client, lambda now: now["loaded"])["loaded"]
+        caller = Caller(client, connecting, voice)
+        try:
+            # Hanging up earlier would stop it from loading.
+            return wait(client, lambda now: now["loaded"])["loaded"]
+        finally:
+            caller.close()
 
 
 def test_a_missing_model_is_downloaded_checked_and_then_used(
