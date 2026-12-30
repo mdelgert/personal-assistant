@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { About } from "../About";
+import { ModelSettings } from "./ModelSettings";
 import { menuContentClass, menuItemClass } from "./styles";
 import { ToolSettings } from "./ToolSettings";
 import { VoiceSettings } from "./VoiceSettings";
@@ -59,8 +60,9 @@ export function Account({ onSignOut }: { onSignOut: (() => void) | undefined }) 
         </Menu.Portal>
       </Menu.Root>
       <Dialog open={settings} onOpenChange={setSettings}>
-        <DialogContent className="sm:max-w-xl">
+        <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-xl">
           <DialogTitle>Settings</DialogTitle>
+          <ModelSettings />
           <VoiceSettings />
         </DialogContent>
       </Dialog>

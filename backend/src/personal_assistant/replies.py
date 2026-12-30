@@ -22,7 +22,7 @@ from personal_assistant.agent import Output
 from personal_assistant.chats import OWNER, SDK_VERSION, Chats, has_images, usage_of
 from personal_assistant.connectors import Connectors
 from personal_assistant.images import LARGEST_BODY, BadImage, clean_message
-from personal_assistant.models import ModelInfo, Models, ModelsUnavailable
+from personal_assistant.models import AllModels, ModelInfo, ModelsUnavailable, fallback
 from personal_assistant.questions import Question
 from personal_assistant.suggestions import suggest
 
@@ -172,7 +172,7 @@ def request_with(request: Request, body: dict[str, Any]) -> Request:
 
 class Replies:
     def __init__(
-        self, chats: Chats, agent: Agent[None, Output], models: Models, connectors: Connectors
+        self, chats: Chats, agent: Agent[None, Output], models: AllModels, connectors: Connectors
     ) -> None:
         self.chats = chats
         self.agent = agent
@@ -185,14 +185,14 @@ class Replies:
     async def model_for(self, chat_id: str, asked: object) -> ModelInfo:
         """The model the owner picked, else the one this chat used last, else the default."""
         chat = await self.chats.summary(chat_id)
-        wanted = asked or (chat and chat.model) or self.models.default
-        available = {model.name: model for model in await self.models.available()}
-        if asked and asked not in available:
+        wanted = asked or (chat and chat.model)
+        models = await self.models.available()
+        found = next((model for model in models if model.name == wanted), None)
+        if asked and not found:
             raise HTTPException(422, "This model isn't available")
         # A chat can remember a model that was removed since.
-        default = self.models.default
-        found = available.get(str(wanted)) or available.get(default)
-        return found or ModelInfo(name=default, context=0)
+        found = found or fallback(models, new_chat=not wanted)
+        return found or ModelInfo(name=self.models.local.default, context=0)
 
     async def answer(self, request: Request) -> Response:
         try:
@@ -261,7 +261,7 @@ class Replies:
         try:
             info = await self.model_for(chat_id, None)
             # Suggestions aren't worth paying for.
-            model = self.models.open(self.models.default if info.cloud else info.name)
+            model = self.models.open(self.models.local.default if info.cloud else info.name)
         except ModelsUnavailable:
             return []
         task = asyncio.create_task(suggest(model, messages))

@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
@@ -19,8 +19,11 @@ from personal_assistant.chat_routes import chat_routes
 from personal_assistant.chats import Chats, open_store
 from personal_assistant.connectors import Connectors, Server, notes, stop
 from personal_assistant.database import Database
-from personal_assistant.models import Models, OllamaModels
+from personal_assistant.models import AllModels, Models, OllamaModels
 from personal_assistant.permissions import LockFile
+from personal_assistant.preferences import Preferences
+from personal_assistant.provider_routes import provider_routes
+from personal_assistant.providers import SavedProviders
 from personal_assistant.questions import question_routes
 from personal_assistant.replies import Replies, reply_routes
 from personal_assistant.security import (
@@ -91,8 +94,9 @@ def create_app(
     models: Models | None = None,
     servers: list[Server] | None = None,
     speech: Speech | None = None,
+    transport: Any = None,
 ) -> FastAPI:
-    """Tests pass fake models, servers and speech. Otherwise the models come from Ollama."""
+    """Tests pass fake models, servers, speech or a network."""
     if not settings.password_hash and not is_loopback(settings.host):
         raise SystemExit(
             f"Refusing to start: without PA_PASSWORD_HASH anyone who can reach {settings.host} "
@@ -101,7 +105,12 @@ def create_app(
     database = Database(settings.data_dir / "app.db")
     database.migrate()
     auth = Auth(database, settings.password_hash)
-    models = models or OllamaModels(settings.model, settings.ollama_url, cloud=settings.cloud)
+    every_model = AllModels(
+        models or OllamaModels(settings.model, settings.ollama_url, transport),
+        SavedProviders(database, settings.data_dir),
+        Preferences(database),
+        transport,
+    )
     approvals = Approvals(database)
     chats = Chats(open_store(settings.data_dir), database, approvals)
     if servers is None:
@@ -111,7 +120,7 @@ def create_app(
     saved = SavedServers(database, SignIns(settings.data_dir))
     for server in saved.all():
         connectors.add(server)
-    replies = Replies(chats, create_agent(), models, connectors)
+    replies = Replies(chats, create_agent(), every_model, connectors)
     voices = Voices(settings.speech_dir, settings.listener, replies, speech)
 
     @asynccontextmanager
@@ -145,8 +154,9 @@ def create_app(
         )
 
     app.include_router(auth_routes(auth, settings.environment))
-    app.include_router(chat_routes(chats, models, replies))
+    app.include_router(chat_routes(chats, every_model, replies))
     app.include_router(reply_routes(replies))
+    app.include_router(provider_routes(every_model))
     app.include_router(voice_routes(voices))
     app.include_router(tool_routes(connectors))
     app.include_router(question_routes(connectors.questions))

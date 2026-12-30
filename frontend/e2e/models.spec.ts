@@ -1,0 +1,35 @@
+import { expect, test } from "@playwright/test";
+import { account, messageBox, send, signIn } from "./helpers";
+
+test("a service is added, used and removed", async ({ page }) => {
+  await signIn(page);
+  await account(page, "Settings");
+  const settings = page.getByRole("region", { name: "Models" });
+  await settings.getByLabel("Kind of service").click();
+  await page.getByRole("option", { name: "Works like OpenAI" }).click();
+  await settings.getByLabel("Service name").fill("work");
+  await settings.getByLabel("Service address").fill("https://models.example/v1");
+  await settings.getByLabel("Key").fill("wrong");
+  await settings.getByRole("button", { name: "Add" }).click();
+  await expect(settings.getByRole("alert")).toHaveText("The service didn't accept the key");
+  await settings.getByLabel("Key").fill("secret-service-key");
+  await settings.getByRole("button", { name: "Add" }).click();
+
+  await settings.getByLabel("Models from work").click();
+  await page.getByRole("option", { name: "lab/big" }).click();
+  await page.keyboard.press("Escape");
+  await expect(settings.getByRole("group", { name: "work" })).toContainText("lab/big");
+  await settings.getByLabel("Model for new chats").click();
+  await page.getByRole("option", { name: "work/lab/big" }).click();
+  await expect(settings.getByLabel("Model for new chats")).toHaveText("work/lab/big");
+  await page.keyboard.press("Escape");
+
+  await send(page, "Hello");
+  await expect(page.getByText("From afar")).toBeVisible();
+
+  await account(page, "Settings");
+  await settings.getByRole("button", { name: "Remove work" }).click();
+  await expect(settings.getByLabel("Model for new chats")).toHaveText("first-model");
+  await page.keyboard.press("Escape");
+  await expect(messageBox(page)).toBeVisible();
+});
