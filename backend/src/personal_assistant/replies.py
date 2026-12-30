@@ -23,6 +23,7 @@ from personal_assistant.chats import OWNER, SDK_VERSION, Chats, about, has_image
 from personal_assistant.clock import Clock
 from personal_assistant.connectors import Connectors
 from personal_assistant.images import LARGEST_BODY, BadImage, clean_message
+from personal_assistant.instruction_routes import instructions
 from personal_assistant.models import AllModels, ModelInfo, ModelsUnavailable, fallback
 from personal_assistant.preferences import Preferences
 from personal_assistant.questions import Question
@@ -240,7 +241,7 @@ class Replies:
             ),
             # The voice rules come last, because what it says must stay fit to be read aloud.
             instructions=[
-                *([wishes] if (wishes := self.preferences.get("instructions")) else []),
+                instructions(self.preferences),
                 *([VOICE_INSTRUCTIONS] if listener else []),
             ],
             sdk_version=SDK_VERSION,

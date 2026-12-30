@@ -22,7 +22,8 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
   Settings, with its key encrypted. The `PA_CLOUD_` settings are gone.
 - **Model services** can have a plain `http://` address, for example an Ollama on your network. The page
   warns that the connection isn't encrypted.
-- **Instructions** for the assistant can be edited in Settings.
+- **Instructions** in Settings are all the assistant is told: the default can be edited, replaced and restored.
+  What you saved before is kept, below the default. The default now also has rules for using tools.
 - **MCP servers** can have an access token, and can be turned off.
 - **Chats:** deleting asks first, messages show their time, and replies their model. The assistant
   can tell the time.

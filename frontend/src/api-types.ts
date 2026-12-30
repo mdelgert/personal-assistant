@@ -158,6 +158,11 @@ export type ReadAloud = {
   voice?: string;
 };
 
+export type SavedInstructions = {
+  text: string;
+  default: string;
+};
+
 export type ServerInfo = {
   name: string;
   url: string | null;
