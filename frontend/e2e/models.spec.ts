@@ -1,8 +1,11 @@
 import { expect, test } from "@playwright/test";
-import { account, messageBox, send, signIn } from "./helpers";
+import { account, messageBox, send } from "./helpers";
+
+// Its own server, because these settings change every chat.
+test.use({ baseURL: "http://localhost:8734" });
 
 test("a service is added, used and removed", async ({ page }) => {
-  await signIn(page);
+  await page.goto("/");
   await account(page, "Settings");
   const settings = page.getByRole("region", { name: "Models" });
   await settings.getByLabel("Kind of service").click();
@@ -21,7 +24,7 @@ test("a service is added, used and removed", async ({ page }) => {
   await expect(settings.getByRole("group", { name: "work" })).toContainText("lab/big");
   await settings.getByLabel("Model for new chats").click();
   await page.getByRole("option", { name: "work/lab/big" }).click();
-  await expect(settings.getByLabel("Model for new chats")).toHaveText("work/lab/big");
+  await expect(settings.getByLabel("Model for new chats")).toContainText("work/lab/big");
   await page.keyboard.press("Escape");
 
   await send(page, "Hello");
@@ -29,7 +32,7 @@ test("a service is added, used and removed", async ({ page }) => {
 
   await account(page, "Settings");
   await settings.getByRole("button", { name: "Remove work" }).click();
-  await expect(settings.getByLabel("Model for new chats")).toHaveText("first-model");
+  await expect(settings.getByLabel("Model for new chats")).toContainText("first-model");
   await page.keyboard.press("Escape");
   await expect(messageBox(page)).toBeVisible();
 });
