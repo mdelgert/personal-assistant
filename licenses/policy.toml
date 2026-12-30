@@ -38,3 +38,21 @@ allowed = [
 "loguru" = "loguru.txt"
 "sentencex" = "sentencex.txt"
 "use-composed-ref" = "use-composed-ref.txt"
+
+# Asked every week by .github/workflows/watch.yml: does the publisher still name this license?
+[watch.github]
+"mdelgert/personal-assistant" = "GPL-3.0"
+"assistant-ui/assistant-ui" = "MIT"
+"espeak-ng/espeak-ng" = "GPL-3.0"
+"pipecat-ai/pipecat" = "BSD-2-Clause"
+"pydantic/pydantic-ai" = "MIT"
+"snakers4/silero-vad" = "MIT"
+"thewh1teagle/espeakng-loader" = "MIT"
+"thewh1teagle/kokoro-onnx" = "MIT"
+
+[watch.huggingface]
+"hexgrad/Kokoro-82M" = "apache-2.0"
+"nvidia/parakeet-tdt-0.6b-v3" = "cc-by-4.0"
+"openai/whisper-large-v3-turbo" = "mit"
+"pipecat-ai/smart-turn-v3" = "bsd-2-clause"
+"Qwen/Qwen3.5-4B" = "apache-2.0"

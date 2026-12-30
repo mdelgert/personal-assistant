@@ -101,6 +101,8 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | GPL-3.0-**only**, not "or later", to match `pipecat-voice-assistant`. Copies published before stay MIT, and none were deleted | `LICENSE` | Matthew is the only author, so he can change it |
 | `regex` keeps some code under Python 1.6's license, which the FSF calls incompatible with the GPL. Accepted by name, because Python has since published the same module under compatible terms. Pipecat needs it | `licenses/policy.toml` | Replace what needs `regex` |
 | CodeQL now scans the Python code too. Before, it only read TypeScript and the workflows | GitHub settings | Settings, Advanced Security |
+| A weekly check for new advisories and changed licenses, taken from `pipecat-voice-assistant`. It may open issues, and never blocks a PR | `.github/workflows/watch.yml` | Delete the file |
+| Turned on AI Scan for the whole repository, which costs nothing until someone starts a scan. Left AI Scan for pull requests off: it runs by itself and is billed to Matthew's account | GitHub settings | Settings, Advanced Security, Code scanning |
 
 ## Restore normal rules after the MVP
 

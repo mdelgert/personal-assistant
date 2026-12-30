@@ -249,6 +249,8 @@ Tests required as each feature arrives:
   and npm package. Changing it is sensitive.
 - The image build writes the notices and an SPDX SBOM, and fails if a shipped package has no license
   text. Both are in the image under `/app`, and are attached to each GitHub release.
+- Every Monday `watch.yml` repeats the audit and the license check on `main`, and asks the publishers
+  whether their licenses are still the same. A failure opens an issue and never blocks a PR.
 - The notices start with where to get the source, which the GPL and LGPL require. Keep it true when a
   package with code of its own inside is added (`licenses/source.txt`).
 - Debian packages from the base image are listed in the SBOM, but the policy doesn't cover them.
