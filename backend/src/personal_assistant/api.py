@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
 
@@ -22,6 +23,7 @@ from personal_assistant.models import Models, OllamaModels
 from personal_assistant.permissions import LockFile
 from personal_assistant.replies import Replies, reply_routes
 from personal_assistant.security import SecurityMiddleware, cookie_name, session_token
+from personal_assistant.server_sign_in import CALLBACK, SignIns
 from personal_assistant.servers import SavedServers, server_routes
 from personal_assistant.settings import Settings
 from personal_assistant.tool_routes import tool_routes
@@ -86,7 +88,7 @@ def create_app(
         # The test server isn't useful for real work.
         servers = [] if settings.environment == "production" else [notes(settings.data_dir)]
     connectors = Connectors(servers, Tools(database), approvals, LockFile(settings.lock_file))
-    saved = SavedServers(database)
+    saved = SavedServers(database, SignIns(settings.data_dir))
     for server in saved.all():
         connectors.add(server)
     replies = Replies(chats, create_agent(), models, connectors)
@@ -123,8 +125,15 @@ def create_app(
     app.include_router(chat_routes(chats, models, replies))
     app.include_router(reply_routes(replies))
     app.include_router(tool_routes(connectors))
-    app.include_router(server_routes(connectors, saved))
-    if settings.static_dir:
+    app.include_router(server_routes(connectors, saved, cookie_name(settings.environment)))
+    if static := settings.static_dir:
+
+        @app.get(CALLBACK + "{service}", include_in_schema=False)
+        def connected(service: str) -> FileResponse:  # pyright: ignore[reportUnusedFunction]
+            """The page itself hands in the answer. This request comes from another site, so the
+            browser doesn't say who is signed in here."""
+            return FileResponse(static / "index.html")
+
         app.mount("/", StaticFiles(directory=settings.static_dir, html=True))
     return app
 

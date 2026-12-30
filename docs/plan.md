@@ -107,7 +107,9 @@ the legacy flow (the server waits mid-call). A server's question never replaces 
 approval never answers the question. Until M6 the app doesn't declare support.
 
 **Servers** are added in the app by name and web address, and kept in `app.db`. One that doesn't answer
-is asked again every 30 seconds, and the others go on working.
+is asked again every 30 seconds, and the others go on working. A server can ask for a sign-in with
+OAuth. The browser comes back to `/connected/...`, and that page hands the answer to the server,
+because the session cookie doesn't travel with a request from another site.
 
 **The test server** (`notes_server.py`) is a small MCP server with one tool of each kind: read-only,
 write, destructive and no hints. It runs on staging and in tests, never in production, and needs no
@@ -139,7 +141,8 @@ outside service.
 - **Restore:** stop the app, then run the same command with `restore NAME`. The replaced files are
   kept in `backups/`.
 - **Restore test:** before the first real use, then monthly. Back up the encryption key separately.
-- **Connector sign-ins** are encrypted on the server.
+- **Connector sign-ins** are encrypted in `server-sign-ins/`, with the key in `server-sign-ins.key`
+  beside it. Neither is in the backups. Without them, sign in to each server again.
 
 ## Evals
 

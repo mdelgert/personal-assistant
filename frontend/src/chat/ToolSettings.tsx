@@ -1,4 +1,4 @@
-import type { Setting, ToolInfo } from "../api-types";
+import type { ServerState, Setting, ToolInfo } from "../api-types";
 import { AddServer } from "./AddServer";
 import { useServers } from "./useServers";
 import { SETTINGS, useTools } from "./useTools";
@@ -58,12 +58,18 @@ function Row({
   );
 }
 
+const PROBLEMS: Record<ServerState, string> = {
+  ready: "",
+  failing: "This server isn't answering.",
+  sign_in: "This server needs you to sign in.",
+};
+
 const actionClass =
   "text-muted-foreground hover:text-foreground text-xs underline underline-offset-2 disabled:opacity-40";
 
 export function ToolSettings() {
   const { tools, error, choose, reload } = useTools();
-  const { servers, busy, add, check, remove, ...failed } = useServers(reload);
+  const { servers, busy, add, check, signIn, remove, ...failed } = useServers(reload);
   const problem = error || failed.error;
   return (
     <div className="flex max-h-[70dvh] flex-col gap-4 overflow-y-auto p-1">
@@ -75,14 +81,24 @@ export function ToolSettings() {
           {problem}
         </p>
       )}
-      {servers.map(({ name, url, answers }) => (
+      {servers.map(({ name, url, state }) => (
         <section key={name} aria-label={name}>
           <div className="flex flex-wrap items-baseline gap-x-3 pb-2">
             <h3 className="text-[13px] font-medium">{name}</h3>
             <p className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
               {url ?? "Built in"}
             </p>
-            {url && !answers && (
+            {state === "sign_in" && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => signIn(name)}
+                className={actionClass}
+              >
+                Sign in to {name}
+              </button>
+            )}
+            {url && state === "failing" && (
               <button
                 type="button"
                 disabled={busy}
@@ -105,7 +121,7 @@ export function ToolSettings() {
               </button>
             )}
           </div>
-          {!answers && <p className="text-[13px] text-amber-500">This server isn't answering.</p>}
+          {PROBLEMS[state] && <p className="text-[13px] text-amber-500">{PROBLEMS[state]}</p>}
           <ul>
             {tools
               ?.filter((tool) => tool.server === name)

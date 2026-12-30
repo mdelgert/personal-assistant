@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from fastmcp.client.transports import ClientTransport, StdioTransport, StreamableHttpTransport
+from mcp.client.oauth import AuthorizationRequiredError, UserAuth
 from mcp.types import Tool as McpTool
 from pydantic_ai import RunContext, ToolDefinition
 from pydantic_ai.exceptions import ApprovalRequired, ModelRetry, ToolFailed
@@ -21,6 +22,7 @@ from pydantic_ai.toolsets.external import TOOL_SCHEMA_VALIDATOR
 
 from personal_assistant.approvals import Approvals, Call
 from personal_assistant.permissions import Decision, LockFile, Mode, decide
+from personal_assistant.server_sign_in import sign_in_needed
 from personal_assistant.tools import Definition, Hints, Tools
 
 REFRESH_SECONDS = 600
@@ -40,6 +42,7 @@ class Server:
     connect: Callable[[], ClientTransport]
     url: str | None = None
     """Where it is, for a server the owner added. Built-in servers have none."""
+    auth: UserAuth | None = None
 
     def __post_init__(self) -> None:
         if not re.fullmatch(r"[a-z0-9-]{1,20}", self.name):
@@ -71,8 +74,11 @@ def notes(folder: Path) -> Server:
     return Server("notes", trusted=True, connect=connect)
 
 
-def web(name: str, url: str, *, trusted: bool) -> Server:
-    return Server(name, trusted, lambda: StreamableHttpTransport(url), url)
+def web(name: str, url: str, auth: UserAuth, *, trusted: bool) -> Server:
+    def connect() -> ClientTransport:
+        return StreamableHttpTransport(url, auth=auth)
+
+    return Server(name, trusted, connect, url, auth)
 
 
 def definition_of(tool: McpTool) -> Definition:
@@ -105,6 +111,8 @@ class Connectors:
         """What each server offered when last asked. A server that never answered isn't here."""
         self.failing: set[str] = set()
         """The servers that didn't answer when last asked."""
+        self.locked: dict[str, AuthorizationRequiredError] = {}
+        """Those among them that want the owner to sign in."""
 
     def add(self, server: Server) -> None:
         self.servers[server.name] = server
@@ -114,6 +122,7 @@ class Connectors:
         del self.servers[name]
         self.offered.pop(name, None)
         self.failing.discard(name)
+        self.locked.pop(name, None)
         self.tools.forget(name)
         self.approvals.forget_server(name)
 
@@ -132,11 +141,22 @@ class Connectors:
                 await self.ask(server, session)
         except Exception as error:
             log.warning("%s didn't answer: %s", server.name, type(error).__name__)
-            if self.servers.get(server.name) is server:
-                self.failing.add(server.name)
+            self.failed(server, error)
             return False
         self.failing.discard(server.name)
+        self.locked.pop(server.name, None)
         return True
+
+    def failed(self, server: Server, error: Exception) -> bool:
+        """Remember that it failed. Whether the owner has to sign in."""
+        needed = sign_in_needed(error)
+        if self.servers.get(server.name) is server:
+            self.failing.add(server.name)
+            if needed:
+                self.locked[server.name] = needed
+            else:
+                self.locked.pop(server.name, None)
+        return needed is not None
 
     async def refresh(self) -> bool:
         """Ask every server for its tools. Whether they all answered."""
@@ -202,6 +222,11 @@ class GuardedTools(AbstractToolset[None]):
             raise
         except Exception as error:
             log.warning("%s/%s failed: %s", self.server.name, wanted, type(error).__name__)
+            if self.connectors.failed(self.server, error):
+                raise ToolFailed(
+                    "The owner has to sign in to this server first, under Account and Tools. "
+                    "Nothing was done."
+                ) from None
             if reached:
                 raise ToolFailed(
                     "The tool stopped answering. It may or may not have run."

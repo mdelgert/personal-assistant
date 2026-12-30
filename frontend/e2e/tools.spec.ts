@@ -124,3 +124,23 @@ test("a server that isn't there says so", async ({ page }) => {
   await button(page, "Remove gone").click();
   await expect(page.getByText("This server isn't answering.")).toHaveCount(0);
 });
+
+test("the owner signs in to a server's account in the browser", async ({ page }) => {
+  await account(page, "Tools");
+  const form = page.getByRole("form", { name: "Add a server" });
+  await form.getByLabel("Name").fill("account");
+  await form.getByLabel("Address").fill("http://127.0.0.1:8732/mcp");
+  await form.getByRole("checkbox").check();
+  await button(page, "Add").click();
+  await expect(page.getByText("This server needs you to sign in.")).toBeVisible();
+  await button(page, "Sign in to account").click();
+  await expect(page.getByRole("status")).toContainText("You're signed in to account.");
+  expect(page.url()).not.toContain("code=");
+  await page.getByRole("link", { name: "Back to the assistant" }).click();
+  await send(page, "Use account:who_am_i {}");
+  await expect(reply(page)).toContainText("The tool said: You are the test user.");
+  await account(page, "Tools");
+  page.once("dialog", (dialog) => dialog.accept());
+  await button(page, "Remove account").click();
+  await expect(page.getByRole("region", { name: "account", exact: true })).toHaveCount(0);
+});

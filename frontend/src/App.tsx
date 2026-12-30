@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { ApiError, api } from "./api";
 import type { Health } from "./api-types";
+import { Connected, isConnecting } from "./Connected";
 import { ChatRuntime } from "./chat/runtime";
 import { Shell } from "./chat/Shell";
 import { SignIn } from "./SignIn";
@@ -61,7 +62,8 @@ export function App() {
     <main className="flex h-dvh flex-col">
       <StagingBanner />
       {state === "signed-out" && <SignIn onSignedIn={() => setState("signed-in")} />}
-      {state === "signed-in" && (
+      {state === "signed-in" && isConnecting() && <Connected />}
+      {state === "signed-in" && !isConnecting() && (
         <div className="min-h-0 flex-1">
           <ChatRuntime>
             <Shell onSignOut={signOut} />
