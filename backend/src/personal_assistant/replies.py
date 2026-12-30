@@ -23,6 +23,7 @@ from personal_assistant.chats import OWNER, SDK_VERSION, Chats, has_images, usag
 from personal_assistant.connectors import Connectors
 from personal_assistant.images import LARGEST_BODY, BadImage, clean_message
 from personal_assistant.models import AllModels, ModelInfo, ModelsUnavailable, fallback
+from personal_assistant.preferences import Preferences
 from personal_assistant.questions import Question
 from personal_assistant.suggestions import suggest
 
@@ -172,12 +173,18 @@ def request_with(request: Request, body: dict[str, Any]) -> Request:
 
 class Replies:
     def __init__(
-        self, chats: Chats, agent: Agent[None, Output], models: AllModels, connectors: Connectors
+        self,
+        chats: Chats,
+        agent: Agent[None, Output],
+        models: AllModels,
+        connectors: Connectors,
+        preferences: Preferences,
     ) -> None:
         self.chats = chats
         self.agent = agent
         self.models = models
         self.connectors = connectors
+        self.preferences = preferences
         self.voices: dict[str, Listener] = {}
         self.active: dict[str, Reply] = {}
         self.suggesting: set[asyncio.Task[list[str]]] = set()
@@ -222,7 +229,11 @@ class Replies:
             toolsets=self.connectors.toolsets(
                 sees_images=model.images, show=reply.progress, show_question=reply.question
             ),
-            instructions=VOICE_INSTRUCTIONS if listener else None,
+            # The voice rules come last, because what it says must stay fit to be read aloud.
+            instructions=[
+                *([wishes] if (wishes := self.preferences.get("instructions")) else []),
+                *([VOICE_INSTRUCTIONS] if listener else []),
+            ],
             sdk_version=SDK_VERSION,
             # The browser and the saved chat know the reply by the same name.
             run_id=reply.id,

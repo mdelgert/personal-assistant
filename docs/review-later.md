@@ -110,6 +110,7 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Parakeet still listens by default, although Matthew asked for Whisper: Whisper took 5 to 15 times as long on `o1`, with about as many mistakes. `PA_LISTENER` chooses it | `backend/src/personal_assistant/settings.py` | Set `PA_LISTENER=whisper-small` in the private env file |
 | Left out Pipecat's `whisper` extra, although Matthew listed it. Its CTranslate2 holds Intel MKL and NVIDIA's CUDA runtime, which the license policy refuses. Whisper runs in ONNX Runtime instead | `backend/pyproject.toml` | Add the extra and name `ctranslate2` in the policy |
 | The chosen voice is kept in the browser, not on the server, so each device has its own | `frontend/src/preferences.ts` | Save it like the default model |
+| The owner's instructions are added to the app's own one line and don't replace it. The voice rules come after them, so spoken replies stay fit to be read aloud. They also go to model services | `backend/src/personal_assistant/replies.py`, `answer` | Clear them in Settings |
 
 ## Restore normal rules after the MVP
 

@@ -36,3 +36,18 @@ test("a service is added, used and removed", async ({ page }) => {
   await page.keyboard.press("Escape");
   await expect(messageBox(page)).toBeVisible();
 });
+
+test("instructions are saved", async ({ page }) => {
+  await page.goto("/");
+  await account(page, "Settings");
+  const form = page.getByRole("form", { name: "Instructions" });
+  await form.getByRole("textbox").fill("Use metric units.");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByRole("button", { name: "Saved" })).toBeDisabled();
+  await page.reload();
+  await account(page, "Settings");
+  await expect(form.getByRole("textbox")).toHaveValue("Use metric units.");
+  await form.getByRole("textbox").fill("");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+});
