@@ -29,7 +29,6 @@ export function InstructionSettings() {
   };
   return (
     <form aria-label="Instructions" onSubmit={save} className="flex flex-col gap-2">
-      <h3 className="text-[13px] font-medium">Instructions</h3>
       <Textarea
         aria-label="Instructions"
         placeholder="For example: Use metric units. Keep answers short."

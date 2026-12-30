@@ -1,10 +1,12 @@
 import { AuiIf, ComposerPrimitive, MessagePrimitive, useAuiState } from "@assistant-ui/react";
-import { ArrowUpIcon, CloudIcon, PlusIcon, SquareIcon } from "lucide-react";
+import { ArrowUpIcon, CloudIcon, PlusIcon, SettingsIcon, SquareIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ComposerAttachments } from "@/components/assistant-ui/elements/attachment.aui";
 import { ContextDisplay } from "@/components/assistant-ui/elements/context-display.aui";
 import { ModelSelector } from "@/components/assistant-ui/elements/model-selector.aui";
+import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { ModeSelector } from "./ModeSelector";
+import { SettingsDialog } from "./SettingsDialog";
 import { useModels } from "./useModels";
 import { VoiceBar, VoiceButton } from "./Voice";
 
@@ -30,6 +32,8 @@ function useModel() {
 
 export function Composer() {
   const { models, model, pick } = useModel();
+  const [settings, setSettings] = useState(false);
+  const openSettings = () => setSettings(true);
   const options = useMemo(
     () =>
       models.map(({ name, cloud }) => ({
@@ -41,87 +45,106 @@ export function Composer() {
   );
 
   return (
-    <ComposerPrimitive.Root className="relative w-full">
-      <ComposerPrimitive.AttachmentDropzone
-        disabled={!model?.images}
-        className="border-foreground/10 bg-muted/30 focus-within:border-foreground/25 data-[dragging=true]:border-foreground/25 rounded-thread flex flex-col border transition-colors"
-      >
-        <VoiceBar />
-        <div className="px-3 pt-3 has-[>:empty]:hidden">
-          <ComposerAttachments />
-        </div>
-        <ComposerPrimitive.Input asChild autoFocus addAttachmentOnPaste={Boolean(model?.images)}>
-          <textarea
-            data-composer-input
-            aria-label="Message"
-            placeholder="Send a message..."
-            rows={1}
-            className="placeholder:text-muted-foreground field-sizing-content max-h-48 w-full resize-none bg-transparent px-4 pt-3 pb-2 text-base leading-6 focus:outline-none"
-          />
-        </ComposerPrimitive.Input>
-        <div className="flex items-center justify-between gap-2 px-2 pb-2">
-          <div className="flex min-w-0 items-center gap-1">
-            <ComposerPrimitive.AddAttachment asChild disabled={!model?.images}>
-              <button
-                type="button"
-                aria-label="Add image"
-                title={model?.images ? "Add image" : "This model can't see images"}
-                className={iconButtonClass}
-              >
-                <PlusIcon className="size-4" />
-              </button>
-            </ComposerPrimitive.AddAttachment>
-            <ModelSelector
-              models={options}
-              value={model?.name}
-              onValueChange={pick}
-              variant="ghost"
-              size="sm"
-              className="text-muted-foreground hover:text-foreground rounded-control h-7 min-w-0 text-[13px] font-normal"
+    <>
+      <ComposerPrimitive.Root className="relative w-full">
+        <ComposerPrimitive.AttachmentDropzone
+          disabled={!model?.images}
+          className="border-foreground/10 bg-muted/30 focus-within:border-foreground/25 data-[dragging=true]:border-foreground/25 rounded-thread flex flex-col border transition-colors"
+        >
+          <VoiceBar onSettings={openSettings} />
+          <div className="px-3 pt-3 has-[>:empty]:hidden">
+            <ComposerAttachments />
+          </div>
+          <ComposerPrimitive.Input asChild autoFocus addAttachmentOnPaste={Boolean(model?.images)}>
+            <textarea
+              data-composer-input
+              aria-label="Message"
+              placeholder="Send a message..."
+              rows={1}
+              className="placeholder:text-muted-foreground field-sizing-content max-h-48 w-full resize-none bg-transparent px-4 pt-3 pb-2 text-base leading-6 focus:outline-none"
             />
-            <ModeSelector />
-          </div>
-          <div className="flex shrink-0 items-center gap-1">
-            {model && model.context > 0 && (
-              <ContextDisplay.Text
-                modelContextWindow={model.context}
-                side="top"
-                className="text-muted-foreground hover:text-foreground rounded-control h-7 px-2 text-[12px] hover:bg-transparent"
+          </ComposerPrimitive.Input>
+          <div className="flex items-center justify-between gap-2 px-2 pb-2">
+            <div className="flex min-w-0 items-center gap-1">
+              <ComposerPrimitive.AddAttachment asChild disabled={!model?.images}>
+                <button
+                  type="button"
+                  aria-label="Add image"
+                  title={model?.images ? "Add image" : "This model can't see images"}
+                  className={iconButtonClass}
+                >
+                  <PlusIcon className="size-4" />
+                </button>
+              </ComposerPrimitive.AddAttachment>
+              <ModelSelector
+                models={options}
+                value={model?.name}
+                onValueChange={pick}
+                variant="ghost"
+                size="sm"
+                className="text-muted-foreground hover:text-foreground rounded-control h-7 min-w-0 text-[13px] font-normal"
               />
-            )}
-            <VoiceButton />
-            <AuiIf condition={(s) => !s.thread.isRunning}>
-              <ComposerPrimitive.Send asChild>
-                <button
-                  type="button"
-                  aria-label="Send message"
-                  className="bg-primary text-primary-foreground rounded-control grid size-7 place-items-center transition-opacity disabled:opacity-40"
-                >
-                  <ArrowUpIcon className="size-4" />
-                </button>
-              </ComposerPrimitive.Send>
-            </AuiIf>
-            <AuiIf condition={(s) => s.thread.isRunning}>
-              <ComposerPrimitive.Cancel asChild>
-                <button
-                  type="button"
-                  aria-label="Stop generating"
-                  className="bg-primary text-primary-foreground rounded-control grid size-7 place-items-center"
-                >
-                  <SquareIcon className="size-3 fill-current" />
-                </button>
-              </ComposerPrimitive.Cancel>
-            </AuiIf>
+              <ModeSelector />
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {model && model.context > 0 && (
+                <>
+                  <ContextDisplay.Text
+                    modelContextWindow={model.context}
+                    side="top"
+                    className="text-muted-foreground hover:text-foreground rounded-control h-7 px-2 text-[12px] hover:bg-transparent max-sm:hidden"
+                  />
+                  {/* The numbers leave no room for the model's name on a phone. They are in its tooltip. */}
+                  <ContextDisplay.Ring
+                    modelContextWindow={model.context}
+                    side="top"
+                    className="text-muted-foreground hover:text-foreground rounded-control size-7 p-1 hover:bg-transparent sm:hidden"
+                  />
+                </>
+              )}
+              <TooltipIconButton
+                tooltip="Settings"
+                onClick={openSettings}
+                className="text-muted-foreground hover:text-foreground size-7"
+              >
+                <SettingsIcon />
+              </TooltipIconButton>
+              <VoiceButton />
+              <AuiIf condition={(s) => !s.thread.isRunning}>
+                <ComposerPrimitive.Send asChild>
+                  <button
+                    type="button"
+                    aria-label="Send message"
+                    className="bg-primary text-primary-foreground rounded-control grid size-7 place-items-center transition-opacity disabled:opacity-40"
+                  >
+                    <ArrowUpIcon className="size-4" />
+                  </button>
+                </ComposerPrimitive.Send>
+              </AuiIf>
+              <AuiIf condition={(s) => s.thread.isRunning}>
+                <ComposerPrimitive.Cancel asChild>
+                  <button
+                    type="button"
+                    aria-label="Stop generating"
+                    className="bg-primary text-primary-foreground rounded-control grid size-7 place-items-center"
+                  >
+                    <SquareIcon className="size-3 fill-current" />
+                  </button>
+                </ComposerPrimitive.Cancel>
+              </AuiIf>
+            </div>
           </div>
-        </div>
-      </ComposerPrimitive.AttachmentDropzone>
-      {model?.cloud && (
-        <p className="text-muted-foreground mt-2 flex items-center justify-center gap-1.5 text-xs">
-          <CloudIcon className="size-3.5" />
-          This model is not on this computer. What you send goes to {model.name.split("/")[0]}.
-        </p>
-      )}
-    </ComposerPrimitive.Root>
+        </ComposerPrimitive.AttachmentDropzone>
+        {model?.cloud && (
+          <p className="text-muted-foreground mt-2 flex items-center justify-center gap-1.5 text-xs">
+            <CloudIcon className="size-3.5" />
+            This model is not on this computer. What you send goes to {model.name.split("/")[0]}.
+          </p>
+        )}
+      </ComposerPrimitive.Root>
+      {/* Outside the form, whose handlers would also get the dialog's keys and submits. */}
+      <SettingsDialog open={settings} onOpenChange={setSettings} />
+    </>
   );
 }
 

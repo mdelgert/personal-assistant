@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { account, messageBox, send } from "./helpers";
+import { account, messageBox, send, settings } from "./helpers";
 
 // Its own server, because these settings change every chat.
 test.use({ baseURL: "http://localhost:8734" });
@@ -90,15 +90,65 @@ test("a service without encryption can be added, with a warning", async ({ page 
 
 test("instructions are saved", async ({ page }) => {
   await page.goto("/");
-  await account(page, "Settings");
+  await settings(page, "Instructions");
   const form = page.getByRole("form", { name: "Instructions" });
   await form.getByRole("textbox").fill("Use metric units.");
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form.getByRole("button", { name: "Saved" })).toBeDisabled();
   await page.reload();
-  await account(page, "Settings");
+  await settings(page, "Instructions");
   await expect(form.getByRole("textbox")).toHaveValue("Use metric units.");
   await form.getByRole("textbox").fill("");
   await form.getByRole("button", { name: "Save" }).click();
   await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+});
+
+test("the gear in the message box opens settings, and saving there sends no message", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await messageBox(page).fill("Not sent yet");
+  await page.getByRole("button", { name: "Settings" }).click();
+  await page.getByRole("tab", { name: "Instructions" }).click();
+  const form = page.getByRole("form", { name: "Instructions" });
+  await form.getByRole("textbox").fill("Be brief.");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByRole("button", { name: "Saved" })).toBeDisabled();
+  await form.getByRole("textbox").fill("");
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(messageBox(page)).toHaveValue("Not sent yet");
+  await expect(page.locator('[data-role="user"]')).toHaveCount(0);
+});
+
+test("one screen has every setting, and keeps what is half typed", async ({ page }) => {
+  await page.goto("/");
+  await account(page, "Settings");
+  const dialog = page.getByRole("dialog", { name: "Settings" });
+  await expect(dialog.getByRole("tab")).toHaveText([
+    "Models",
+    "Instructions",
+    "Voice",
+    "MCP connectors",
+    "About",
+  ]);
+  await dialog.getByRole("tab", { name: "Instructions" }).click();
+  await dialog.getByRole("textbox", { name: "Instructions" }).fill("Half a thou");
+  await dialog.getByRole("tab", { name: "MCP connectors" }).click();
+  await expect(dialog.getByRole("region", { name: "clock", exact: true })).toBeVisible();
+  await expect(dialog.getByRole("textbox", { name: "Instructions" })).toBeHidden();
+  await dialog.getByRole("tab", { name: "About" }).click();
+  await expect(dialog.getByText(/^Version/)).toBeVisible();
+  // On a phone every section can still be reached.
+  await page.setViewportSize({ width: 320, height: 640 });
+  await dialog.getByRole("tab", { name: "Instructions" }).click();
+  await expect(dialog.getByRole("textbox", { name: "Instructions" })).toHaveValue("Half a thou");
+  // The section is below the tabs and as wide as the screen allows.
+  const tabs = await dialog.getByRole("tablist").boundingBox();
+  const section = await dialog.getByRole("tabpanel", { name: "Instructions" }).boundingBox();
+  expect(section?.y).toBeGreaterThan((tabs?.y ?? 0) + (tabs?.height ?? 0));
+  expect(section?.width).toBeGreaterThan(220);
+  await dialog.getByRole("tab", { name: "About" }).click();
+  await expect(dialog.getByText(/^Version/)).toBeInViewport();
 });

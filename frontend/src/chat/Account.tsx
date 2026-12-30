@@ -1,16 +1,11 @@
 import { Menu } from "@base-ui/react/menu";
-import { ChevronUpIcon, InfoIcon, LogOutIcon, SettingsIcon, WrenchIcon } from "lucide-react";
+import { ChevronUpIcon, LogOutIcon, SettingsIcon } from "lucide-react";
 import { useState } from "react";
-import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
-import { About } from "../About";
 import { SettingsDialog } from "./SettingsDialog";
 import { menuContentClass, menuItemClass } from "./styles";
-import { ToolSettings } from "./ToolSettings";
 
 export function Account({ onSignOut }: { onSignOut: (() => void) | undefined }) {
-  const [about, setAbout] = useState(false);
-  const [tools, setTools] = useState(false);
   const [settings, setSettings] = useState(false);
   return (
     <div className="border-foreground/10 -mx-3 mt-3 -mb-3 shrink-0 border-t p-3">
@@ -40,14 +35,6 @@ export function Account({ onSignOut }: { onSignOut: (() => void) | undefined }) 
                 <SettingsIcon className="size-3.5" />
                 Settings
               </Menu.Item>
-              <Menu.Item className={menuItemClass} onClick={() => setTools(true)}>
-                <WrenchIcon className="size-3.5" />
-                MCP connectors
-              </Menu.Item>
-              <Menu.Item className={menuItemClass} onClick={() => setAbout(true)}>
-                <InfoIcon className="size-3.5" />
-                About
-              </Menu.Item>
               {onSignOut && (
                 <Menu.Item className={menuItemClass} onClick={onSignOut}>
                   <LogOutIcon className="size-3.5" />
@@ -59,18 +46,6 @@ export function Account({ onSignOut }: { onSignOut: (() => void) | undefined }) 
         </Menu.Portal>
       </Menu.Root>
       <SettingsDialog open={settings} onOpenChange={setSettings} />
-      <Dialog open={tools} onOpenChange={setTools}>
-        <DialogContent className="sm:max-w-xl">
-          <DialogTitle>MCP connectors</DialogTitle>
-          <ToolSettings />
-        </DialogContent>
-      </Dialog>
-      <Dialog open={about} onOpenChange={setAbout}>
-        <DialogContent>
-          <DialogTitle>About</DialogTitle>
-          <About />
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }

@@ -66,7 +66,6 @@ export function VoiceSettings() {
 
   return (
     <section aria-label="Voice" className="flex flex-col gap-2">
-      <h3 className="text-[13px] font-medium">Voice</h3>
       {state?.available === false && (
         <p className="text-muted-foreground text-[13px]">
           Voice needs its speech models on the server: scripts/get-speech-models.sh

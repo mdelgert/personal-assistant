@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { account, messageBox, send, signIn } from "./helpers";
+import { account, messageBox, send, settings, signIn } from "./helpers";
 
 test("the page works and contacts no other site", async ({ page, baseURL }) => {
   const elsewhere: string[] = [];
@@ -24,7 +24,7 @@ test("the page works and contacts no other site", async ({ page, baseURL }) => {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
   }
-  await account(page, "About");
+  await settings(page, "About");
   await expect(page.getByRole("dialog")).toContainText("Version");
   await page.waitForLoadState("networkidle");
   expect(elsewhere).toEqual([]);
@@ -34,7 +34,7 @@ test("the page works and contacts no other site", async ({ page, baseURL }) => {
 test("the API docs need sign-in, and contact no other site", async ({ page, baseURL }) => {
   expect((await page.goto("/api/docs"))?.status()).toBe(401);
   await signIn(page);
-  await account(page, "About");
+  await settings(page, "About");
   await expect(page.getByRole("link", { name: "API documentation" })).toHaveAttribute(
     "href",
     "/api/docs",
@@ -73,6 +73,9 @@ test("sign-in lasts through a reload and ends at sign-out", async ({ page }) => 
   await expect(page.getByRole("alert")).toHaveText("Wrong password");
   await signIn(page);
   await page.reload();
+  await page.getByRole("button", { name: "Account", exact: true }).click();
+  await expect(page.getByRole("menuitem")).toHaveText(["Settings", "Sign out"]);
+  await page.keyboard.press("Escape");
   await account(page, "Sign out");
   await expect(page.getByLabel("Password")).toBeVisible();
   await page.reload();
@@ -96,6 +99,5 @@ test("without a password there is no sign-in, and the page says so", async ({ pa
   await send(page, "Hello");
   await expect(page.locator("[data-reply]")).toContainText("You said: Hello");
   await page.getByRole("button", { name: "Account", exact: true }).click();
-  await expect(page.getByRole("menuitem", { name: "About" })).toBeVisible();
-  await expect(page.getByRole("menuitem", { name: "Sign out" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem")).toHaveText(["Settings"]);
 });

@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { account, messageBox, send, signIn } from "./helpers";
+import { messageBox, send, settings, signIn } from "./helpers";
 
 // These use the built-in test server, which runs as its own process.
 const reply = (page: Page) => page.locator("[data-reply]").last();
@@ -52,7 +52,7 @@ test("Always allow stops the questions, and Settings can bring them back", async
   await send(page, 'Use save_note {"name": "two", "text": "2"}');
   await expect(reply(page)).toContainText("The tool said: Saved two.");
 
-  await account(page, "MCP connectors");
+  await settings(page, "MCP connectors");
   const setting = page.getByLabel("Setting for Save a note");
   await expect(setting).toContainText("Always allow");
   await pick(page, "Setting for Save a note", "Blocked");
@@ -69,7 +69,7 @@ test("a tool that says nothing about itself is Unreviewed until it is looked at"
   await expect(button(page, "Allow once")).toBeVisible();
   await expect(button(page, "Always allow")).toHaveCount(0);
 
-  await account(page, "MCP connectors");
+  await settings(page, "MCP connectors");
   await expect(page.getByText("Unreviewed", { exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Mark Tidy notes as reviewed" }).click();
   await expect(page.getByText("Unreviewed", { exact: true })).toHaveCount(0);
@@ -90,7 +90,7 @@ test("Manual is the only mode", async ({ page }) => {
 });
 
 test("a server can be added, used and removed", async ({ page }) => {
-  await account(page, "MCP connectors");
+  await settings(page, "MCP connectors");
   const form = page.getByRole("form", { name: "Add a server" });
   await form.getByLabel("Name").fill("notes");
   await form.getByLabel("Address").fill("http://127.0.0.1:8731/mcp");
@@ -115,7 +115,7 @@ test("a server can be added, used and removed", async ({ page }) => {
   await send(page, 'Use web:read_note {"name": "garage"}');
   await expect(reply(page)).toContainText("The tool said: The spare key is on the hook");
   await page.reload();
-  await account(page, "MCP connectors");
+  await settings(page, "MCP connectors");
   page.once("dialog", (dialog) => dialog.accept());
   await button(page, "Delete web").click();
   await expect(web).toHaveCount(0);
@@ -123,7 +123,7 @@ test("a server can be added, used and removed", async ({ page }) => {
 });
 
 test("a whole server or group is set at once, and a tool can still differ", async ({ page }) => {
-  await account(page, "MCP connectors");
+  await settings(page, "MCP connectors");
   const form = page.getByRole("form", { name: "Add a server" });
   await form.getByLabel("Name").fill("lab");
   await form.getByLabel("Address").fill("http://127.0.0.1:8731/mcp");
@@ -166,20 +166,20 @@ test("a whole server or group is set at once, and a tool can still differ", asyn
   // The setting lets the tool run, and its server still asks its own question.
   await send(page, 'Use lab:print_note {"name": "shopping"}');
   await expect(reply(page)).toContainText("The owner has blocked this tool");
-  await account(page, "MCP connectors");
+  await settings(page, "MCP connectors");
   await pick(page, "Setting for all read-only tools in lab", "Always allow");
   await expect(reading).toContainText("Always allow");
   await page.keyboard.press("Escape");
   await send(page, 'Use lab:print_note {"name": "shopping"}');
   await expect(page.getByText("How should shopping be printed?")).toBeVisible();
-  await account(page, "MCP connectors");
+  await settings(page, "MCP connectors");
   page.once("dialog", (dialog) => dialog.accept());
   await button(page, "Delete lab").click();
   await expect(lab).toHaveCount(0);
 });
 
 test("a built-in server can be turned off, deleted and added back", async ({ page }) => {
-  await account(page, "MCP connectors");
+  await settings(page, "MCP connectors");
   const clock = page.getByRole("region", { name: "clock", exact: true });
   await expect(clock).toContainText("Built-in server");
   await clock.getByRole("switch", { name: "Use clock" }).click();
@@ -194,7 +194,7 @@ test("a built-in server can be turned off, deleted and added back", async ({ pag
 });
 
 test("a server that isn't there says so", async ({ page }) => {
-  await account(page, "MCP connectors");
+  await settings(page, "MCP connectors");
   const form = page.getByRole("form", { name: "Add a server" });
   await form.getByLabel("Name").fill("gone");
   await form.getByLabel("Address").fill("http://127.0.0.1:9/mcp");
@@ -208,7 +208,7 @@ test("a server that isn't there says so", async ({ page }) => {
 });
 
 test("the owner signs in to a server's account in the browser", async ({ page }) => {
-  await account(page, "MCP connectors");
+  await settings(page, "MCP connectors");
   const form = page.getByRole("form", { name: "Add a server" });
   await form.getByLabel("Name").fill("account");
   await form.getByLabel("Address").fill("http://127.0.0.1:8732/mcp");
@@ -221,7 +221,7 @@ test("the owner signs in to a server's account in the browser", async ({ page })
   await page.getByRole("link", { name: "Back to the assistant" }).click();
   await send(page, "Use account:who_am_i {}");
   await expect(reply(page)).toContainText("The tool said: You are the test user.");
-  await account(page, "MCP connectors");
+  await settings(page, "MCP connectors");
   page.once("dialog", (dialog) => dialog.accept());
   await button(page, "Delete account").click();
   await expect(page.getByRole("region", { name: "account", exact: true })).toHaveCount(0);

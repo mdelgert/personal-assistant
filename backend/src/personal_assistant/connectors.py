@@ -358,7 +358,7 @@ class GuardedTools(AbstractToolset[None]):
             log.warning("%s/%s failed: %s", self.server.name, wanted, type(error).__name__)
             if self.connectors.failed(self.server, error):
                 raise ToolFailed(
-                    "The owner has to sign in to this server first, under Account and "
+                    "The owner has to sign in to this server first, under Settings and "
                     "MCP connectors. Nothing was done."
                 ) from None
             if reached:

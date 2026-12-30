@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page, test } from "@playwright/test";
-import { account, messageBox, send, signIn } from "./helpers";
+import { account, messageBox, send, settings, signIn } from "./helpers";
 
 // The speech models are fakes, but the browser, the sound and the server are real.
 declare global {
@@ -195,9 +195,15 @@ test("the call bar has a waveform that follows both voices, a timer, mute and se
   await expect(panel(page).getByRole("timer")).toHaveText(/^0:[0-5][1-9]$/);
 
   await panel(page).getByRole("button", { name: "Settings" }).click();
-  await expect(page.getByRole("dialog")).toContainText("Start voice chat");
+  const hub = page.getByRole("dialog", { name: "Settings" });
+  await expect(hub.getByRole("tab")).toHaveCount(5);
   await page.keyboard.press("Escape");
-  await expect(page.getByRole("dialog")).toBeHidden();
+  await expect(hub).toBeHidden();
+  // Everything fits on the narrowest phone.
+  await page.setViewportSize({ width: 320, height: 640 });
+  const bar = await panel(page).boundingBox();
+  const end = await button(page, "End voice chat").boundingBox();
+  expect((end?.x ?? 0) + (end?.width ?? 0)).toBeLessThan((bar?.x ?? 0) + (bar?.width ?? 0));
   await button(page, "End voice chat").click();
   await expect(panel(page)).toBeHidden();
   await expect(button(page, "Mute")).toHaveCount(0);
@@ -241,7 +247,7 @@ test("a new chat can start with voice, listening", async ({ page }) => {
   await open(page);
   await send(page, "Hello");
   await expect(reply(page)).toContainText("Hello");
-  await account(page, "Settings");
+  await settings(page, "Voice");
   await page.getByRole("switch", { name: "Start voice chat" }).click();
   await page.keyboard.press("Escape");
   await expect(panel(page)).toBeHidden();
@@ -271,7 +277,7 @@ test("it says why voice can't be used", async ({ page }) => {
 test("the voice chosen in Settings is previewed, remembered and used", async ({ page }) => {
   await page.addInitScript(fakeMicrophone);
   await open(page);
-  await account(page, "Settings");
+  await settings(page, "Voice");
   const picker = page.getByRole("combobox", { name: "Voice" });
   await expect(picker).toHaveValue("Heart");
   await picker.fill("emm");
@@ -283,7 +289,7 @@ test("the voice chosen in Settings is previewed, remembered and used", async ({ 
   await expect(page.getByRole("alert")).toHaveCount(0);
 
   await page.reload();
-  await account(page, "Settings");
+  await settings(page, "Voice");
   await expect(picker).toHaveValue("Emma");
   await page.keyboard.press("Escape");
   const socket = page.waitForEvent("websocket");

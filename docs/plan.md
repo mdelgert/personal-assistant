@@ -340,7 +340,9 @@ If another machine is used later, production moves there. It never becomes a thi
 - Coding agents use T3's full-access mode, one worktree each, with no sandbox.
 - Staging and production are reached at `localhost` on `o1`, with no domain names for now.
 - M1 is split into chat (M1a) and permissions (M1b), and basic MCP moves forward.
-- The limits of 400 lines, three attempts and 60/120 minutes are a starting point. Review after M1.
+- The limits of three attempts and 60/120 minutes are a starting point. Review after M1.
+- 400 lines and 15 files is a guideline since 2026-12-30, because a mistake can be reverted. A larger
+  PR says why it wasn't split.
 
 **Can wait**
 
