@@ -59,7 +59,7 @@ compose() { # commit image arguments...
     git show "$commit:compose.yaml" >"$work/compose.yaml"
   fi
   PA_PROJECT=$project PA_IMAGE=$image PA_ENV_FILE=$env_file PA_ENVIRONMENT=$environment \
-    PA_PORT=$port docker compose -f "$work/compose.yaml" "$@"
+    PA_PORT=$port PA_LOCKS=$locks docker compose -f "$work/compose.yaml" "$@"
 }
 
 data_command() { # image arguments... ; works on the data while the app is stopped
@@ -103,6 +103,11 @@ replace_with() { # commit image ; the same steps for every environment
   local commit=$1 image=$2 old_commit old_image backup=""
   old_commit=$(current_commit) old_image=$(current_image)
   [ -f "$env_file" ] || fail "there is no $env_file. Run scripts/setup-environment.sh $environment"
+  # Only with the folder. A lost file must block every tool, not come back empty.
+  if [ ! -d "$locks" ]; then
+    install -d -m 755 "$locks"
+    install -m 644 <(echo '{"tools": {}}') "$locks/tools.json"
+  fi
   if [ -n "$old_image" ]; then
     # Stopped first, so nothing written after the backup can be lost by a rollback.
     compose "$old_commit" "$old_image" stop >/dev/null 2>&1

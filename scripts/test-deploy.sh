@@ -60,6 +60,19 @@ for bad in crashes wrong-commit open exposed; do
   expect "so is its data" still_signed_in
 done
 expect "a failed version isn't tried again" grep -q "isn't tried again" <(scripts/deploy.sh test crashes)
+in_app() { docker exec "$project-app-1" "$@"; }
+rules() {
+  in_app python -c 'from personal_assistant import permissions as p, settings as s
+print(p.LockFile(s.Settings.from_env().lock_file).lock("notes", "read"))'
+}
+locked() { [ "$(rules)" = "$1" ]; }
+cant_unlock() { ! in_app sh -c 'echo {} >/locks/tools.json' && ! in_app sh -c 'echo {} >/locks/new'; }
+expect "the lock file starts empty" locked None
+echo '{"tools": {"notes/*": "ask"}}' >"$locks/tools.json"
+expect "an edited lock file counts at once" locked ask
+expect "the app can't change the lock file" cant_unlock
+rm "$locks/tools.json"
+expect "without a lock file every tool is blocked" locked block
 expect "it doesn't run as root" test "$(docker exec "$project-app-1" id -u)" != 0
 
 # Production: only what passed above, and only after a rehearsal.

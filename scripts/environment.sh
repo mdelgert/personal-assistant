@@ -16,6 +16,7 @@ repository=mdelgert/personal-assistant
 registry=ghcr.io/mdelgert/personal-assistant
 private=${PA_CONFIG_DIR:-$HOME/.config/personal-assistant}
 env_file=$private/$environment.env
+locks=$private/locks/$environment
 states=${PA_STATE_DIR:-$HOME/.local/state/personal-assistant}
 state=$states/$environment
 volume=${project}_data

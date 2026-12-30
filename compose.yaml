@@ -12,8 +12,16 @@ services:
       PA_ENVIRONMENT: ${PA_ENVIRONMENT:?}
       UVICORN_PORT: ${PA_PORT:?}
       UVICORN_HOST: 127.0.0.1
+      PA_LOCK_FILE: /locks/tools.json
     volumes:
       - data:/data
+      # Tool rules the app can read but never change. A folder, so an edited file shows up.
+      - type: bind
+        source: ${PA_LOCKS:?}
+        target: /locks
+        read_only: true
+        bind:
+          create_host_path: false
     init: true
     read_only: true
     tmpfs:

@@ -90,7 +90,11 @@ delete, send, spend, run commands or change access are Always ask. Conversations
 **Auto** is built in M1b but stays unavailable until its risk checker passes the evals. In a small
 test, `qwen3.5:4b` let through 10 to 14 of 30 risky or unrequested actions.
 
-**The lock file** starts empty. Its enforcement is built in M1b; an admin screen comes later.
+**The lock file** is `~/.config/personal-assistant/locks/<environment>/tools.json` on `o1`. The app
+can read it but not write it. Rules name a tool, a server or everything, and the strictest wins:
+`{"tools": {"notes/delete_note": "block", "notes/*": "ask", "*": "ask"}}`. An edit counts at once. If
+the file is missing or has a mistake, every tool is blocked. It starts
+empty. An admin screen comes later.
 
 **Server questions** use either the 2026-07-28 flow (`InputRequiredResult`, then a second call) or
 the legacy flow (the server waits mid-call). A server's question never replaces an approval, and an
@@ -183,8 +187,8 @@ Staging follows `main`. Production changes only on request.
 | Settings and secrets, in `~/.config/personal-assistant` | `staging.env` | `production.env` |
 | Data | Own volume, disposable | Own volume, backed up |
 
-Both run on `o1` with the same `compose.yaml` and image. Only the env file, port, volume and version
-differ.
+Both run on `o1` with the same `compose.yaml` and image. Only the env file, lock file, port,
+volume and version differ.
 
 **Networking**
 - Both use Docker's host networking, and the app listens on `127.0.0.1` only. `UVICORN_PORT` sets the
