@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { send, signIn } from "./helpers";
+import { account, send, signIn } from "./helpers";
 
 test("the page works and contacts no other site", async ({ page, baseURL }) => {
   const elsewhere: string[] = [];
@@ -14,7 +14,18 @@ test("the page works and contacts no other site", async ({ page, baseURL }) => {
   await signIn(page);
   await send(page, "Rich");
   await expect(page.getByRole("table")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Tell me more" })).toBeVisible();
+  // Menus and dialogs add styles of their own, which the security policy could block.
+  await page.getByRole("combobox").click();
+  await page.keyboard.press("Escape");
+  for (const menu of ["Thread actions", "Thread options", "More actions"]) {
+    await page.getByRole("button", { name: menu }).last().click();
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+  }
+  await account(page, "About");
+  await expect(page.getByRole("dialog")).toContainText("Version");
   await page.waitForLoadState("networkidle");
   expect(elsewhere).toEqual([]);
   expect(problems).toEqual([]);
@@ -27,7 +38,7 @@ test("sign-in lasts through a reload and ends at sign-out", async ({ page }) => 
   await expect(page.getByRole("alert")).toHaveText("Wrong password");
   await signIn(page);
   await page.reload();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await account(page, "Sign out");
   await expect(page.getByLabel("Password")).toBeVisible();
   await page.reload();
   await expect(page.getByLabel("Password")).toBeVisible();

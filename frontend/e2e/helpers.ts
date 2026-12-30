@@ -6,10 +6,18 @@ export async function signIn(page: Page) {
   await page.goto("/");
   await page.getByLabel("Password").fill(PASSWORD);
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Account" })).toBeVisible();
+}
+
+export const messageBox = (page: Page) =>
+  page.getByRole("textbox", { name: "Message", exact: true });
+
+export async function account(page: Page, item: string) {
+  await page.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("menuitem", { name: item }).click();
 }
 
 export async function send(page: Page, text: string) {
-  await page.getByLabel("Message").fill(text);
-  await page.getByLabel("Message").press("Enter");
+  await messageBox(page).fill(text);
+  await messageBox(page).press("Enter");
 }

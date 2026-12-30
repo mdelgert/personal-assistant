@@ -1,0 +1,140 @@
+import { AuiIf, ComposerPrimitive, MessagePrimitive, useAuiState } from "@assistant-ui/react";
+import { ArrowUpIcon, MicIcon, PlusIcon, SquareIcon } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ContextDisplay } from "@/components/assistant-ui/elements/context-display.aui";
+import { ModelSelector } from "@/components/assistant-ui/elements/model-selector.aui";
+import { useModels } from "./useModels";
+
+const iconButtonClass =
+  "text-muted-foreground hover:text-foreground rounded-control grid size-7 shrink-0 place-items-center transition-colors disabled:opacity-40";
+
+/** The model picked here, else the one this chat used last, else the server's default. */
+function useModel() {
+  const models = useModels();
+  const chat = useAuiState((s) => s.threadListItem.id);
+  const saved = useAuiState((s) => s.threadListItem.custom?.model);
+  const [picked, setPicked] = useState<Record<string, string>>({});
+  const model =
+    models.find((each) => each.name === (picked[chat] ?? saved)) ?? (models[0] || undefined);
+  const pick = (name: string) => setPicked((before) => ({ ...before, [chat]: name }));
+  return { models, model, pick };
+}
+
+export function Composer() {
+  const { models, model, pick } = useModel();
+  const options = useMemo(() => models.map(({ name }) => ({ id: name, name })), [models]);
+
+  return (
+    <ComposerPrimitive.Root className="relative w-full">
+      <div className="border-foreground/10 bg-muted/30 focus-within:border-foreground/25 rounded-thread flex flex-col border transition-colors">
+        <ComposerPrimitive.Input asChild autoFocus addAttachmentOnPaste={false}>
+          <textarea
+            data-composer-input
+            aria-label="Message"
+            placeholder="Send a message..."
+            rows={1}
+            className="placeholder:text-muted-foreground field-sizing-content max-h-48 w-full resize-none bg-transparent px-4 pt-3 pb-2 text-base leading-6 focus:outline-none"
+          />
+        </ComposerPrimitive.Input>
+        <div className="flex items-center justify-between gap-2 px-2 pb-2">
+          <div className="flex min-w-0 items-center gap-1">
+            <button
+              type="button"
+              disabled
+              aria-label="Add attachment"
+              title="Attachments are not available yet"
+              className={iconButtonClass}
+            >
+              <PlusIcon className="size-4" />
+            </button>
+            <ModelSelector
+              models={options}
+              value={model?.name}
+              onValueChange={pick}
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground hover:text-foreground rounded-control h-7 min-w-0 text-[13px] font-normal"
+            />
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            {model && model.context > 0 && (
+              <ContextDisplay.Text
+                modelContextWindow={model.context}
+                side="top"
+                className="text-muted-foreground hover:text-foreground rounded-control h-7 px-2 text-[12px] hover:bg-transparent"
+              />
+            )}
+            <button
+              type="button"
+              disabled
+              aria-label="Start voice input"
+              title="Voice is not available yet"
+              className={iconButtonClass}
+            >
+              <MicIcon className="size-4" />
+            </button>
+            <AuiIf condition={(s) => !s.thread.isRunning}>
+              <ComposerPrimitive.Send asChild>
+                <button
+                  type="button"
+                  aria-label="Send message"
+                  className="bg-primary text-primary-foreground rounded-control grid size-7 place-items-center transition-opacity disabled:opacity-40"
+                >
+                  <ArrowUpIcon className="size-4" />
+                </button>
+              </ComposerPrimitive.Send>
+            </AuiIf>
+            <AuiIf condition={(s) => s.thread.isRunning}>
+              <ComposerPrimitive.Cancel asChild>
+                <button
+                  type="button"
+                  aria-label="Stop generating"
+                  className="bg-primary text-primary-foreground rounded-control grid size-7 place-items-center"
+                >
+                  <SquareIcon className="size-3 fill-current" />
+                </button>
+              </ComposerPrimitive.Cancel>
+            </AuiIf>
+          </div>
+        </div>
+      </div>
+    </ComposerPrimitive.Root>
+  );
+}
+
+export function EditComposer() {
+  return (
+    <MessagePrimitive.Root
+      data-role="user"
+      className="mx-auto flex w-full max-w-(--thread-max-width) flex-col items-end"
+    >
+      <ComposerPrimitive.Root className="border-foreground/10 bg-muted/30 focus-within:border-foreground/25 rounded-thread flex w-full max-w-[85%] flex-col border transition-colors">
+        <ComposerPrimitive.Input asChild autoFocus addAttachmentOnPaste={false}>
+          <textarea
+            aria-label="Edit message"
+            rows={1}
+            className="field-sizing-content max-h-48 min-h-12 w-full resize-none bg-transparent px-4 pt-3.5 pb-1 text-[15px] leading-6 focus:outline-none"
+          />
+        </ComposerPrimitive.Input>
+        <div className="flex items-center justify-end gap-1.5 px-2.5 pb-2.5">
+          <ComposerPrimitive.Cancel asChild>
+            <button
+              type="button"
+              className="text-muted-foreground hover:text-foreground rounded-control h-8 px-3 text-[13px] transition-colors"
+            >
+              Cancel
+            </button>
+          </ComposerPrimitive.Cancel>
+          <ComposerPrimitive.Send asChild>
+            <button
+              type="button"
+              className="bg-primary text-primary-foreground rounded-control h-8 px-3 text-[13px] font-medium transition-opacity disabled:opacity-40"
+            >
+              Update
+            </button>
+          </ComposerPrimitive.Send>
+        </div>
+      </ComposerPrimitive.Root>
+    </MessagePrimitive.Root>
+  );
+}

@@ -1,176 +1,161 @@
+/* The dark theme of assistant-ui.com, from its apps/docs/styles/globals.css. See components/README.md. */
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "tw-shimmer";
+@import "@fontsource-variable/public-sans";
+@import "@fontsource-variable/jetbrains-mono";
+
+@custom-variant data-open (&:where([data-state="open"], [data-open]:not([data-open="false"])));
+@custom-variant data-closed (
+  &:where([data-state="closed"], [data-closed]:not([data-closed="false"]))
+);
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Public Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+  --tracking-hero: -0.015em;
+  --tracking-section: -0.01em;
+  --font-weight-hero: 500;
+
+  --radius-page: 0;
+  --radius-document: var(--radius-sm);
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-control: 0.5rem;
+  --radius-lg: var(--radius);
+  --radius-surface: 0.625rem;
+  --radius-xl: 0.75rem;
+  --radius-2xl: 1rem;
+  --radius-thread: 1rem;
+  --radius-3xl: 1.5rem;
+  --radius-capsule: 9999px;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-code-surface: var(--code-surface);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
+  --shadow-2xs: 0 0 #0000;
+  --shadow-xs: 0 0 #0000;
+  --shadow-sm: 0 0 #0000;
+  --shadow-md: 0 0 #0000;
+  --shadow-lg: 0 0 #0000;
+  --shadow-xl: 0 0 #0000;
+  --shadow-2xl: 0 0 #0000;
+
+  @keyframes shimmer-sweep {
+    from {
+      background-position: 150% 0;
+    }
+    to {
+      background-position: -100% 0;
+    }
+  }
+  --animate-shimmer: shimmer-sweep var(--shimmer-duration, 1000ms) linear infinite both;
+}
+
 :root {
-  color-scheme: light dark;
-  --line: light-dark(#d5d5da, #3c3c44);
-  --soft: light-dark(#f1f1f4, #26262c);
-  --accent: light-dark(#2456c7, #8fb2ff);
-  font:
-    1rem / 1.5 system-ui,
-    sans-serif;
+  color-scheme: dark;
+  --radius: 0.5rem;
+  --tint: 106;
 }
-* {
-  box-sizing: border-box;
+
+.dark {
+  --background: oklch(0.17 0.003 var(--tint));
+  --foreground: oklch(0.985 0.002 var(--tint));
+  --code-surface: color-mix(in oklab, var(--foreground) 4%, var(--background));
+  --card: oklch(0.215 0.003 var(--tint));
+  --card-foreground: oklch(0.985 0.002 var(--tint));
+  --popover: oklch(0.215 0.003 var(--tint));
+  --popover-foreground: oklch(0.985 0.002 var(--tint));
+  --primary: oklch(0.922 0.002 var(--tint));
+  --primary-foreground: oklch(0.215 0.003 var(--tint));
+  --secondary: oklch(0.275 0.004 var(--tint));
+  --secondary-foreground: oklch(0.985 0.002 var(--tint));
+  --muted: oklch(0.275 0.004 var(--tint));
+  --muted-foreground: oklch(0.708 0.004 var(--tint));
+  --accent: oklch(0.275 0.004 var(--tint));
+  --accent-foreground: oklch(0.985 0.002 var(--tint));
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(0.985 0.002 var(--tint) / 10%);
+  --input: oklch(0.985 0.002 var(--tint) / 15%);
+  --ring: oklch(0.556 0.004 var(--tint));
+  /* Same chart hues as light, lightness lifted for the dark ground. */
+  --chart-1: oklch(0.68 0.21 41.116);
+  --chart-2: oklch(0.64 0.118 184.704);
+  --chart-3: oklch(0.56 0.09 227.392);
+  --chart-4: oklch(0.828 0.189 84.429);
+  --chart-5: oklch(0.769 0.188 70.08);
+  --sidebar: oklch(0.215 0.003 var(--tint));
+  --sidebar-foreground: oklch(0.985 0.002 var(--tint));
+  --sidebar-primary: oklch(0.922 0.002 var(--tint));
+  --sidebar-primary-foreground: oklch(0.215 0.003 var(--tint));
+  --sidebar-accent: oklch(0.275 0.004 var(--tint));
+  --sidebar-accent-foreground: oklch(0.985 0.002 var(--tint));
+  --sidebar-border: oklch(0.985 0.002 var(--tint) / 10%);
+  --sidebar-ring: oklch(0.556 0.004 var(--tint));
 }
-body {
-  margin: 0;
-}
-main {
-  display: flex;
-  flex-direction: column;
-  height: 100dvh;
-  padding: 0.5rem 1rem;
-  gap: 0.5rem;
-}
-.staging {
-  margin: -0.5rem -1rem 0;
-  padding: 0.2rem 1rem;
-  background: #c2410c;
-  color: #fff;
-  font-weight: 600;
-  text-align: center;
-}
-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-h1 {
-  font-size: 1.1rem;
-  margin: 0;
-}
-a {
-  color: var(--accent);
-}
-button,
-input,
-textarea {
-  font: inherit;
-  padding: 0.4rem 0.8rem;
-  border: 1px solid var(--line);
-  border-radius: 0.5rem;
-}
-form:not(.composer) {
-  display: grid;
-  gap: 0.75rem;
-  max-width: 20rem;
-}
-label input {
-  display: block;
-  width: 100%;
-}
-.chats {
-  flex: 1;
-  min-height: 0;
-  display: grid;
-  grid-template: minmax(0, 1fr) / 14rem minmax(0, 1fr);
-  gap: 1rem;
-}
-nav {
-  overflow-y: auto;
-  border-right: 1px solid var(--line);
-  padding-right: 0.5rem;
-}
-nav ul {
-  list-style: none;
-  margin: 0.5rem 0;
-  padding: 0;
-}
-nav a {
-  display: block;
-  padding: 0.3rem 0.5rem;
-  border-radius: 0.4rem;
-  text-decoration: none;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-nav a[aria-current],
-nav a:hover {
-  background: var(--soft);
-}
-.chats > [role="alert"] {
-  grid-column: 2;
-}
-.thread {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.viewport {
-  flex: 1;
-  overflow-y: auto;
-}
-.message,
-.composer,
-.empty,
-.waiting,
-.viewport > [role="alert"] {
-  width: 100%;
-  max-width: 48rem;
-  margin: 0 auto 1rem;
-}
-.message {
-  overflow-wrap: anywhere;
-}
-.message.user {
-  background: var(--soft);
-  border-radius: 0.75rem;
-  padding: 0.6rem 0.9rem;
-  white-space: pre-wrap;
-}
-.message p {
-  margin: 0 0 0.6rem;
-}
-.message.user p {
-  margin: 0;
-}
-pre,
-.scroll {
-  overflow-x: auto;
-}
-pre {
-  background: var(--soft);
-  border-radius: 0.5rem;
-  padding: 0.75rem;
-}
-table {
-  border-collapse: collapse;
-}
-th,
-td {
-  border: 1px solid var(--line);
-  padding: 0.3rem 0.6rem;
-  overflow-wrap: normal;
-}
-.composer {
-  display: flex;
-  align-items: flex-end;
-  gap: 0.5rem;
-  margin-bottom: 0;
-}
-.composer textarea {
-  flex: 1;
-  resize: none;
-  max-height: 12rem;
-}
-.hidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: 0;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-@media (max-width: 40rem) {
-  .chats {
-    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+
+@layer base {
+  * {
+    @apply border-border;
   }
-  nav {
-    max-height: 6.5rem;
-    border-right: 0;
-    border-bottom: 1px solid var(--line);
+  body {
+    @apply bg-background text-foreground;
+    font-optical-sizing: auto;
+    overscroll-behavior: none;
   }
-  .chats > [role="alert"] {
-    grid-column: 1;
+  pre,
+  code {
+    font-variant-ligatures: none;
+  }
+  code:not(pre code) {
+    font-size: 0.9em;
+  }
+  :focus-visible {
+    box-shadow: none;
+  }
+}
+
+@layer components {
+  * {
+    scrollbar-width: thin;
+  }
+  @media (hover: hover) {
+    * {
+      scrollbar-color: transparent transparent;
+    }
+    *:hover {
+      scrollbar-color: color-mix(in srgb, var(--muted-foreground) 35%, transparent) transparent;
+    }
   }
 }
