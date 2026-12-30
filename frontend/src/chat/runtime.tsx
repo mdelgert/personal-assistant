@@ -15,6 +15,7 @@ import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { ApiError, api, checkedFetch, read } from "../api";
 import type { ChatMessages, ChatSummary, Suggestions } from "../api-types";
 import { imageAttachments, partsOf } from "./images";
+import { onProgress } from "./progress";
 import { localSpeech } from "./speech";
 
 const TITLE_LENGTH = 60;
@@ -124,6 +125,7 @@ function useThread() {
   return useChatRuntime({
     transport,
     adapters,
+    onData: onProgress,
     // Every waiting tool call has its answer, so the reply can go on.
     sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     // An edited message keeps its id, which tells the server to replace it and what followed.

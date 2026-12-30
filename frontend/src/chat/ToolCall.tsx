@@ -5,6 +5,8 @@ import { ApprovalCard } from "@/components/assistant-ui/elements/approval-card";
 import { cn } from "@/lib/utils";
 import { read } from "../api";
 import type { Approval, ToolInfo } from "../api-types";
+import { useProgress } from "./progress";
+import { splitResult } from "./toolResult";
 import { chooseSetting, readTools } from "./useTools";
 
 const ToolNames = createContext<ToolInfo[]>([]);
@@ -97,6 +99,7 @@ export function ToolCall(props: ToolCallMessagePartProps) {
   const tool = useContext(ToolNames).find((each) => each.model_name === toolName);
   const name = tool?.title ?? toolName;
   const live = status.type === "running";
+  const progress = useProgress(toolCallId);
 
   if (approval && approval.approved === undefined && result === undefined)
     return (
@@ -118,35 +121,51 @@ export function ToolCall(props: ToolCallMessagePartProps) {
             ? "running"
             : "not finished"
           : "ran";
+  const denied = approval?.approved === false;
+  const { pictures, rest } = splitResult(result);
+  const shown = result === undefined || denied ? [] : rest;
   return (
-    <details className="group/tool my-1 font-mono text-[12px] [font-variant-ligatures:none]">
-      <summary className="text-muted-foreground hover:text-foreground flex w-fit max-w-full cursor-pointer list-none items-baseline gap-2 transition-colors [&::-webkit-details-marker]:hidden">
-        <span
-          aria-hidden
-          className={cn(
-            "inline-block shrink-0 transition-transform group-open/tool:rotate-90",
-            label === "running" ? "text-blue-500" : "text-muted-foreground/50",
-          )}
-        >
-          {">"}
-        </span>
-        <span className={cn("min-w-0 truncate", label === "running" && "shimmer")}>
-          {label} {name}
-        </span>
-      </summary>
-      <dl className="border-foreground/10 text-muted-foreground ms-[5px] mt-1 flex flex-col gap-1 border-s ps-4 wrap-break-word whitespace-pre-wrap">
-        {[
-          ...detailsOf(args),
-          ...(result === undefined || approval?.approved === false
-            ? []
-            : [{ label: isError ? "problem" : "result", value: asText(result) }]),
-        ].map((detail) => (
-          <div key={detail.label} className="flex gap-2">
-            <dt className="text-muted-foreground/60 shrink-0">{detail.label}</dt>
-            <dd className="min-w-0">{detail.value}</dd>
-          </div>
-        ))}
-      </dl>
-    </details>
+    <div className="my-1">
+      <details className="group/tool font-mono text-[12px] [font-variant-ligatures:none]">
+        <summary className="text-muted-foreground hover:text-foreground flex w-fit max-w-full cursor-pointer list-none items-baseline gap-2 transition-colors [&::-webkit-details-marker]:hidden">
+          <span
+            aria-hidden
+            className={cn(
+              "inline-block shrink-0 transition-transform group-open/tool:rotate-90",
+              label === "running" ? "text-blue-500" : "text-muted-foreground/50",
+            )}
+          >
+            {">"}
+          </span>
+          <span className={cn("min-w-0 truncate", label === "running" && "shimmer")}>
+            {label} {name}
+            {label === "running" && progress && `: ${progress}`}
+          </span>
+        </summary>
+        <dl className="border-foreground/10 text-muted-foreground ms-[5px] mt-1 flex flex-col gap-1 border-s ps-4 wrap-break-word whitespace-pre-wrap">
+          {[
+            ...detailsOf(args),
+            ...shown.map((item) => ({
+              label: isError ? "problem" : "result",
+              value: asText(item),
+            })),
+          ].map((detail, index) => (
+            // biome-ignore lint/suspicious/noArrayIndexKey: the list never changes its order.
+            <div key={index} className="flex gap-2">
+              <dt className="text-muted-foreground/60 shrink-0">{detail.label}</dt>
+              <dd className="min-w-0">{detail.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+      {pictures.map((picture) => (
+        <img
+          key={picture}
+          src={picture}
+          alt={`From ${name}`}
+          className="rounded-thread mt-2 max-h-96 max-w-full"
+        />
+      ))}
+    </div>
   );
 }

@@ -91,6 +91,12 @@ class Reply:
         finally:
             self.chunks.put_nowait(None)
 
+    def progress(self, call_id: str, done: float, total: float | None, message: str | None) -> None:
+        """Goes straight to the page, between the other pieces of the reply. It isn't saved."""
+        data = {"call": call_id, "done": done, "total": total, "message": message}
+        chunk = {"type": "data-progress", "data": data, "transient": True}
+        self.chunks.put_nowait(f"data: {json.dumps(chunk)}\n\n")
+
     async def stream(self) -> AsyncGenerator[Chunk]:
         while (chunk := await self.chunks.get()) is not None:
             yield chunk
@@ -180,7 +186,7 @@ class Replies:
             request_with(request, body),
             agent=self.agent,
             model=self.models.open(model.name),
-            toolsets=self.connectors.toolsets(),
+            toolsets=self.connectors.toolsets(sees_images=model.images, show=reply.progress),
             sdk_version=SDK_VERSION,
             # The browser and the saved chat know the reply by the same name.
             run_id=reply.id,

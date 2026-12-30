@@ -144,3 +144,23 @@ test("the owner signs in to a server's account in the browser", async ({ page })
   await button(page, "Remove account").click();
   await expect(page.getByRole("region", { name: "account", exact: true })).toHaveCount(0);
 });
+
+test("a tool's picture and data are shown, also after a reload", async ({ page }) => {
+  await send(page, "Use draw_notes {}");
+  await expect(reply(page)).toContainText("The tool said: (image/png)");
+  const picture = page.getByRole("img", { name: "From Draw notes" });
+  const width = () => picture.evaluate((img: HTMLImageElement) => img.naturalWidth);
+  await expect.poll(width).toBe(200);
+  await page.getByText("ran Draw notes", { exact: true }).click();
+  await expect(page.getByRole("definition")).toContainText('"shopping": 13');
+  await page.reload();
+  await expect.poll(width).toBe(200);
+});
+
+test("a slow tool shows how far it is", async ({ page }) => {
+  await send(page, "Use count_notes {}");
+  await expect(page.getByText(/^running Count notes slowly: 1 of \d+, \w+$/)).toBeVisible();
+  await expect(page.getByText(/^running Count notes slowly: 2 of \d+, \w+$/)).toBeVisible();
+  await expect(reply(page)).toContainText(/The tool said: There are \d+ notes/);
+  await expect(page.getByText("ran Count notes slowly", { exact: true })).toBeVisible();
+});
