@@ -55,7 +55,7 @@ async function open(page: Page) {
 }
 
 async function start(page: Page) {
-  await button(page, "Start voice conversation").click();
+  await button(page, "Start voice chat").click();
   await expect(panel(page)).toContainText("Listening");
 }
 
@@ -66,11 +66,11 @@ test("a spoken question is asked in the chat, and the reply is shown and spoken"
   // This one goes through the browser's own microphone.
   await context.grantPermissions(["microphone"]);
   await open(page);
-  await button(page, "Start voice conversation").click();
+  await button(page, "Start voice chat").click();
   await expect(questions(page)).toContainText("Count");
   await expect(reply(page)).toContainText(COUNTED);
   await expect(panel(page)).toContainText("Speaking");
-  await button(page, "End voice conversation").click();
+  await button(page, "End voice chat").click();
   await expect(panel(page)).toBeHidden();
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
@@ -90,7 +90,7 @@ test("talking over a reply silences it and keeps only what was heard", async ({ 
   const first = page.locator("[data-reply]").first();
   await expect(first).toContainText("This is sentence");
   await expect(first).not.toContainText(COUNTED);
-  await button(page, "End voice conversation").click();
+  await button(page, "End voice chat").click();
   const kept = await first.innerText();
   await page.reload();
   await expect(first).toHaveText(kept);
@@ -110,7 +110,7 @@ test("the microphone is used only between the two presses, and not while muted",
   await say(page, "question");
   await page.waitForTimeout(4000);
   await expect(questions(page)).toHaveCount(0);
-  await button(page, "End voice conversation").click();
+  await button(page, "End voice chat").click();
   expect(await track()).toBe("ended");
 
   await start(page);
@@ -155,9 +155,52 @@ test("a lost connection comes back by itself", async ({ page }) => {
   // While it tries, the owner can give up. That lets go of the microphone.
   cut();
   await expect(panel(page)).toContainText("Connecting");
-  await button(page, "End voice conversation").click();
+  await button(page, "End voice chat").click();
   await expect(panel(page)).toBeHidden();
   expect(await page.evaluate(() => window.microphone?.readyState)).toBe("ended");
+});
+
+test("the call bar has a waveform that follows both voices, a timer, mute and settings", async ({
+  page,
+}) => {
+  await page.addInitScript(fakeMicrophone);
+  await open(page);
+  await expect(button(page, "Mute")).toHaveCount(0);
+  await expect(panel(page)).toBeHidden();
+  await start(page);
+  await expect(button(page, "Start voice chat")).toHaveCount(0);
+  /** How much of the waveform is drawn. */
+  const drawn = () =>
+    panel(page)
+      .locator("canvas")
+      .evaluate((canvas: HTMLCanvasElement) => {
+        const { data } = (canvas.getContext("2d") as CanvasRenderingContext2D).getImageData(
+          0,
+          0,
+          canvas.width,
+          canvas.height,
+        );
+        return data.filter((value, index) => index % 4 === 3 && value > 0).length;
+      });
+  await expect.poll(drawn).toBeGreaterThan(0);
+  const silent = await drawn();
+  // Typing works during the call, and here only the assistant makes a sound.
+  await send(page, "Count");
+  await expect(panel(page)).toContainText("Speaking");
+  await expect.poll(drawn).toBeGreaterThan(silent);
+  await page.keyboard.press("Escape");
+  await expect.poll(drawn).toBe(silent);
+  await say(page, "question");
+  await expect.poll(drawn).toBeGreaterThan(silent * 1.5);
+  await expect(panel(page).getByRole("timer")).toHaveText(/^0:[0-5][1-9]$/);
+
+  await panel(page).getByRole("button", { name: "Settings" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Start voice chat");
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+  await button(page, "End voice chat").click();
+  await expect(panel(page)).toBeHidden();
+  await expect(button(page, "Mute")).toHaveCount(0);
 });
 
 test("a conversation started elsewhere ends this one, for good", async ({ page, context }) => {
@@ -176,7 +219,7 @@ test("Esc stops the speaking, and keeps the reply and the conversation", async (
   await page.addInitScript(fakeMicrophone);
   await open(page);
   // The shortcut works once the server has said that there is voice.
-  await expect(button(page, "Start voice conversation")).toBeEnabled();
+  await expect(button(page, "Start voice chat")).toBeEnabled();
   await page.keyboard.press("Alt+Shift+KeyV");
   await expect(panel(page)).toContainText("Listening");
   await send(page, "Count");
@@ -213,14 +256,14 @@ test("it says why voice can't be used", async ({ page }) => {
     };
   });
   await open(page);
-  await button(page, "Start voice conversation").click();
+  await button(page, "Start voice chat").click();
   await expect(page.getByRole("alert")).toContainText("The browser blocked the microphone.");
 
   await page.route("**/api/voice", (route) =>
     route.fulfill({ json: { available: false, voices: [], default: "" } }),
   );
   await page.reload();
-  const start = button(page, "Start voice conversation");
+  const start = button(page, "Start voice chat");
   await expect(start).toHaveAttribute("title", /needs its speech models/);
   await expect(start).toBeDisabled();
 });

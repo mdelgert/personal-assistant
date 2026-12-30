@@ -6,6 +6,8 @@ import { Sound } from "./sound";
 export type VoiceState = {
   status: "off" | "connecting" | "listening" | "speaking";
   muted: boolean;
+  /** When it first listened. A lost connection doesn't start the time again. */
+  since?: number;
   /** Why it ended or never started, if the owner didn't end it. */
   problem?: string;
 };
@@ -61,8 +63,9 @@ const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resol
 function connect(muted: boolean): Promise<string | undefined> {
   const mine: Call = { id: crypto.randomUUID(), sound: new Sound() };
   call = mine;
+  const { since } = state;
   state = OFF;
-  change({ status: "connecting", muted });
+  change({ status: "connecting", muted, since });
   /** Passes news on only while this is still the open conversation. */
   const current =
     <T extends unknown[]>(then: (...news: T) => void) =>
@@ -94,7 +97,7 @@ function connect(muted: boolean): Promise<string | undefined> {
         callbacks: {
           onBotReady: current(() => {
             ready = true;
-            change({ status: "listening" });
+            change({ status: "listening", since: state.since ?? Date.now() });
             answer(undefined);
           }),
           onBotStartedSpeaking: current(() => change({ status: "speaking" })),
@@ -165,6 +168,7 @@ export const conversation = {
   },
   /** The server reads aloud the replies to messages that carry this. */
   id: () => call?.id,
+  client: () => call?.client,
   attach(next: Page) {
     page = next;
   },
