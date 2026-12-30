@@ -3,7 +3,7 @@
 Matthew's instructions for a task win over this file. This repository is public.
 The plan is in `docs/plan.md`; milestones are in `docs/milestones.md`.
 
-Not built yet: `scripts/deploy.sh`, staging and production (M1a), `make evals` (M1b).
+Not built yet: `make evals` (M1b).
 
 ## Hard rules
 1. All coding requests go through Dev Bot, which never writes code. Only Dev Bot
@@ -103,6 +103,7 @@ Rules
 
 ## Data
 - Back up before every deploy and migration. If the backup fails, stop.
+- Once real (non-development) data exists, deleting it needs Matthew's approval.
 - Migrations are numbered, run once at startup, and never edited after merge.
 
 ## Environments
@@ -142,7 +143,6 @@ Do not start another agent, branch or PR to get around a stop.
 
 ## Done
 A task is done when it is merged and staging runs it and passes its checks.
-Until staging exists, it is done when it is merged with `ci` green.
 Report the PR, commit, staging result, test results and anything not verified.
 Say "not in production" unless Matthew asked for that deploy and it passed.
 

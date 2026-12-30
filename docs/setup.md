@@ -8,25 +8,22 @@ What was set when the repository was created, and what is left.
 - Secret scanning with push protection, private vulnerability reports, Dependabot alerts and
   security updates.
 
-## After Matthew approves the bootstrap PR
-Changing GitHub settings needs Matthew's say-so.
+- The `main` ruleset in `.github/ruleset-main.json`, and CodeQL's default setup. Changing GitHub
+  settings needs Matthew's say-so.
 
-1. Turn on the ruleset, before merging:
-   ```sh
-   gh api -X POST repos/mdelgert/personal-assistant/rulesets --input .github/ruleset-main.json
-   ```
-2. Squash-merge the PR. This starts the `publish` workflow.
-3. After the license notices in
-   [#18](https://github.com/mdelgert/personal-assistant/issues/18) are merged, and before staging, make
-   both GHCR packages public in their settings, so machines can pull them without a token:
-   `personal-assistant` and `personal-assistant-test`. GitHub has no API for this.
-4. Turn on CodeQL:
-   ```sh
-   gh api -X PATCH repos/mdelgert/personal-assistant/code-scanning/default-setup -f state=configured
-   ```
-5. Prove the guards: a failing PR can't merge, a second open PR fails, and claiming an issue twice
-   fails.
-6. In T3, turn on automatic worktree cleanup for merged PRs, under Settings, Worktrees, Cleanup.
+## Left for Matthew
+- Make both GHCR packages public in their settings: `personal-assistant` and
+  `personal-assistant-test`. GitHub has no API for this. Until then, a computer needs `gh` signed in
+  to pull them.
+- In T3, turn on automatic worktree cleanup for merged PRs, under Settings, Worktrees, Cleanup.
+- Choose the second machine for backups.
+
+## Setting up a computer to run it
+1. Install Docker, Git, Make, `gh` and Ollama, then run `ollama pull qwen3.5:4b`.
+2. Clone the repository. Run `scripts/setup-environment.sh staging`, and the same for `production`.
+   Each prints where its password is.
+3. Run `loginctl enable-linger`, so the staging timer runs when nobody is signed in.
+4. Once staging passes, deploy that commit with `scripts/deploy.sh production <commit>`.
 
 ## Updating versions
 - Edit the exact version, then run `make lock`. It works in a container.

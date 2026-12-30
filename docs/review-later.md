@@ -29,3 +29,24 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Merged deployment, Compose and storage changes without Matthew's review, which `AGENTS.md` normally requires | PRs #25, #28 and the one for #7 | Revert a PR |
 | Generated a random staging password. It is only in `~/.config/personal-assistant/staging-sign-in.env` on `o1` | `scripts/setup-environment.sh` | Run `python -m personal_assistant.auth` and replace the hash in `staging.env` |
 | Releases are tagged by date, such as `v2026.12.30.1` | `scripts/deploy.sh` | Change `release` |
+| Deployed production once under the overnight go-ahead, with a random password only in `~/.config/personal-assistant/production-sign-in.env` on `o1` | http://localhost:8710 | Stop it with `docker stop personal-assistant-app-1` |
+| Left two Dependabot PRs open: #22 moves to Python 3.15 and fails; #23 has small JavaScript updates and passes | PRs #22 and #23 | Merge #23; close #22 or plan the upgrade |
+| Labelled the documentation issue #31 `ready` | Issue #31 | Remove the label |
+| Left #9 open, because it needs Matthew: see the demo, review the work limits, and decide on parallel agents (#10) | Issues #9 and #10 | Close them after the review |
+
+## Restore normal rules after the MVP
+
+These permissions are temporary. `AGENTS.md` was never loosened, so each row is an exception to it.
+**To end one, delete its row**, and `AGENTS.md` applies as written. Nothing on GitHub enforces
+these rules, because agents use Matthew's own account.
+
+| Relaxed on 2026-12-29 | Rule that returns when the row is deleted |
+|---|---|
+| Agents merged sensitive changes without Matthew's review: sign-in, stored data, CI, dependencies, licenses, deploy scripts and Compose (#17, #20, #24, #25, #27, #28, #29, #30, and the documentation PR for #31) | `AGENTS.md`, Sensitive changes: Matthew approves before merge |
+| Agents may deploy production without a request for that deploy | `AGENTS.md`, Production: deploy only on Matthew's explicit request |
+| Agents labelled issues `ready` (#1 to #9, #18, #31) | `AGENTS.md`, Hard rule 2: only Matthew decides that an issue is ready |
+| Agents changed GitHub settings (the ruleset and CodeQL) | `AGENTS.md`, Sensitive changes: GitHub settings |
+| Agents went past the 400-line limit (#27) and prepared the next issue while a PR was in CI | `AGENTS.md`, Stop and report when; Hard rule 3 |
+| Agents may delete or reset any personal-assistant data, because all of it is throwaway | `AGENTS.md`, Data: deleting real data needs Matthew's OK. Delete this row before entering real data |
+
+Not relaxed, and staying as it is: agents merge ordinary PRs themselves when `ci` is green.
