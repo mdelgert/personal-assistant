@@ -21,7 +21,8 @@ The plan is in `docs/plan.md`; milestones are in `docs/milestones.md`.
    branch in your own worktree.
 3. Make the smallest change that meets the acceptance test. Aim for at most 400 lines and
    15 files, without lockfiles and generated files. A larger PR may merge when CI is green:
-   say in its description why it wasn't split.
+   say in its description why it wasn't split. The size is only ever a guideline: never stop
+   for it or ask Matthew about it.
 4. Test as described below. Open one PR with `Closes #<number>`, and keep using
    it for every fix.
 5. Unless the change is sensitive, turn on auto-merge: `gh pr merge <number> --auto --squash`. It merges
@@ -115,7 +116,8 @@ Rules
 There are exactly two, both on `o1`. Never add another without Matthew.
 - Staging, http://localhost:8711, follows `main` automatically. Its data is disposable.
 - Production, http://localhost:8710, changes only when Matthew asks for that deploy.
-Both listen on 127.0.0.1 only. Whether they need a password is Matthew's choice, made with
+Both listen on 127.0.0.1 only, unless Matthew has opened one to his reverse proxy with
+`scripts/setup-environment.sh <environment> --remote`: see `docs/REMOTE_ACCESS.md`. Whether they need a password is Matthew's choice, made with
 `scripts/setup-environment.sh`; never turn it off or on for him. Never open them to the network,
 or add a proxy or hostname, unless Matthew asks.
 They normally run different commits. Do not try to match them.
@@ -143,9 +145,11 @@ Production
 ## Stop and report when
 - the same problem survives three fixes;
 - the work goes beyond the issue: propose a new issue instead;
-- 60 minutes pass without a PR, or 120 in total;
 - data, a secret or a control is at risk.
 Do not start another agent, branch or PR to get around a stop.
+
+Time is a guideline, not a stop: after 60 minutes without a PR, or 120 in total, check whether the
+work is still on track, and say in the report that it took longer.
 
 ## Done
 A task is done when it is merged and staging runs it and passes its checks.
