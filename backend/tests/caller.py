@@ -138,10 +138,12 @@ class Caller:
         assert self.ended.wait(10)
 
 
-def call(client: TestClient, more: str = "") -> tuple[Call, str]:
+def call(
+    client: TestClient, more: str = "", url: str = SOCKET_URL, headers: dict[str, str] | None = None
+) -> tuple[Call, str]:
     voice = str(uuid4())
-    address = f"{SOCKET_URL}?id={voice}{more}"
-    connection = client.websocket_connect(address, headers={"origin": BASE_URL})
+    address = f"{url}?id={voice}{more}"
+    connection = client.websocket_connect(address, headers=headers or {"origin": BASE_URL})
     app, ended = connection.app, threading.Event()
 
     async def noted(scope: Scope, receive: Receive, send: Send) -> None:

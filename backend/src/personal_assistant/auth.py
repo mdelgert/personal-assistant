@@ -103,11 +103,12 @@ class Auth:
 
 
 if __name__ == "__main__":
-    # A script can send the password as one line.
+    # A script can send the password as one line. The owner may insist on a short one.
     from_script = not sys.stdin.isatty()
-    chosen = sys.stdin.readline().strip() if from_script else getpass("New password: ")
-    if len(chosen) < MIN_PASSWORD_LENGTH:
-        raise SystemExit(f"Use at least {MIN_PASSWORD_LENGTH} characters.")
+    shortest = 1 if "--any-length" in sys.argv[1:] else MIN_PASSWORD_LENGTH
+    chosen = sys.stdin.readline().rstrip("\r\n") if from_script else getpass("New password: ")
+    if len(chosen) < shortest:
+        raise SystemExit(f"Use at least {shortest} characters.")
     if not from_script and chosen != getpass("Again: "):
         raise SystemExit("The two passwords differ.")
     print(f"PA_PASSWORD_HASH={hash_password(chosen)}")

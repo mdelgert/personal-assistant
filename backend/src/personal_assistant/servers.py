@@ -15,7 +15,7 @@ from personal_assistant.connectors import Connectors, Server, web
 from personal_assistant.database import Database
 from personal_assistant.providers import is_safe
 from personal_assistant.secret_box import SecretBox
-from personal_assistant.security import session_token
+from personal_assistant.security import own_origin, session_token
 from personal_assistant.server_sign_in import SignIns
 
 NOT_FOUND = "This server isn't in the list"
@@ -244,7 +244,7 @@ def server_routes(connectors: Connectors, saved: SavedServers, cookie: str) -> A
         if needed is None:
             raise HTTPException(409, "This server doesn't ask for a sign-in")
         # The security layer has checked that this is an address of this app.
-        origin = f"http://{request.headers['host']}"
+        origin = own_origin(request.scope)
         try:
             url = await saved.sign_ins.start(needed, origin=origin, session=session_of(request))
         except PreRegistrationRequiredError:

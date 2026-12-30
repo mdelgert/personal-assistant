@@ -135,6 +135,16 @@ def test_only_the_browser_that_started_can_finish(client: TestClient, service: O
     assert finish(client, "nonsense").status_code == 422
 
 
+def test_it_comes_back_to_the_address_the_page_is_at(
+    settings: Settings, service: OAuthServer
+) -> None:
+    app = app_for(replace(settings, allowed_hosts=frozenset({"pa.example"})))
+    with TestClient(app, base_url="https://pa.example") as client:
+        client.post("/api/sign-in", json={"password": PASSWORD})
+        add(client, service)
+        assert browse(client).startswith("https://pa.example/")
+
+
 def test_what_can_go_wrong(client: TestClient, service: OAuthServer) -> None:
     assert add(client, service)["state"] == "sign_in"
     service.denies = True

@@ -53,6 +53,7 @@ Add them before the image's name.
 | `-e PA_MODEL=<name>` | Another model in Ollama. You can also choose one in Settings |
 | `-e PA_OLLAMA_URL=http://<address>:11434/v1` | Ollama somewhere else. Chats then cross your network unencrypted |
 | `-e 'PA_PASSWORD_HASH=<hash>'` | A sign-in, see below |
+| `-e PA_ALLOWED_HOSTS=<name>` and others | [A phone or another computer](REMOTE_ACCESS.md) |
 
 ## Voice
 
