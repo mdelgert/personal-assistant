@@ -153,7 +153,7 @@ function useThread() {
   });
 }
 
-const chatInAddress = () => new URLSearchParams(location.search).get("chat") ?? undefined;
+export const chatInAddress = () => new URLSearchParams(location.search).get("chat") ?? undefined;
 
 export function ChatRuntime({ children }: { children: ReactNode }) {
   // Signing out ends it too.

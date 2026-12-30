@@ -41,7 +41,7 @@ The gear in the message box opens Settings too. It has these sections:
 
 - **Models**: the model for new chats, and model services.
 - **Instructions**: all the assistant is told in every chat. Edit it, or restore the default.
-- **Voice**: its voice, and whether new chats start with it.
+- **Voice**: its voice, and **Start in voice mode**: new chats and page loads start a voice chat.
 - **MCP connectors**: [MCP servers](MCP.md), and what each tool may do.
 - **About**: the version, the API's documentation and the licenses.
 

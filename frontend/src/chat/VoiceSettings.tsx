@@ -117,7 +117,7 @@ export function VoiceSettings() {
       )}
       {state?.speaks && (
         <div className="flex items-center justify-between gap-2 py-1 text-[13px]">
-          <label htmlFor="start-with-voice">Start voice chat</label>
+          <label htmlFor="start-with-voice">Start in voice mode</label>
           <Switch
             id="start-with-voice"
             defaultChecked={preferences().startWithVoice ?? false}
@@ -126,7 +126,8 @@ export function VoiceSettings() {
         </div>
       )}
       <p className="text-muted-foreground text-xs">
-        The voice and this switch are kept in this browser.
+        {state?.speaks && "New chats and page loads start in voice mode, with spoken replies. "}
+        Saved in this browser.
       </p>
       {state?.speaks && <ListenerSettings now={state.listening} />}
     </section>
