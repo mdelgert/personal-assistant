@@ -196,11 +196,15 @@ test("the call bar has a waveform that follows both voices, a timer, mute and se
   await expect.poll(drawn).toBeGreaterThan(silent * 1.5);
   await expect(panel(page).getByRole("timer")).toHaveText(/^0:[0-5][1-9]$/);
 
-  await panel(page).getByRole("button", { name: "Settings" }).click();
+  // One gear, the one under the message box. The call goes on behind it.
+  await expect(page.getByRole("button", { name: "Settings" })).toHaveCount(1);
+  await expect(panel(page).getByRole("button", { name: "Settings" })).toHaveCount(0);
+  await button(page, "Settings").click();
   const hub = page.getByRole("dialog", { name: "Settings" });
   await expect(hub.getByRole("tab")).toHaveCount(5);
   await page.keyboard.press("Escape");
   await expect(hub).toBeHidden();
+  await expect(panel(page).getByRole("timer")).toBeVisible();
   // Everything fits on the narrowest phone.
   await page.setViewportSize({ width: 320, height: 640 });
   const bar = await panel(page).boundingBox();
@@ -381,7 +385,7 @@ test("another model that listens is downloaded, and used from the next voice cha
   await expect(section).toContainText("Nothing is loaded until you talk.");
   await page.keyboard.press("Escape");
   await start(page);
-  await panel(page).getByRole("button", { name: "Settings" }).click();
+  await button(page, "Settings").click();
   await page.getByRole("tab", { name: "Voice" }).click();
   await expect(section).toContainText("Loaded now: Whisper small on the CPU.");
   await pick("Parakeet");

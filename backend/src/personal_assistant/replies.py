@@ -27,6 +27,7 @@ from personal_assistant.models import AllModels, ModelInfo, ModelsUnavailable, f
 from personal_assistant.preferences import Preferences
 from personal_assistant.questions import Question
 from personal_assistant.suggestions import suggest
+from personal_assistant.texts import BadText
 
 type Chunk = str | bytes | memoryview
 type Body = AsyncIterable[Chunk]
@@ -211,7 +212,7 @@ class Replies:
             listener = self.voices.get(str(body.get("voice")))
             sent = [message for message in body["messages"] if message["role"] == "user"]
             images = sum([await run_sync(clean_message, message) for message in sent])
-        except BadImage as problem:
+        except (BadImage, BadText) as problem:
             raise HTTPException(422, str(problem)) from None
         except ValueError, KeyError, TypeError, AttributeError:
             raise HTTPException(422, "Not a chat request") from None
@@ -222,6 +223,10 @@ class Replies:
             raise HTTPException(503, "Ollama isn't answering") from None
         if not model.images and (images or has_images(await self.chats.messages(chat_id) or [])):
             raise HTTPException(422, f"{model.name} can't see images. Choose another model")
+        length = sum(len(part.get("text", "")) for each in sent for part in each["parts"])
+        # A token is about four letters. Ollama would cut off the start without a word.
+        if model.context and length > 4 * model.context:
+            raise HTTPException(422, f"This is too long for {model.name}")
         used = await self.chats.requests(chat_id)
         if used >= REQUESTS_PER_CHAT:
             raise HTTPException(409, "This chat is too long. Start a new one")

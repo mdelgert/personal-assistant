@@ -22,12 +22,19 @@ from pydantic_ai.messages import (
     UserPromptPart,
 )
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter
-from pydantic_ai.ui.vercel_ai.request_types import StepStartUIPart, UIMessage
+from pydantic_ai.ui.vercel_ai.request_types import (
+    FileUIPart,
+    StepStartUIPart,
+    TextUIPart,
+    UIMessage,
+    UIMessagePart,
+)
 from pydantic_ai_harness.conversation_store import SqliteConversationStore
 
 from personal_assistant.approvals import Approvals
 from personal_assistant.database import Database
 from personal_assistant.settings import Settings
+from personal_assistant.texts import as_file
 
 OWNER = "owner"
 SDK_VERSION = 7
@@ -65,9 +72,11 @@ def has_images(messages: list[ModelMessage]) -> bool:
 
 
 def text_of(prompt: UserPromptPart) -> str:
-    """What the owner wrote, without the pictures."""
+    """What the owner wrote. If that is nothing, the names of the text files that came with it."""
     items = [prompt.content] if isinstance(prompt.content, str) else prompt.content
-    return " ".join(item for item in items if isinstance(item, str))
+    texts = [item for item in items if isinstance(item, str)]
+    files = [file[0] for item in texts if (file := as_file(item))]
+    return " ".join(item for item in texts if not as_file(item)).strip() or " ".join(files)
 
 
 def title_of(messages: list[ModelMessage]) -> str:
@@ -132,6 +141,12 @@ def about(message: ModelMessage) -> dict[str, Any]:
     }
 
 
+def with_file(part: UIMessagePart) -> UIMessagePart:
+    if isinstance(part, TextUIPart) and (file := as_file(part.text)):
+        return FileUIPart(filename=file[0], url=file[1], media_type="text/plain")
+    return part
+
+
 def browser_messages(messages: list[ModelMessage]) -> list[UIMessage]:
     """The messages as the browser saw them live: one per reply, named after its run."""
     marked = [
@@ -142,6 +157,8 @@ def browser_messages(messages: list[ModelMessage]) -> list[UIMessage]:
     ]
     shown: list[UIMessage] = []
     for message in VercelAIAdapter.dump_messages(marked, sdk_version=SDK_VERSION):
+        if message.role == "user":
+            message.parts = [with_file(part) for part in message.parts]
         if message.role == "assistant":
             metadata = cast(dict[str, Any], message.metadata)
             message.id = metadata.pop("reply") or message.id

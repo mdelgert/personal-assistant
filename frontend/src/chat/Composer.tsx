@@ -1,10 +1,17 @@
-import { AuiIf, ComposerPrimitive, MessagePrimitive, useAuiState } from "@assistant-ui/react";
+import {
+  AuiIf,
+  ComposerPrimitive,
+  MessagePrimitive,
+  useAuiEvent,
+  useAuiState,
+} from "@assistant-ui/react";
 import { ArrowUpIcon, CloudIcon, PlusIcon, SettingsIcon, SquareIcon } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ComposerAttachments } from "@/components/assistant-ui/elements/attachment.aui";
 import { ContextDisplay } from "@/components/assistant-ui/elements/context-display.aui";
 import { ModelSelector } from "@/components/assistant-ui/elements/model-selector.aui";
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
+import { setSeesImages } from "./attachments";
 import { ModeSelector } from "./ModeSelector";
 import { SettingsDialog } from "./SettingsDialog";
 import { useModels } from "./useModels";
@@ -30,10 +37,36 @@ function useModel() {
   return { models, model, pick };
 }
 
+/** Why a file can't be sent. One that isn't accepted at all has no tile to say it. */
+function AttachmentProblem() {
+  const failed = useAuiState((s) => {
+    const status = s.composer.attachments.find((each) => each.status.type === "incomplete")?.status;
+    return status?.type === "incomplete" ? status.message : undefined;
+  });
+  const [refused, setRefused] = useState("");
+  useAuiEvent("composer.attachmentAddError", ({ reason, contentType }) => {
+    if (reason !== "not-accepted") return setRefused("");
+    const image = contentType?.startsWith("image/");
+    setRefused(
+      image ? "This model can't see images" : "Only images and text files can be attached",
+    );
+  });
+  useAuiEvent("composer.attachmentAdd", () => setRefused(""));
+  useAuiEvent("composer.send", () => setRefused(""));
+  const problem = failed || refused;
+  if (!problem) return null;
+  return (
+    <p role="alert" className="text-destructive px-4 pt-2 text-sm">
+      {problem}
+    </p>
+  );
+}
+
 export function Composer() {
   const { models, model, pick } = useModel();
   const [settings, setSettings] = useState(false);
-  const openSettings = () => setSettings(true);
+  const seesImages = model?.images ?? false;
+  useEffect(() => setSeesImages(seesImages), [seesImages]);
   const options = useMemo(
     () =>
       models.map(({ name, cloud }) => ({
@@ -47,15 +80,13 @@ export function Composer() {
   return (
     <>
       <ComposerPrimitive.Root className="relative w-full">
-        <ComposerPrimitive.AttachmentDropzone
-          disabled={!model?.images}
-          className="border-foreground/10 bg-muted/30 focus-within:border-foreground/25 data-[dragging=true]:border-foreground/25 rounded-thread flex flex-col border transition-colors"
-        >
-          <VoiceBar onSettings={openSettings} />
+        <ComposerPrimitive.AttachmentDropzone className="border-foreground/10 bg-muted/30 focus-within:border-foreground/25 data-[dragging=true]:border-foreground/25 rounded-thread flex flex-col border transition-colors">
+          <VoiceBar />
           <div className="px-3 pt-3 has-[>:empty]:hidden">
             <ComposerAttachments />
           </div>
-          <ComposerPrimitive.Input asChild autoFocus addAttachmentOnPaste={Boolean(model?.images)}>
+          <AttachmentProblem />
+          <ComposerPrimitive.Input asChild autoFocus>
             <textarea
               data-composer-input
               aria-label="Message"
@@ -66,11 +97,11 @@ export function Composer() {
           </ComposerPrimitive.Input>
           <div className="flex items-center justify-between gap-2 px-2 pb-2">
             <div className="flex min-w-0 items-center gap-1">
-              <ComposerPrimitive.AddAttachment asChild disabled={!model?.images}>
+              <ComposerPrimitive.AddAttachment asChild>
                 <button
                   type="button"
-                  aria-label="Add image"
-                  title={model?.images ? "Add image" : "This model can't see images"}
+                  aria-label="Add files"
+                  title={model?.images ? "Add images or text files" : "Add text files"}
                   className={iconButtonClass}
                 >
                   <PlusIcon className="size-4" />
@@ -104,7 +135,7 @@ export function Composer() {
               )}
               <TooltipIconButton
                 tooltip="Settings"
-                onClick={openSettings}
+                onClick={() => setSettings(true)}
                 className="text-muted-foreground hover:text-foreground size-7"
               >
                 <SettingsIcon />

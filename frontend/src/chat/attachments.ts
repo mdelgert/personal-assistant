@@ -1,8 +1,16 @@
-import type { AppendMessage, AttachmentAdapter } from "@assistant-ui/react";
+import {
+  type AppendMessage,
+  type AttachmentAdapter,
+  CompositeAttachmentAdapter,
+  SimpleTextAttachmentAdapter,
+} from "@assistant-ui/react";
 import type { FileUIPart, TextUIPart } from "ai";
+import { useSyncExternalStore } from "react";
 
 /** The server refuses larger files too, but only after they are sent. */
 const LARGEST_FILE = 10 * 1024 * 1024;
+
+const LARGEST_TEXT = 256 * 1024;
 
 /** Models shrink larger pictures themselves. */
 const LONGEST_SIDE = 2048;
@@ -30,7 +38,7 @@ async function redraw(file: File): Promise<File> {
   return new File([drawn], file.name, { type });
 }
 
-export const imageAttachments: AttachmentAdapter = {
+const imageAttachments: AttachmentAdapter = {
   accept: "image/png,image/jpeg,image/webp,image/gif",
   async add({ file }) {
     const attachment = { id: crypto.randomUUID(), type: "image" as const, name: file.name };
@@ -62,11 +70,73 @@ export const imageAttachments: AttachmentAdapter = {
   async remove() {},
 };
 
-/** The text and pictures of a message, in the form the AI SDK sends. */
+/** By ending, because browsers know few of these types. */
+const TEXT_FILES =
+  ".txt .md .markdown .rst .log .csv .tsv .json .jsonl .yaml .yml .toml .ini .cfg .conf .xml .html .css .svg " +
+  ".js .jsx .ts .tsx .py .sh .ps1 .sql .c .h .cpp .hpp .cs .go .java .kt .rs .rb .php .swift .lua .diff .patch";
+
+/** Refuses what isn't text. The server writes the file into the message for the model. */
+class TextAttachments extends SimpleTextAttachmentAdapter {
+  override accept = TEXT_FILES.replaceAll(" ", ",");
+
+  override async add({ file }: { file: File }) {
+    const attachment = await super.add({ file });
+    const failed = (message: string) => ({
+      ...attachment,
+      status: { type: "incomplete" as const, reason: "error" as const, message },
+    });
+    if (file.size > LARGEST_TEXT) return failed("A text file can be at most 256 KB");
+    try {
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+      if (!text.includes("\0")) return attachment;
+    } catch {}
+    return failed(`${file.name} isn't a text file`);
+  }
+
+  override async send(attachment: Parameters<SimpleTextAttachmentAdapter["send"]>[0]) {
+    if (attachment.status.type === "incomplete") throw new Error(attachment.status.message);
+    // As a file, so that the message shows it as one and not all of its text.
+    const plain = new File([attachment.file], attachment.name, { type: "text/plain" });
+    const data = await readAsUrl(plain);
+    return {
+      ...attachment,
+      status: { type: "complete" as const },
+      content: [{ type: "file" as const, data, mimeType: "text/plain", filename: attachment.name }],
+    };
+  }
+}
+
+const textAttachments = new TextAttachments();
+const allAttachments = new CompositeAttachmentAdapter([imageAttachments, textAttachments]);
+
+/** Whether the model picked in the open chat can see images. */
+let sees = false;
+const watchers = new Set<() => void>();
+export function setSeesImages(now: boolean) {
+  if (sees === now) return;
+  sees = now;
+  for (const watcher of watchers) watcher();
+}
+
+/** What can be attached with that model. */
+export const useAttachments = () =>
+  useSyncExternalStore(
+    (watcher) => {
+      watchers.add(watcher);
+      return () => watchers.delete(watcher);
+    },
+    () => (sees ? allAttachments : textAttachments),
+  );
+
+/** The text and files of a message, in the form the AI SDK sends. */
 export function partsOf({ content, attachments = [] }: AppendMessage): (TextUIPart | FileUIPart)[] {
   const parts: (TextUIPart | FileUIPart)[] = [];
   for (const part of [...content, ...attachments.flatMap((attachment) => attachment.content)]) {
     if (part.type === "text") parts.push({ type: "text", text: part.text });
+    if (part.type === "file") {
+      const { data: url, mimeType: mediaType, filename } = part;
+      parts.push({ type: "file", mediaType, url, ...(filename && { filename }) });
+    }
     if (part.type !== "image") continue;
     const mediaType = /^data:([^;,]+)/.exec(part.image)?.[1] ?? "image/png";
     parts.push({ type: "file", mediaType, url: part.image });
