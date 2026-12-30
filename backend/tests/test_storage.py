@@ -1,3 +1,4 @@
+import asyncio
 import sqlite3
 from contextlib import closing
 from pathlib import Path
@@ -8,7 +9,7 @@ from pydantic_ai.conversation import Conversation
 from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
 
 from personal_assistant.api import create_app
-from personal_assistant.chats import OWNER, open_store, title_of
+from personal_assistant.chats import OWNER, check_chats, open_store, title_of
 from personal_assistant.database import Database, copy_database
 from personal_assistant.settings import Settings
 
@@ -84,6 +85,7 @@ def test_chats_from_an_older_library_still_open(settings: Settings, owner: TestC
     assert [message["role"] for message in messages] == ["user", "assistant"] * 2
     # The long message is kept apart from the others, so check that it comes back.
     assert len(messages[2]["parts"][0]["text"]) > 65536
+    assert asyncio.run(check_chats(open_store(settings.data_dir))) == 1
 
 
 async def save_chat(settings: Settings, scope: str) -> None:

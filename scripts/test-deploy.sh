@@ -9,8 +9,8 @@ export PA_CONFIG_DIR=$folder/config PA_STATE_DIR=$folder/state PA_TEST_IMAGE=per
 # shellcheck source=scripts/environment.sh
 source scripts/environment.sh test
 clean() {
-  docker rm -f "$project-app-1" >/dev/null 2>&1 || true
-  docker volume rm "$volume" >/dev/null 2>&1 || true
+  docker rm -f "$project"{,-production}-app-1 >/dev/null 2>&1 || true
+  docker volume rm "${project}_data" "$project-production_data" >/dev/null 2>&1 || true
   docker image rm -f $PA_TEST_IMAGE:{good,better,crashes,wrong-commit,open} >/dev/null 2>&1 || true
   rm -rf "$folder"
 }
@@ -20,6 +20,7 @@ mkdir -p "$PA_CONFIG_DIR"
 docker run --rm --network none "$base" python -c \
   'from personal_assistant.auth import hash_password as h; print("PA_PASSWORD_HASH=" + h("deploy test password"))' \
   >"$env_file"
+cp "$env_file" "$PA_CONFIG_DIR/test-production.env"
 
 build() { printf 'FROM %s\nENV PA_COMMIT=%s\n%s\n' "$base" "$2" "${3:-}" | docker build -q -t "$PA_TEST_IMAGE:$1" - >/dev/null; }
 damage="python -c \"import pathlib; pathlib.Path('/data/app.db').write_text('damaged')\""
@@ -39,6 +40,7 @@ expect() { # description, command...
   fi
 }
 refused() { ! scripts/deploy.sh test "$1"; }
+refused_by_production() { ! scripts/deploy.sh test-production "$1"; }
 runs() { curl -sf localhost:$port/api/health | grep -q "\"commit\":\"$1\""; }
 sign_in() {
   curl -sf -o /dev/null -c "$folder/cookies" localhost:$port/api/sign-in \
@@ -57,3 +59,22 @@ for bad in crashes wrong-commit open; do
 done
 expect "a failed version isn't tried again" grep -q "isn't tried again" <(scripts/deploy.sh test crashes)
 expect "it doesn't run as root" test "$(docker exec "$project-app-1" id -u)" != 0
+
+# Production: only what passed above, and only after a rehearsal.
+project=$project-production port=8718
+started() { docker inspect -f '{{.State.StartedAt}}' "$project-app-1"; }
+promote() { scripts/deploy.sh test-production "$1"; }
+stopped_early() { ! promote crashes && [ "$(started)" = "$before" ]; }
+expect "a commit that failed on staging is refused" refused_by_production crashes
+expect "the first production version starts" promote good
+expect "sign-in works there too" sign_in
+expect "the older version still runs beside it" curl -sf localhost:8719/api/health
+expect "a version that passed on staging replaces it" promote better
+expect "production's data is still there" still_signed_in
+expect "it is the same image, not a new build" test \
+  "$(cut -d' ' -f1,2 "$states/test/current")" = "$(cut -d' ' -f1,2 "$states/test-production/current")"
+echo "crashes $(docker image inspect -f '{{.Id}}' $PA_TEST_IMAGE:crashes) now" >>"$states/test/passed"
+before=$(started)
+expect "a version that can't open the data never replaces production" stopped_early
+expect "production kept its data" still_signed_in
+expect "nothing is left of the rehearsal" test -z "$(docker volume ls -q -f name=rehearsal)"

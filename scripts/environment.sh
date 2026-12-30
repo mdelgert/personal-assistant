@@ -2,9 +2,11 @@
 # shellcheck shell=bash
 environment=$1
 case $environment in
-  production) project=personal-assistant port=8710 ;;
-  staging) project=personal-assistant-staging port=8711 ;;
-  test) project=personal-assistant-deploy-test port=8719 ;; # scripts/test-deploy.sh only
+  production) project=personal-assistant port=8710 tried_on=staging ;;
+  staging) project=personal-assistant-staging port=8711 tried_on="" ;;
+  # For scripts/test-deploy.sh only.
+  test) project=personal-assistant-deploy-test port=8719 tried_on="" ;;
+  test-production) project=personal-assistant-deploy-test-production port=8718 tried_on=test ;;
   *)
     echo "Unknown environment: $environment" >&2
     exit 2
@@ -14,5 +16,6 @@ repository=mdelgert/personal-assistant
 registry=ghcr.io/mdelgert/personal-assistant
 private=${PA_CONFIG_DIR:-$HOME/.config/personal-assistant}
 env_file=$private/$environment.env
-state=${PA_STATE_DIR:-$HOME/.local/state/personal-assistant}/$environment
+states=${PA_STATE_DIR:-$HOME/.local/state/personal-assistant}
+state=$states/$environment
 volume=${project}_data
