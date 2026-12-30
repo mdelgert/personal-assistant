@@ -17,6 +17,7 @@
   <b><a href="docs/WINDOWS.md">Windows</a></b> ·
   <b><a href="docs/MCP.md">MCP tools</a></b> ·
   <b><a href="docs/T3_CODE.md">T3 Code</a></b> ·
+  <b><a href="docs/STACK.md">Built with</a></b> ·
   <b><a href="CHANGELOG.md">What's new</a></b>
 </p>
 
@@ -89,6 +90,8 @@ The notes in these pictures come from the app's own test server.
 | Agent | [Pydantic AI](https://pydantic.dev/docs/ai/), FastAPI |
 | Voice | [Pipecat](https://www.pipecat.ai/), [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M), and [Parakeet](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) or [Whisper](https://github.com/openai/whisper) |
 | Tools | [MCP](https://modelcontextprotocol.io) |
+
+[Everything it is built with](docs/STACK.md), with versions, licenses and links to the documentation.
 
 The app describes its API at `/api/docs`, behind the same sign-in.
 

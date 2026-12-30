@@ -11,6 +11,7 @@ step() { # name, directory, command...
   names+=("$name") pids+=($!)
 }
 step pins . python scripts/check_pins.py
+step stack . python scripts/stack.py
 step issue-forms . python scripts/check_issue_forms.py
 step uv-lock backend uv lock --check --offline
 step licenses . python scripts/licenses.py check
