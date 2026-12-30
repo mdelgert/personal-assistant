@@ -3,6 +3,7 @@ import { PencilIcon } from "lucide-react";
 import { AssistantActionBar } from "./ActionBar";
 import { MarkdownText } from "./MarkdownText";
 import { actionButtonClass } from "./styles";
+import { ToolCall } from "./ToolCall";
 
 /** The mark the demo shows while the model has written nothing yet. */
 function Thinking() {
@@ -51,9 +52,11 @@ export function AssistantMessage() {
     >
       <span className="sr-only">Assistant said: </span>
       <div data-reply className="text-[15px] leading-relaxed wrap-break-word empty:hidden">
-        <MessagePrimitive.Parts components={{ Text: MarkdownText }} />
+        <MessagePrimitive.Parts
+          components={{ Text: MarkdownText, tools: { Fallback: ToolCall } }}
+        />
       </div>
-      <AuiIf condition={(s) => s.message.status?.type === "running" && !hasText(s.message)}>
+      <AuiIf condition={(s) => s.message.status?.type === "running" && !s.message.content.length}>
         <Thinking />
       </AuiIf>
       <div className="mt-2 flex items-center gap-1.5 empty:hidden">

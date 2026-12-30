@@ -14,6 +14,7 @@ import { Composer, EditComposer } from "./Composer";
 import { Greeting } from "./Greeting";
 import { AssistantMessage, UserMessage } from "./Messages";
 import { FollowUps, Suggestions } from "./Suggestions";
+import { ToolNamesProvider } from "./ToolCall";
 
 const isNewChatView = (s: AssistantState) =>
   s.thread.messages.length === 0 && (!s.thread.isLoading || s.threads.isLoading);
@@ -65,7 +66,10 @@ function Announcement() {
       const reply = [...document.querySelectorAll("[data-reply]")].at(-1);
       if (reply?.querySelector("[data-status=running]")) return;
       clearInterval(wait);
-      setText(reply?.textContent ?? "");
+      const heard = reply?.cloneNode(true) as Element | undefined;
+      // What a finished tool call was given and said is there to open, not to be read out.
+      for (const extra of heard?.querySelectorAll("details") ?? []) extra.remove();
+      setText(heard?.textContent ?? "");
     }, 100);
     return () => clearInterval(wait);
   }, [running, chat]);
@@ -106,14 +110,16 @@ export function Thread() {
         </AuiIf>
 
         <div className="mb-12 flex flex-col gap-y-6 empty:hidden">
-          <ThreadPrimitive.Messages>
-            {({ message }) => {
-              if (message.composer.isEditing) return <EditComposer />;
-              if (message.role === "user") return <UserMessage />;
-              if (message.role === "assistant") return <AssistantMessage />;
-              return null;
-            }}
-          </ThreadPrimitive.Messages>
+          <ToolNamesProvider>
+            <ThreadPrimitive.Messages>
+              {({ message }) => {
+                if (message.composer.isEditing) return <EditComposer />;
+                if (message.role === "user") return <UserMessage />;
+                if (message.role === "assistant") return <AssistantMessage />;
+                return null;
+              }}
+            </ThreadPrimitive.Messages>
+          </ToolNamesProvider>
           <Problem />
         </div>
 

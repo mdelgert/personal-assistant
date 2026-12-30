@@ -1,0 +1,84 @@
+import { expect, type Page, test } from "@playwright/test";
+import { account, messageBox, send, signIn } from "./helpers";
+
+// These use the built-in test server, which runs as its own process.
+const reply = (page: Page) => page.locator("[data-reply]").last();
+const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+
+test.describe.configure({ mode: "serial" });
+
+test.beforeEach(async ({ page }) => {
+  await signIn(page);
+  await expect(messageBox(page)).toBeVisible();
+});
+
+test("a read-only tool runs, and shows what it was given and what it said", async ({ page }) => {
+  await send(page, 'Use read_note {"name": "shopping"}');
+  await expect(reply(page)).toContainText("The tool said: milk and eggs");
+  await page.getByText("ran Read a note", { exact: true }).click();
+  await expect(page.getByRole("definition")).toHaveText(["shopping", "milk and eggs"]);
+  await page.reload();
+  await expect(page.getByText("ran Read a note", { exact: true })).toBeVisible();
+});
+
+test("a tool that deletes asks each time, even after a reload", async ({ page }) => {
+  await send(page, 'Use delete_note {"name": "garage"}');
+  await expect(button(page, "Allow once")).toBeVisible();
+  await expect(button(page, "Always allow")).toHaveCount(0);
+  await expect(page.getByRole("definition")).toHaveText("garage");
+  await button(page, "Deny").click();
+  await expect(page.getByText("denied Delete a note", { exact: true })).toBeVisible();
+
+  await send(page, 'Use delete_note {"name": "garage"}');
+  await expect(button(page, "Allow once")).toBeVisible();
+  await page.reload();
+  await button(page, "Allow once").click();
+  await expect(reply(page)).toContainText("The tool said: Deleted garage.");
+  await page.reload();
+  await expect(reply(page)).toContainText("The tool said: Deleted garage.");
+  await expect(page.locator("[data-role=assistant]")).toHaveCount(2);
+});
+
+test("Always allow stops the questions, and Settings can bring them back", async ({ page }) => {
+  await send(page, 'Use save_note {"name": "one", "text": "1"}');
+  await button(page, "Always allow").click();
+  await expect(reply(page)).toContainText("The tool said: Saved one.");
+  await send(page, 'Use save_note {"name": "two", "text": "2"}');
+  await expect(reply(page)).toContainText("The tool said: Saved two.");
+
+  await account(page, "Tools");
+  const setting = page.getByLabel("Setting for Save a note");
+  await expect(setting).toHaveValue("always_allow");
+  await setting.selectOption("Blocked");
+  await expect(setting).toHaveValue("blocked");
+  await page.keyboard.press("Escape");
+  await send(page, 'Use save_note {"name": "three", "text": "3"}');
+  await expect(reply(page)).toContainText("The owner has blocked this tool");
+});
+
+test("a tool that says nothing about itself is Unreviewed until it is looked at", async ({
+  page,
+}) => {
+  await send(page, "Use tidy_notes {}");
+  await expect(button(page, "Allow once")).toBeVisible();
+  await expect(button(page, "Always allow")).toHaveCount(0);
+
+  await account(page, "Tools");
+  await expect(page.getByText("Unreviewed", { exact: true })).toHaveCount(1);
+  await page.getByRole("button", { name: "Mark Tidy notes as reviewed" }).click();
+  await expect(page.getByText("Unreviewed", { exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  // The waiting question went with the message that was sent instead of an answer.
+  await send(page, "Use tidy_notes {}");
+  await expect(button(page, "Always allow")).toBeVisible();
+  await expect(button(page, "Allow once")).toHaveCount(1);
+  await button(page, "Allow once").click();
+  await expect(reply(page)).toContainText("The notes are in order.");
+});
+
+test("Manual is the only mode", async ({ page }) => {
+  await button(page, "Mode: Manual").click();
+  await expect(page.getByRole("menuitemradio", { name: /^Manual/ })).toBeChecked();
+  await expect(page.getByRole("menuitemradio", { name: /^Auto \(not available\)/ })).toBeDisabled();
+});

@@ -3,6 +3,7 @@ import { ArrowUpIcon, MicIcon, PlusIcon, SquareIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { ContextDisplay } from "@/components/assistant-ui/elements/context-display.aui";
 import { ModelSelector } from "@/components/assistant-ui/elements/model-selector.aui";
+import { ModeSelector } from "./ModeSelector";
 import { useModels } from "./useModels";
 
 const iconButtonClass =
@@ -55,6 +56,7 @@ export function Composer() {
               size="sm"
               className="text-muted-foreground hover:text-foreground rounded-control h-7 min-w-0 text-[13px] font-normal"
             />
+            <ModeSelector />
           </div>
           <div className="flex shrink-0 items-center gap-1">
             {model && model.context > 0 && (
