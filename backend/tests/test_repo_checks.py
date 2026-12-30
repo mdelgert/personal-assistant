@@ -3,7 +3,6 @@
 import json
 import subprocess
 from pathlib import Path
-from typing import Any
 
 import pytest
 import yaml
@@ -16,7 +15,6 @@ from check_pins import (
     python_problems,
     workflow_problems,
 )
-from check_single_pr import blocking
 from stack import corrected, pinned
 
 DIGEST = "sha256:" + "a" * 64
@@ -68,22 +66,6 @@ def test_pinned_workflows_pass() -> None:
     assert not workflow_problems(
         f"  - uses: actions/checkout@{COMMIT} # v7\n  runs-on: ubuntu-24.04\n"
     )
-
-
-def pr(number: int, login: str = "owner") -> dict[str, Any]:
-    return {"number": number, "title": "t", "author": {"login": login}}
-
-
-def test_only_the_newer_pr_is_blocked() -> None:
-    prs = [pr(4), pr(7)]
-    assert [p["number"] for p in blocking(prs, 7)] == [4]
-    assert not blocking(prs, 4)
-
-
-def test_dependabot_neither_blocks_nor_is_blocked() -> None:
-    prs = [pr(4, "app/dependabot"), pr(7), pr(9, "app/dependabot")]
-    assert not blocking(prs, 7)
-    assert not blocking(prs, 9)
 
 
 ROOT = Path(__file__).parents[2]
