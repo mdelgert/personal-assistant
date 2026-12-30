@@ -11,15 +11,20 @@ from pydantic import BaseModel, StringConstraints
 
 from personal_assistant import __version__
 from personal_assistant.agent import create_agent
+from personal_assistant.approvals import Approvals
 from personal_assistant.auth import SESSION_SECONDS, WAIT_SECONDS, Auth, TooManyAttempts
 from personal_assistant.backup import Backups
 from personal_assistant.chat_routes import chat_routes
 from personal_assistant.chats import Chats, open_store
+from personal_assistant.connectors import Connectors, Server, notes, stop
 from personal_assistant.database import Database
 from personal_assistant.models import Models, OllamaModels
+from personal_assistant.permissions import LockFile
 from personal_assistant.replies import Replies, reply_routes
 from personal_assistant.security import SecurityMiddleware, cookie_name, session_token
 from personal_assistant.settings import Settings
+from personal_assistant.tool_routes import tool_routes
+from personal_assistant.tools import Tools
 
 
 class Health(BaseModel):
@@ -66,21 +71,30 @@ def auth_routes(auth: Auth, environment: str) -> APIRouter:
     return router
 
 
-def create_app(settings: Settings, models: Models | None = None) -> FastAPI:
-    """Tests pass fake models. Otherwise they come from Ollama."""
+def create_app(
+    settings: Settings, models: Models | None = None, servers: list[Server] | None = None
+) -> FastAPI:
+    """Tests pass fake models and servers. Otherwise the models come from Ollama."""
     database = Database(settings.data_dir / "app.db")
     database.migrate()
     auth = Auth(database, settings.password_hash)
     models = models or OllamaModels(settings.model, settings.ollama_url)
-    chats = Chats(open_store(settings.data_dir), database)
-    replies = Replies(chats, create_agent(), models)
+    approvals = Approvals(database)
+    chats = Chats(open_store(settings.data_dir), database, approvals)
+    if servers is None:
+        # The test server isn't useful for real work.
+        servers = [] if settings.environment == "production" else [notes(settings.data_dir)]
+    connectors = Connectors(servers, Tools(database), approvals, LockFile(settings.lock_file))
+    replies = Replies(chats, create_agent(), models, connectors)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
         daily = asyncio.create_task(Backups(settings.data_dir).run_daily())
+        fresh = asyncio.create_task(connectors.keep_fresh())
         yield
         daily.cancel()
         await replies.stop()
+        await stop(fresh)
 
     # Built-in API docs load scripts from a public CDN, so they stay off.
     app = FastAPI(
@@ -104,6 +118,7 @@ def create_app(settings: Settings, models: Models | None = None) -> FastAPI:
     app.include_router(auth_routes(auth, settings.environment))
     app.include_router(chat_routes(chats, models, replies))
     app.include_router(reply_routes(replies))
+    app.include_router(tool_routes(connectors))
     if settings.static_dir:
         app.mount("/", StaticFiles(directory=settings.static_dir, html=True))
     return app

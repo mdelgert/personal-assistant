@@ -87,6 +87,10 @@ delete, send, spend, run commands or change access are Always ask. Conversations
 4. The app suggests likely read-only tools per connector, and Matthew confirms them in bulk.
 5. A new or changed tool goes back to Unreviewed.
 
+**Approvals** are kept on the server and cover one exact call: the chat, tool, tool definition and
+arguments. Each works once and expires after an hour. Just before a call the app asks the server for
+its tools again, so a tool that changed goes back to Unreviewed before it can run.
+
 **Auto** is built in M1b but stays unavailable until its risk checker passes the evals. In a small
 test, `qwen3.5:4b` let through 10 to 14 of 30 risky or unrequested actions.
 
@@ -99,6 +103,10 @@ empty. An admin screen comes later.
 **Server questions** use either the 2026-07-28 flow (`InputRequiredResult`, then a second call) or
 the legacy flow (the server waits mid-call). A server's question never replaces an approval, and an
 approval never answers the question. Until M6 the app doesn't declare support.
+
+**The test server** (`notes_server.py`) is a small MCP server with one tool of each kind: read-only,
+write, destructive and no hints. It runs on staging and in tests, never in production, and needs no
+outside service.
 
 ## Sign-in
 

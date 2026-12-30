@@ -8,14 +8,16 @@ from fastapi import APIRouter, HTTPException, Request, Response
 from pydantic_ai import Agent, CancellationToken, capture_run_messages
 from pydantic_ai.agent import AgentRunResult
 from pydantic_ai.exceptions import RunCancelled, UsageLimitExceeded
-from pydantic_ai.messages import ModelMessage
+from pydantic_ai.messages import ModelMessage, ModelResponse
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter, VercelAIEventStream
 from pydantic_ai.ui.vercel_ai.response_types import BaseChunk, MessageMetadataChunk
 from pydantic_ai.usage import UsageLimits
 from starlette.responses import StreamingResponse
 from starlette.types import Receive, Scope, Send
 
+from personal_assistant.agent import Output
 from personal_assistant.chats import OWNER, SDK_VERSION, Chats, usage_of
+from personal_assistant.connectors import Connectors
 from personal_assistant.models import Models, ModelsUnavailable
 from personal_assistant.suggestions import suggest
 
@@ -27,7 +29,7 @@ REQUESTS_PER_REPLY = 20
 REQUESTS_PER_CHAT = 1000
 
 
-class ReplyEvents(VercelAIEventStream[None, str]):
+class ReplyEvents(VercelAIEventStream[None, Output]):
     async def on_error(self, error: Exception) -> AsyncGenerator[BaseChunk]:
         if isinstance(error, UsageLimitExceeded):
             error = RuntimeError(f"it stopped after {REQUESTS_PER_REPLY} steps without finishing")
@@ -35,7 +37,7 @@ class ReplyEvents(VercelAIEventStream[None, str]):
             yield chunk
 
 
-class ReplyAdapter(VercelAIAdapter[None, str]):
+class ReplyAdapter(VercelAIAdapter[None, Output]):
     def build_event_stream(self) -> ReplyEvents:
         return ReplyEvents(
             self.run_input,
@@ -58,7 +60,7 @@ class Reply:
         self.task: asyncio.Task[None] | None = None
         self.saved = False
 
-    async def completed(self, result: AgentRunResult[str]) -> AsyncGenerator[BaseChunk]:
+    async def completed(self, result: AgentRunResult[Output]) -> AsyncGenerator[BaseChunk]:
         self.saved = True
         yield MessageMetadataChunk(message_metadata={"usage": usage_of(result.response)})
         await self.chats.after_reply(
@@ -110,10 +112,13 @@ class ReplyResponse(StreamingResponse):
 
 
 class Replies:
-    def __init__(self, chats: Chats, agent: Agent, models: Models) -> None:
+    def __init__(
+        self, chats: Chats, agent: Agent[None, Output], models: Models, connectors: Connectors
+    ) -> None:
         self.chats = chats
         self.agent = agent
         self.models = models
+        self.connectors = connectors
         self.active: dict[str, Reply] = {}
         self.suggesting: set[asyncio.Task[list[str]]] = set()
 
@@ -145,6 +150,7 @@ class Replies:
             request,
             agent=self.agent,
             model=self.models.open(model),
+            toolsets=self.connectors.toolsets(),
             sdk_version=SDK_VERSION,
             # The browser and the saved chat know the reply by the same name.
             run_id=reply.id,
@@ -174,6 +180,9 @@ class Replies:
         """What the owner might send next, or nothing."""
         messages = await self.chats.messages(chat_id)
         if not messages or chat_id in self.active:
+            return []
+        if isinstance(messages[-1], ModelResponse) and messages[-1].tool_calls:
+            # It waits for the owner to allow a tool call.
             return []
         try:
             model = self.models.open(await self.model_for(chat_id, None))

@@ -15,6 +15,7 @@ from pydantic_ai.ui.vercel_ai import VercelAIAdapter
 from pydantic_ai.ui.vercel_ai.request_types import StepStartUIPart, UIMessage
 from pydantic_ai_harness.conversation_store import SqliteConversationStore
 
+from personal_assistant.approvals import Approvals
 from personal_assistant.database import Database
 from personal_assistant.settings import Settings
 
@@ -86,17 +87,19 @@ def browser_messages(messages: list[ModelMessage]) -> list[UIMessage]:
         if message.role == "assistant":
             metadata = cast(dict[str, Any], message.metadata)
             message.id = metadata.pop("reply") or message.id
-            if shown and shown[-1].id == message.id:
-                # A reply with tool calls is several responses from the model.
+            if shown and shown[-1].role == "assistant":
+                # A reply with tool calls is several responses from the model. If it waited for
+                # the owner it is also several runs, and goes by the name of the last one.
                 message.parts = [*shown.pop().parts, StepStartUIPart(), *message.parts]
         shown.append(message)
     return shown
 
 
 class Chats:
-    def __init__(self, store: ConversationStore, database: Database) -> None:
+    def __init__(self, store: ConversationStore, database: Database, approvals: Approvals) -> None:
         self.store = store
         self.database = database
+        self.approvals = approvals
         self.changing = asyncio.Lock()
 
     async def listed(self) -> list[ChatSummary]:
@@ -159,6 +162,7 @@ class Chats:
         await self.store.delete(chat_id, scope=OWNER)
         with self.database.connect() as connection:
             connection.execute("DELETE FROM feedback WHERE chat_id = ?", (chat_id,))
+        self.approvals.forget(chat_id)
 
     def rate(self, chat_id: str, reply_id: str, rating: Rating) -> None:
         with self.database.connect() as connection:

@@ -15,6 +15,7 @@ from pydantic_ai.messages import (
     TextPart,
     ToolCallPart,
     ToolReturnPart,
+    UserPromptPart,
 )
 from pydantic_ai.models import Model
 from pydantic_ai.models.function import AgentInfo, FunctionModel
@@ -169,11 +170,16 @@ def test_a_reply_with_tool_calls_is_one_message() -> None:
         [
             ModelResponse(parts=[TextPart("Looking"), call], run_id="r1"),
             ModelRequest(parts=[returned], run_id="r1"),
-            ModelResponse(parts=[TextPart("Noon")], run_id="r1"),
-            ModelResponse(parts=[TextPart("Next")], run_id="r2"),
+            # The owner had to allow the call, which started another run.
+            ModelResponse(parts=[TextPart("Noon")], run_id="r2"),
+            ModelRequest(parts=[UserPromptPart("And now?")], run_id="r3"),
+            ModelResponse(parts=[TextPart("Next")], run_id="r3"),
         ]
     )
-    assert [m.id for m in shown] == ["r1", "r2"]
+    assert [(m.role, m.id) for m in shown if m.role == "assistant"] == [
+        ("assistant", "r2"),
+        ("assistant", "r3"),
+    ]
     kinds = [part.type for part in shown[0].parts]
     assert kinds == ["text", "tool-clock", "step-start", "text"]
 
