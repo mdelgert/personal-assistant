@@ -254,11 +254,92 @@ test("a new chat can start with voice, listening", async ({ page }) => {
   await send(page, "Hello");
   await expect(reply(page)).toContainText("Hello");
   await settings(page, "Voice");
-  await page.getByRole("switch", { name: "Start voice chat" }).click();
+  await page.getByRole("switch", { name: "Start in voice mode" }).click();
   await page.keyboard.press("Escape");
   await expect(panel(page)).toBeHidden();
   await page.keyboard.press("Alt+Shift+KeyO");
   await expect(panel(page)).toContainText("Listening");
+});
+
+/** Turned on in Settings earlier. */
+const startInVoice = () =>
+  localStorage.setItem("personal-assistant", JSON.stringify({ startWithVoice: true }));
+
+test("loading the page can start with voice, but not on a saved chat", async ({ page }) => {
+  await page.addInitScript(fakeMicrophone);
+  await open(page);
+  await page.reload();
+  await expect(button(page, "Start voice chat")).toBeEnabled();
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => window.asked)).toBe(0);
+
+  await page.evaluate(startInVoice);
+  await page.reload();
+  await expect(panel(page)).toContainText("Listening");
+  await send(page, "Hello");
+  await expect(reply(page)).toContainText("Hello");
+  await expect(page).toHaveURL(/chat=/);
+  await page.reload();
+  await expect(reply(page)).toContainText("Hello");
+  await expect(button(page, "Start voice chat")).toBeEnabled();
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => window.asked)).toBe(0);
+});
+
+for (const use of ["click", "key"])
+  test(`if the browser holds sound back, voice starts at the first ${use}`, async ({
+    playwright,
+  }) => {
+    const browser = await playwright.chromium.launch({ args: [] });
+    try {
+      const context = await browser.newContext({ baseURL: "http://localhost:8730" });
+      await context.addInitScript(fakeMicrophone);
+      await context.addInitScript(startInVoice);
+      await signIn(await context.newPage());
+      const page = await context.newPage();
+      await page.goto("/");
+      // Playwright's own look at the page counts as a click, so let it try and fail first.
+      await page.waitForTimeout(2500);
+      await expect(button(page, "Start voice chat")).toBeEnabled();
+      expect(await page.evaluate(() => window.asked)).toBe(0);
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      if (use === "click") await page.getByText("How can I help you today?").click();
+      else await page.keyboard.press("h");
+      await expect(panel(page)).toContainText("Listening");
+      expect(await page.evaluate(() => window.asked)).toBe(1);
+    } finally {
+      await browser.close();
+    }
+  });
+
+test("a page in the background waits until it is seen, and one without a microphone stays quiet", async ({
+  page,
+}) => {
+  await page.addInitScript(fakeMicrophone);
+  await page.addInitScript(() => {
+    Object.defineProperty(document, "hidden", { get: () => !window.read });
+  });
+  await open(page);
+  await page.evaluate(startInVoice);
+  await page.reload();
+  await expect(button(page, "Start voice chat")).toBeEnabled();
+  await page.waitForTimeout(1500);
+  expect(await page.evaluate(() => window.asked)).toBe(0);
+  await page.evaluate(() => {
+    window.read = "seen";
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(panel(page)).toContainText("Listening");
+
+  // What a browser does on a plain http address of another computer.
+  await page.addInitScript(() => {
+    window.read = "seen";
+    Object.defineProperty(navigator, "mediaDevices", { value: undefined });
+  });
+  await page.reload();
+  await expect(button(page, "Start voice chat")).toBeEnabled();
+  await page.waitForTimeout(1500);
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 test("it says why voice can't be used", async ({ page }) => {

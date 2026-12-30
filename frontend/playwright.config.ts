@@ -16,6 +16,8 @@ export default defineConfig({
       args: [
         "--use-fake-device-for-media-stream",
         "--use-fake-ui-for-media-stream",
+        // One test has a browser that holds sound back until a click.
+        "--autoplay-policy=no-user-gesture-required",
         `--use-file-for-fake-audio-capture=${resolve("../backend/tests/recordings/question.wav")}%noloop`,
       ],
     },

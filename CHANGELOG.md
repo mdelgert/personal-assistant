@@ -9,6 +9,8 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
 - **Who listens** can be chosen in Settings: Parakeet or Whisper, on the CPU or an NVIDIA GPU, without a restart.
   For the GPU, run the installer with `--gpu`. See `docs/VOICE.md`.
 - **Voice** no longer loses what was said when the model that listens is slow.
+- **Start in voice mode**, in Settings, now also starts a voice chat when the page loads. If the browser holds sound
+  back, it starts at the first click or key.
 - **Text files** can be attached with **+**: Markdown, plain text, data and source files, for any model.
 - **Settings** is one screen with sections: Models, Instructions, Voice, MCP connectors and About.
   A gear in the message box opens it too.

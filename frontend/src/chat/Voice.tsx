@@ -1,15 +1,15 @@
-import { useAui, useAuiState } from "@assistant-ui/react";
+import { useAui } from "@assistant-ui/react";
 import { useAISDKChat } from "@assistant-ui/react-ai-sdk";
 import { AudioLinesIcon, MicIcon, MicOffIcon, PhoneOffIcon, VolumeXIcon } from "lucide-react";
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useState, useSyncExternalStore } from "react";
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { cn } from "@/lib/utils";
 import { read } from "../api";
 import type { ChatMessages } from "../api-types";
-import { preferences } from "../preferences";
 import { conversation } from "../voice/conversation";
 import { path } from "./runtime";
 import { onSpeechChange, voiceState } from "./speech";
+import { useStartWithVoice } from "./useStartWithVoice";
 
 const Waveform = lazy(() => import("./Waveform"));
 
@@ -33,18 +33,6 @@ function useSpokenMessages() {
       }
     });
   }, [aui, chat]);
-}
-
-/** Opening a new chat can start a conversation. Loading the page never does. */
-function useStartWithVoice(available: boolean | undefined) {
-  const chat = useAuiState((s) => s.threadListItem.id);
-  const isNew = useAuiState((s) => s.threadListItem.status === "new");
-  const before = useRef(chat);
-  useEffect(() => {
-    if (before.current === chat) return;
-    before.current = chat;
-    if (isNew && available && preferences().startWithVoice) void conversation.start();
-  }, [chat, isNew, available]);
 }
 
 /** Esc silences the reply, unless something is open that Esc would close. */
