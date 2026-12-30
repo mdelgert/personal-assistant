@@ -1,7 +1,9 @@
 import asyncio
 import json
 import sqlite3
+import threading
 from collections.abc import AsyncIterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from typing import Any
 
@@ -152,6 +154,30 @@ def test_suggestions_are_cleaned(client: TestClient) -> None:
     found = client.post("/api/chats/chat-1/suggestions").json()
     assert found == {"suggestions": ["More?", "Why so?", "How?"]}
     assert client.post("/api/chats/none/suggestions").json() == {"suggestions": []}
+
+
+def test_a_reply_in_any_chat_goes_before_suggestions(settings: Settings) -> None:
+    thinking, stopped = threading.Event(), threading.Event()
+
+    async def slow(_: list[ModelMessage], __: AgentInfo) -> ModelResponse:
+        thinking.set()
+        try:
+            await asyncio.sleep(10)
+        finally:
+            stopped.set()
+        raise AssertionError("nothing stopped it")
+
+    async def answer(_: list[ModelMessage], __: AgentInfo) -> AsyncIterator[str]:
+        yield "fine"
+
+    models = FakeModels({"first": FunctionModel(slow, stream_function=answer)})
+    with client_for(create_app(settings, models)) as client, ThreadPoolExecutor() as pool:
+        ask(client)
+        waiting = pool.submit(client.post, "/api/chats/chat-1/suggestions")
+        assert thinking.wait(5)
+        assert "fine" in ask(client, "two", id="chat-2")
+        assert stopped.is_set()
+        assert waiting.result(5).json() == {"suggestions": []}
 
 
 def test_failed_suggestions_give_none(settings: Settings) -> None:
