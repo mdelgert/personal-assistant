@@ -9,7 +9,7 @@ from typing import Any
 
 EXACT = r"\d+(\.\d+)+([.-]?(a|b|rc|alpha|beta|post|dev)[.\d]*)?"
 PY_PIN = re.compile(rf"[\w.-]+(\[[\w,-]+\])?=={EXACT}(\s*;.*)?")
-IMAGE_PIN = re.compile(r"[^\s:@]+(:\d+)?(/[^\s:@]+)*:(?!latest)[\w.-]+@sha256:[0-9a-f]{64}")
+IMAGE_PIN = re.compile(r"[^\s:@/]+(:\d+)?(/[^\s:@/]+)*:(?!latest)[\w.-]+@sha256:[0-9a-f]{64}")
 ACTION_PIN = re.compile(r"[\w.-]+/[\w./-]+@[0-9a-f]{40}")
 JS_SECTIONS = ("dependencies", "devDependencies", "optionalDependencies")
 

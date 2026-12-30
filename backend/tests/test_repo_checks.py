@@ -45,6 +45,11 @@ def test_unpinned_images_fail(image: str) -> None:
     assert compose_problems(f"services:\n  a:\n    image: {image}\n")
 
 
+def test_a_long_image_name_is_refused() -> None:
+    """A careless pattern would try every way to divide it, and never finish."""
+    assert dockerfile_problems(f"FROM {'!/' * 60}\n")
+
+
 def test_pinned_images_and_stages_pass() -> None:
     assert not dockerfile_problems(
         f"FROM r.io/a/node:26.1@{DIGEST} AS x\nFROM x\nCOPY --from=x /a /b\n"
