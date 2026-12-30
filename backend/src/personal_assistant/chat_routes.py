@@ -6,7 +6,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, StringConstraints
 
 from personal_assistant.chats import Chats, ChatSummary, Rating, browser_messages
-from personal_assistant.models import ModelInfo, Models, ModelsUnavailable
+from personal_assistant.models import AllModels, ModelInfo, ModelsUnavailable
 from personal_assistant.replies import Replies
 
 NOT_FOUND = "This chat doesn't exist"
@@ -34,14 +34,14 @@ class Suggestions(BaseModel):
     suggestions: list[str]
 
 
-def chat_routes(chats: Chats, models: Models, replies: Replies) -> APIRouter:
+def chat_routes(chats: Chats, models: AllModels, replies: Replies) -> APIRouter:
     router = APIRouter(prefix="/api")
 
     @router.get("/models")
     async def list_models() -> list[ModelInfo]:  # pyright: ignore[reportUnusedFunction]
         """The default first."""
         try:
-            return await models.listed()
+            return await models.available()
         except ModelsUnavailable:
             raise HTTPException(503, "Ollama isn't answering") from None
 

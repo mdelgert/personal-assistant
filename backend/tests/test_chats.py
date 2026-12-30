@@ -206,7 +206,7 @@ def test_ollama_models_are_listed_with_the_context_in_use() -> None:
     expected = [ModelInfo(name="z", context=9000), ModelInfo(name="a", context=100)]
     # Ollama unloads a model after a few minutes. Its context is still known.
     for _ in range(2):
-        assert asyncio.run(models.listed()) == expected
+        assert asyncio.run(models.available()) == expected
 
 
 @pytest.mark.parametrize("answer", [httpx2.Response(500), httpx2.Response(200, json={})])

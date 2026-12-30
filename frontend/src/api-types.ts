@@ -35,6 +35,14 @@ export type ChatSummary = {
   model?: string | null;
 };
 
+export type ChosenModels = {
+  models: Array<ModelName>;
+};
+
+export type DefaultModel = {
+  model: ModelName;
+};
+
 export type Feedback = {
   reply_id: string;
   rating: Rating;
@@ -54,6 +62,8 @@ export type Hints = {
   open_world?: boolean | null;
 };
 
+export type Kind = "openai" | "anthropic" | "openrouter" | "ollama" | "compatible";
+
 export type Lock = "ask" | "block";
 
 export type ModelInfo = {
@@ -61,12 +71,30 @@ export type ModelInfo = {
   context: number;
   images?: boolean;
   cloud?: boolean;
+  default?: boolean;
+};
+
+export type ModelName = string;
+
+export type NewProvider = {
+  name: string;
+  kind: Kind;
+  url?: string;
+  key?: string;
 };
 
 export type NewServer = {
   name: string;
   url: string;
   trusted?: boolean;
+};
+
+export type ProviderInfo = {
+  name: string;
+  kind: Kind;
+  url: string;
+  has_key: boolean;
+  models: Array<string>;
 };
 
 export type Question = {

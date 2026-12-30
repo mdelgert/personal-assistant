@@ -7,6 +7,7 @@ from typing import Any, cast
 from uuid import uuid4
 
 from fastapi import FastAPI
+from httpx2 import MockTransport
 from pydantic_ai.messages import (
     BinaryContent,
     ModelMessage,
@@ -23,6 +24,7 @@ from personal_assistant.api import create_app
 from personal_assistant.settings import Settings
 
 from .fake_models import FakeModels
+from .fake_service import Service
 from .fake_speech import FakeSpeech
 
 RICH = """**Bold** and `code`.
@@ -106,4 +108,9 @@ def app() -> FastAPI:
     }
     speech = FakeSpeech()
     speech.word = "Count"
-    return create_app(Settings.from_env(), FakeModels(models, blind="second-model"), speech=speech)
+    return create_app(
+        Settings.from_env(),
+        FakeModels(models, blind="second-model"),
+        speech=speech,
+        transport=MockTransport(Service()),
+    )

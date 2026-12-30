@@ -11,14 +11,19 @@ import { VoiceBar, VoiceButton } from "./Voice";
 const iconButtonClass =
   "text-muted-foreground hover:text-foreground rounded-control grid size-7 shrink-0 place-items-center transition-colors disabled:opacity-40";
 
-/** The model picked here, else the one this chat used last, else the server's default. */
+/**
+ * The model picked here, else the one this chat used last, else the default for new chats. If that
+ * one is gone, a model on this computer: a chat never moves to the cloud by itself.
+ */
 function useModel() {
   const models = useModels();
   const chat = useAuiState((s) => s.threadListItem.id);
   const saved = useAuiState((s) => s.threadListItem.custom?.model);
   const [picked, setPicked] = useState<Record<string, string>>({});
+  const wanted = picked[chat] ?? saved;
   const model =
-    models.find((each) => each.name === (picked[chat] ?? saved)) ?? (models[0] || undefined);
+    models.find((each) => (wanted ? each.name === wanted : each.default)) ??
+    models.find((each) => !each.cloud);
   const pick = (name: string) => setPicked((before) => ({ ...before, [chat]: name }));
   return { models, model, pick };
 }
