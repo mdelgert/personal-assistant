@@ -71,17 +71,6 @@ def options() -> Any:
     return chosen
 
 
-def spoken(markdown: str) -> str:
-    """The words of a sentence, without the marks around them. Empty if there is nothing to say."""
-    text = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", markdown)
-    text = re.sub(r"https?://(www\.)?([^\s/]+)\S*", r"\2", text)
-    text = re.sub(r"^\s*(#+|>|[-*+]|```\w*)\s+", "", text)
-    text = re.sub(r"[*`~]+", "", text)
-    text = re.sub(r"[|#_\\]+", " ", text)
-    text = " ".join(text.split())
-    return text if re.search(r"\w", text) else ""
-
-
 class Pronunciation:
     """eSpeak NG works out how each word sounds.
 

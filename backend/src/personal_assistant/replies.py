@@ -39,8 +39,11 @@ REQUESTS_PER_CHAT = 1000
 
 
 VOICE_INSTRUCTIONS = (
-    "The owner is talking with you, and your reply is read aloud. Answer in one to three short, "
-    "plain sentences. Don't use lists, tables, code, links or emoji unless asked for them."
+    "The owner is talking with you. Your reply is read aloud and shown on a screen. Keep the "
+    "spoken part to one to three short, conversational sentences, without emoji. Code and tables "
+    "are shown but not read aloud. So when the owner asks for code, a table or a list, always "
+    "write it out in full in Markdown: code in a fenced code block, a table with | signs, a list "
+    "with - signs."
 )
 
 

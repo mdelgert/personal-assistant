@@ -82,7 +82,7 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Allowed two more permissive licenses, Zlib and CC0-1.0, for parts of NumPy | `licenses/policy.toml` | Remove them; `make check` then names what fails |
 | Both environments share one read-only folder of speech models, downloaded on `o1` | `~/.local/share/personal-assistant/speech` | Delete the folder. Voice is then off |
 | The app may use 4 GB of memory instead of 2, for the speech models | `compose.yaml` | Lower `mem_limit` without voice |
-| A spoken reply is told to be one to three short sentences | `VOICE_INSTRUCTIONS` in `backend/src/personal_assistant/replies.py` | Change the text |
+| A spoken reply is told to be one to three short sentences. Code, tables and lists are written in full. Code and tables are shown and not read | `VOICE_INSTRUCTIONS` in `backend/src/personal_assistant/replies.py` | Change the text |
 | Any sound that counts as speech stops the reply, even a cough | `UserTurnProcessor()` in `voice.py` | Use Pipecat's `MinWordsUserTurnStartStrategy` |
 | The page uses Pipecat's own client packages (BSD-2-Clause), without two parts they bring along: the client for Daily's paid service, and a code generator | `frontend/pnpm-workspace.yaml`, `frontend/vite.config.ts` | Remove `overrides` and the alias |
 | Our own code records and plays the sound, because Pipecat's loads scripts in a way the page's security policy blocks | `frontend/src/voice/sound.ts` | Allow `blob:` scripts and use Pipecat's `WavMediaManager` |

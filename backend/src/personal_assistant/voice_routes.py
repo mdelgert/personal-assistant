@@ -316,7 +316,7 @@ def voice_routes(voices: Voices) -> APIRouter:
         # The page may remember a voice that is gone.
         voice = request.voice if request.voice in VOICES else DEFAULT_VOICE
         speech = await voices.speaker()
-        from personal_assistant.voice import aloud
+        from personal_assistant.aloud import aloud
 
         async def sentences() -> AsyncIterator[bytes]:
             for sentence in aloud(request.text):
