@@ -25,8 +25,11 @@ What was set when the repository was created, and what is left.
 | Tag | The commit, and with `-gpu` after it the one for [an NVIDIA GPU](VOICE.md#turn-on-the-gpu). `latest` and `gpu` are the newest ones, for trying the app elsewhere | A hash of its Dockerfile and the dependency files, from `scripts/test-image.sh` |
 | Size | About 0.9 GB | About 5 GB |
 
-- **Deploying:** staging runs the image of the newest commit on `main`. Production gets the very
-  image that staging tested, by its digest. Nothing is built again.
+- **Deploying:** staging runs the image of the newest commit on `main` that has one. Production gets the
+  very image that staging tested, by its digest. Nothing is built again.
+- **Documents only:** a merge that changes nothing but documents publishes no image, and staging stays as it
+  is. To deploy, name the commit that staging runs, which `scripts/status.sh` shows, not the newest one.
+  `scripts/documents.sh` lists what counts as a document.
 - **Testing:** `make check` and the other test targets run in the test image, with the source mounted
   read-only. `scripts/test-image.sh` uses the one on this computer, else pulls it, else builds it.
   It changes only when a tool or dependency does.
