@@ -14,6 +14,9 @@ class Settings:
     """Without one there is no sign-in, and the app serves this computer only."""
     host: str = "127.0.0.1"
     """The address uvicorn listens on. It reads the same variable."""
+    allowed_hosts: frozenset[str] = frozenset()
+    """Names the app may be opened at besides localhost, such as a reverse proxy's. uvicorn itself
+    reads FORWARDED_ALLOW_IPS, the proxies that may say a request came over HTTPS."""
     static_dir: Path | None = None
     lock_file: Path | None = None
     speech_dir: Path | None = None
@@ -28,11 +31,13 @@ class Settings:
         static_dir = env.get("PA_STATIC_DIR")
         lock_file = env.get("PA_LOCK_FILE")
         speech_dir = env.get("PA_SPEECH_DIR")
+        names = (name.strip().lower() for name in env.get("PA_ALLOWED_HOSTS", "").split(","))
         return cls(
             data_dir=Path(env.get("PA_DATA_DIR") or "/data"),
             environment=env.get("PA_ENVIRONMENT") or "development",
             password_hash=env.get("PA_PASSWORD_HASH", ""),
             host=env.get("UVICORN_HOST") or cls.host,
+            allowed_hosts=frozenset(name for name in names if name),
             static_dir=Path(static_dir) if static_dir else None,
             lock_file=Path(lock_file) if lock_file else None,
             speech_dir=Path(speech_dir) if speech_dir else None,

@@ -41,7 +41,8 @@ Only CI on `main` publishes either of them, in `.github/workflows/publish.yml`.
 ## Setting up a computer to run it
 1. Install Docker, Git, Make, `gh` and Ollama, then run `ollama pull qwen3.5:4b`.
 2. Clone the repository. Run `scripts/setup-environment.sh staging`, and the same for `production`.
-   Each prints where its password is. Add `--no-password` for no sign-in.
+   Each prints where its password is. Add `--no-password` for no sign-in, or
+   `--set-password` to choose it. To use it from a phone, see [Remote access](REMOTE_ACCESS.md).
 3. Run `loginctl enable-linger`, so the staging timer runs when nobody is signed in.
 4. Once staging passes, deploy that commit with `scripts/deploy.sh production <commit>`.
 

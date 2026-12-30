@@ -12,7 +12,7 @@ base_project=$project # The script changes $project part-way.
 clean() {
   docker rm -f "$base_project"{,-production}-app-1 >/dev/null 2>&1 || true
   docker volume rm "$base_project"{,-production}_data >/dev/null 2>&1 || true
-  docker image rm -f $PA_TEST_IMAGE:{good,better,crashes,wrong-commit,open,exposed,exposed-too} >/dev/null 2>&1 || true
+  docker image rm -f $PA_TEST_IMAGE:{good,better,crashes,wrong-commit,open,exposed,exposed-too,exposed-local} >/dev/null 2>&1 || true
   rm -rf "$folder"
 }
 trap clean EXIT
@@ -32,6 +32,7 @@ build wrong-commit other
 build open open 'CMD ["python", "-c", "import http.server as h, os\nclass A(h.BaseHTTPRequestHandler):\n  def do_GET(s): s.send_response(200); s.end_headers(); s.wfile.write(b\"{\\\"commit\\\":\\\"open\\\"}\")\nh.HTTPServer((\"127.0.0.1\", 8719), A).serve_forever()"]'
 build exposed exposed 'CMD ["uvicorn", "--factory", "--host", "0.0.0.0", "personal_assistant.api:app"]'
 build exposed-too exposed-too 'CMD ["uvicorn", "--factory", "--host", "0.0.0.0", "personal_assistant.api:app"]'
+build exposed-local exposed-local 'CMD ["uvicorn", "--factory", "--host", "0.0.0.0", "personal_assistant.api:app"]'
 
 expect() { # description, command...
   local what=$1
@@ -88,6 +89,37 @@ expect "the password can be turned on again" scripts/setup-environment.sh test -
 expect "strangers are refused again" visitor_gets 401
 expect "it is the same password" sign_in
 expect "going back to the newer version works" scripts/deploy.sh test better
+
+# From other devices. A name with a proxy on this computer, then one with a proxy elsewhere.
+setup() { scripts/setup-environment.sh test "$@"; }
+choose() { printf '%s\n' "$1" "$2" | setup --set-password; }
+address=$(ip -4 -o addr show scope global | awk '{sub("/.*", "", $4); print $4; exit}')
+through_proxy() { # address password status ; as a proxy sends a browser's request
+  [ "$(curl -s -o /dev/null -D "$folder/headers" -w '%{http_code}' "http://$1:$port/api/sign-in" \
+    -H 'Host: pa.example' -H 'X-Forwarded-Proto: https' -H 'Origin: https://pa.example' \
+    -H 'Content-Type: application/json' -d "{\"password\":\"$2\"}")" = "$3" ]
+}
+reachable() { curl -s -o /dev/null --max-time 2 "http://$address:$port/"; }
+expect "two different passwords change nothing" eval '! choose one two && sign_in'
+expect "a short password can be chosen" choose "a b1" "a b1"
+expect "nothing keeps it as text" eval '! grep -rq "a b1" "$folder/config" "$folder/state"'
+expect "a strange name is refused" eval '! through_proxy localhost "a b1" 204'
+expect "a name can be added" setup --remote pa.example 127.0.0.1
+expect "sign-in works at that name" through_proxy localhost "a b1" 204
+expect "with a cookie for https only" grep -qi '^set-cookie:.*; secure' "$folder/headers"
+expect "no port is open for that" eval '! reachable'
+expect "turning the password off is refused then" eval '! setup --no-password && visitor_gets 401'
+expect "the port can be opened for a proxy elsewhere" setup --remote pa.example 192.0.2.1
+expect "it can be reached" reachable
+expect "only that proxy can vouch for https" through_proxy "$address" "a b1" 403
+expect "an update keeps it open" scripts/deploy.sh test good
+expect "it can still be reached" reachable
+expect "it can be closed again" setup --local
+expect "then it can't be reached" eval '! reachable'
+expect "exposed is still refused" refused exposed-local
+expect "the first password can be chosen again" choose "deploy test password" "deploy test password"
+expect "it works" sign_in
+expect "the newer version is back" scripts/deploy.sh test better
 
 # Production: only what passed above, and only after a rehearsal.
 project=$project-production port=8718

@@ -59,6 +59,10 @@ pull() { # :commit or @digest -> prints the image by digest; fails if it isn't p
 has_gpu() { [[ $environment != test* ]] && grep -q "nvidia\.com/gpu" <<<"$(docker info 2>/dev/null)"; }
 made_for_gpu() { [ "$(docker image inspect -f '{{index .Config.Labels "personal-assistant.gpu"}}' "$1" 2>/dev/null)" = 1 ]; }
 
+# Only the private settings can open the app to other devices. An image or commit can't.
+listen=$(sed -n 's/^UVICORN_HOST=//p' "$env_file" 2>/dev/null | tail -n 1 || true)
+listen=${listen:-127.0.0.1}
+
 compose() { # commit image arguments...
   local commit=$1 image=$2 files=(-f "$work/compose.yaml")
   shift 2
@@ -72,7 +76,7 @@ compose() { # commit image arguments...
     files+=(-f "$work/compose.gpu.yaml")
   fi
   PA_PROJECT=$project PA_IMAGE=$image PA_ENV_FILE=$env_file PA_ENVIRONMENT=$environment \
-    PA_PORT=$port PA_LOCKS=$locks PA_SPEECH=$speech docker compose "${files[@]}" "$@"
+    PA_PORT=$port PA_LISTEN=$listen PA_LOCKS=$locks PA_SPEECH=$speech docker compose "${files[@]}" "$@"
 }
 
 data_command() { # image arguments... ; works on the data while the app is stopped
@@ -100,16 +104,22 @@ verify() { # commit
     [ "$(status_of "$url/api/chats")" = 200 ] || { say "it can't be used without a password"; return 1; }
     say "no password is set, so everyone on this computer is let in"
   fi
-  # Anything but the loopback address must be refused.
-  local address addresses
+  # Anything but the loopback address must be refused, unless the settings open it.
+  local address addresses reached=""
   addresses=$(ip -o addr show scope global | awk '{sub("/.*", "", $4); print $4}')
   [ -n "$addresses" ] || { say "this computer's network addresses can't be read"; return 1; }
   for address in $addresses; do
     if curl -s -o /dev/null --max-time 2 "http://${address/#*:*/[$address]}:$port/"; then
-      say "it can be reached at $address"
-      return 1
+      reached=$address
     fi
   done
+  if [ "$listen" = 127.0.0.1 ]; then
+    [ -z "$reached" ] || { say "it can be reached at $reached"; return 1; }
+  elif [ -n "$reached" ]; then
+    say "other devices can reach it, as its settings ask, if the firewall lets them"
+  else
+    say "its settings open it to other devices, but this version doesn't support that yet"
+  fi
 }
 
 start() { # commit image

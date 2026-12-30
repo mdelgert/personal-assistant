@@ -20,6 +20,7 @@ from fastapi.testclient import TestClient
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
 from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 from starlette.websockets import WebSocketDisconnect
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from personal_assistant.agent import INSTRUCTIONS
 from personal_assistant.api import create_app
@@ -30,7 +31,7 @@ from personal_assistant.voice import VoiceSession
 from personal_assistant.voice_names import DEFAULT_VOICE
 
 from .caller import SOCKET_URL, Caller, call
-from .conftest import BASE_URL
+from .conftest import BASE_URL, PASSWORD
 from .fake_models import FakeModels
 from .fake_speech import FakeSpeech
 from .test_connectors import Notes, server, wait_for_tools, waiting
@@ -211,6 +212,37 @@ def test_another_site_cannot_open_a_conversation(client: TestClient, origin: str
         client.websocket_connect(f"{SOCKET_URL}?id=a", headers=headers),
     ):
         pass
+
+
+@pytest.mark.parametrize(
+    ("sender", "origin", "opens"),
+    [
+        ("192.0.2.3", "https://pa.example", True),
+        ("192.0.2.3", "https://evil.example", False),
+        ("192.0.2.3", "http://pa.example", False),
+        ("192.0.2.99", "https://pa.example", False),
+    ],
+)
+def test_a_conversation_through_an_https_proxy(
+    settings: Settings, speech: FakeSpeech, sender: str, origin: str, opens: bool
+) -> None:
+    app = create_app(replace(settings, allowed_hosts=frozenset({"pa.example"})), speech=speech)
+    behind: Any = ProxyHeadersMiddleware(app, trusted_hosts="192.0.2.3")  # pyright: ignore[reportArgumentType]
+    headers = {"x-forwarded-proto": "https"}
+    with TestClient(
+        behind, base_url="http://pa.example", client=(sender, 1), headers=headers
+    ) as client:
+        signed_in = client.post("/api/sign-in", json={"password": PASSWORD})
+        cookie = signed_in.headers["set-cookie"].split(";")[0]
+        connecting = client.websocket_connect(
+            "ws://pa.example/api/voice?id=a", headers={"origin": origin, "cookie": cookie}
+        )
+        if opens:
+            with connecting as socket:
+                socket.close(1000)
+        else:
+            with pytest.raises(WebSocketDisconnect), connecting:
+                pass
 
 
 def test_a_stranger_cannot_open_a_conversation(client: TestClient) -> None:

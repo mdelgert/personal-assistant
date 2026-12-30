@@ -62,7 +62,9 @@ def auth_routes(auth: Auth, environment: str) -> APIRouter:
     cookie = cookie_name(environment)
 
     @router.post("/sign-in", status_code=204)
-    def sign_in(body: SignIn, response: Response) -> None:  # pyright: ignore[reportUnusedFunction]
+    def sign_in(  # pyright: ignore[reportUnusedFunction]
+        body: SignIn, request: Request, response: Response
+    ) -> None:
         if not auth.configured:
             raise HTTPException(503, "No password has been set on the server")
         try:
@@ -74,7 +76,13 @@ def auth_routes(auth: Auth, environment: str) -> APIRouter:
         if token is None:
             raise HTTPException(401, "Wrong password")
         response.set_cookie(
-            cookie, token, max_age=SESSION_SECONDS, httponly=True, samesite="strict", path="/"
+            cookie,
+            token,
+            max_age=SESSION_SECONDS,
+            httponly=True,
+            samesite="strict",
+            secure=request.url.scheme == "https",
+            path="/",
         )
 
     @router.get("/session", status_code=204)
@@ -102,6 +110,11 @@ def create_app(
         raise SystemExit(
             f"Refusing to start: without PA_PASSWORD_HASH anyone who can reach {settings.host} "
             "could use the app. Set a password, or UVICORN_HOST=127.0.0.1."
+        )
+    if not settings.password_hash and settings.allowed_hosts:
+        raise SystemExit(
+            "Refusing to start: without PA_PASSWORD_HASH anyone who can open a name in "
+            "PA_ALLOWED_HOSTS could use the app. Set a password, or remove PA_ALLOWED_HOSTS."
         )
     database = Database(settings.data_dir / "app.db")
     database.migrate()
@@ -147,7 +160,12 @@ def create_app(
         openapi_url=None,
         lifespan=lifespan,
     )
-    app.add_middleware(SecurityMiddleware, auth=auth, environment=settings.environment)
+    app.add_middleware(
+        SecurityMiddleware,
+        auth=auth,
+        environment=settings.environment,
+        allowed_hosts=settings.allowed_hosts,
+    )
 
     @app.get("/api/health")
     def health() -> Health:  # pyright: ignore[reportUnusedFunction]

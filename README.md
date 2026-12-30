@@ -17,6 +17,7 @@
   <b><a href="docs/WINDOWS.md">Windows</a></b> ·
   <b><a href="docs/MCP.md">MCP tools</a></b> ·
   <b><a href="docs/T3_CODE.md">T3 Code</a></b> ·
+  <b><a href="docs/REMOTE_ACCESS.md">On your phone</a></b> ·
   <b><a href="docs/STACK.md">Built with</a></b> ·
   <b><a href="CHANGELOG.md">What's new</a></b>
 </p>

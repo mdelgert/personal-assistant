@@ -1,8 +1,12 @@
+import subprocess
+import sys
 from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
+from httpx2 import Response
 from starlette.types import Message, Scope
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from personal_assistant.api import create_app
 from personal_assistant.auth import (
@@ -11,6 +15,7 @@ from personal_assistant.auth import (
     WAIT_SECONDS,
     Auth,
     hash_password,
+    verify_password,
 )
 from personal_assistant.auth import TooManyAttempts as Blocked
 from personal_assistant.database import Database
@@ -175,3 +180,90 @@ def test_security_headers(visitor: TestClient) -> None:
     for path in ("/api/health", "/api/session"):
         policy = visitor.get(path).headers["content-security-policy"]
         assert "default-src 'none'" in policy and "unsafe" not in policy
+
+
+PROXY = "192.0.2.3"
+NAME = "pa.example"
+
+
+def through(settings: Settings, sender: str = PROXY, scheme: str = "https") -> TestClient:
+    """A browser at the proxy's name. The proxy passes plain http on, as uvicorn would see it."""
+    app = create_app(replace(settings, allowed_hosts=frozenset({NAME})))
+    return TestClient(
+        ProxyHeadersMiddleware(app, trusted_hosts=PROXY),  # pyright: ignore[reportArgumentType]
+        base_url=f"http://{NAME}",
+        client=(sender, 1234),
+        headers={"x-forwarded-proto": scheme, "x-forwarded-for": "198.51.100.7"},
+    )
+
+
+def test_names_come_from_the_settings() -> None:
+    assert Settings.from_env({}).allowed_hosts == frozenset()
+    names = Settings.from_env({"PA_ALLOWED_HOSTS": "pa.example, 192.168.1.40,,Other.Example"})
+    assert names.allowed_hosts == {"pa.example", "192.168.1.40", "other.example"}
+
+
+def sign_in_from(client: TestClient, origin: str) -> Response:
+    return client.post("/api/sign-in", json={"password": PASSWORD}, headers={"origin": origin})
+
+
+def test_https_through_the_trusted_proxy(settings: Settings) -> None:
+    client = through(settings)
+    response = sign_in_from(client, f"https://{NAME}")
+    assert response.status_code == 204
+    assert "; secure" in response.headers["set-cookie"].lower()
+    # Not the plain page, another site or another port.
+    for origin in (f"http://{NAME}", "https://evil.example", f"https://{NAME}:8443", "null"):
+        assert sign_in_from(client, origin).status_code == 403, origin
+
+
+def test_only_the_trusted_proxy_can_say_it_is_https(settings: Settings) -> None:
+    client = through(settings, sender="192.0.2.99")
+    assert sign_in_from(client, f"https://{NAME}").status_code == 403
+    response = sign_in_from(client, f"http://{NAME}")
+    assert response.status_code == 204
+    assert "secure" not in response.headers["set-cookie"].lower()
+
+
+def test_other_names_are_still_refused_through_the_proxy(settings: Settings) -> None:
+    client = through(settings)
+    for host in ("evil.example", f"{NAME}.evil.example", f"evil.{NAME}", ""):
+        assert client.get("/api/health", headers={"host": host}).status_code == 400, host
+    # X-Forwarded-Host can't bring a name in either.
+    headers = {"host": "evil.example", "x-forwarded-host": NAME}
+    assert client.get("/api/health", headers=headers).status_code == 400
+    for host in (NAME.upper(), f"{NAME}:8711"):
+        assert client.get("/api/health", headers={"host": host}).status_code == 200
+
+
+def test_without_a_password_no_other_name_is_allowed(open_settings: Settings) -> None:
+    with pytest.raises(SystemExit, match="PA_ALLOWED_HOSTS"):
+        create_app(replace(open_settings, allowed_hosts=frozenset({NAME})))
+
+
+@pytest.mark.parametrize("header", ["x-forwarded-for", "x-real-ip", "forwarded"])
+def test_without_a_password_nothing_comes_through_a_proxy(
+    open_settings: Settings, header: str
+) -> None:
+    """A proxy on this computer that calls the app localhost would let everyone in."""
+    client = TestClient(create_app(open_settings), base_url=BASE_URL)
+    assert client.get("/api/chats", headers={header: "198.51.100.7"}).status_code == 403
+
+
+@pytest.mark.parametrize(
+    ("options", "password", "accepted"),
+    [([], "short", False), (["--any-length"], "a b ", True), (["--any-length"], "", False)],
+)
+def test_a_short_password_must_be_asked_for(
+    options: list[str], password: str, accepted: bool
+) -> None:
+    done = subprocess.run(  # noqa: S603
+        [sys.executable, "-m", "personal_assistant.auth", *options],
+        input=f"{password}\n",
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (done.returncode == 0) is accepted
+    if accepted:
+        assert verify_password(password, done.stdout.strip().removeprefix("PA_PASSWORD_HASH="))

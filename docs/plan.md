@@ -183,7 +183,8 @@ speaker    <- page <- web socket <- text to speech <- the reply, sentence by sen
   arrive on one or come from another site.
 - To switch an environment on `o1`, run `scripts/setup-environment.sh <environment> --no-password`, or
   `--password` for the same password again. It restarts the app and undoes the change if that fails.
-- The cookie isn't marked `Secure`, because `localhost` has no HTTPS. Change that with domain names.
+- `--set-password` asks for a password of any length. A short one is Matthew's choice, for a home network.
+- The cookie is marked `Secure` when the page was opened over HTTPS. `localhost` has no HTTPS.
 
 ## Data
 
@@ -284,20 +285,23 @@ Both run on `o1` with the same `compose.yaml` and image. Only the env file, lock
 volume and version differ.
 
 **Networking**
-- Both use Docker's host networking, and the app listens on `127.0.0.1` only. `UVICORN_PORT` sets the
-  port. Other devices can't connect, and `-p` port mapping isn't used.
+- Both use Docker's host networking, and the app listens on `127.0.0.1` only, unless the private settings
+  say otherwise. `UVICORN_PORT` sets the port. `-p` port mapping isn't used.
 - Why not `-p`: on Docker's normal network, `o1`'s firewall blocks the container from reaching Ollama.
   That would need a new firewall rule. Host networking doesn't.
 - Browsers share cookies between ports on `localhost`. Staging and production therefore need
   different cookie names as well as different keys, or signing in to one signs out the other.
-- There is no domain name, HTTPS or proxy. They are a later, optional item: see Can wait.
+- **Other devices** come in through an HTTPS proxy, only if `scripts/setup-environment.sh <environment> --remote`
+  set that up: see [Remote access](REMOTE_ACCESS.md). `PA_ALLOWED_HOSTS` names what the app may be called,
+  `FORWARDED_ALLOW_IPS` the proxy whose word counts for HTTPS, and `UVICORN_HOST` opens the port. All need a
+  password. `deploy.sh` reads the address from the private settings, so an image or commit can't open it.
 
 **Staging updates**
 1. A merge builds one image, tests it and publishes it to GHCR, labelled with its commit.
    It is also `latest`, only for trying the app on another computer. Deployments never use that.
 2. A timer on `o1` checks for a new image every five minutes, so GitHub needs no access to `o1`.
 3. It stops staging, backs up its data, starts the image by digest, and checks the health, commit,
-   sign-in (or, with no password set, that none is needed) and that other devices can't connect.
+   sign-in (or, with no password set, that none is needed) and that other devices can't connect, unless the settings open it.
 4. On failure it restores the previous image and data, records the failure and doesn't retry it.
    `make test-deploy` proves this with broken images.
 
@@ -308,7 +312,8 @@ To set up staging on a computer, run `scripts/setup-environment.sh staging`. The
 
 **Protection**
 - Staging has its own password, keys and connector sign-ins, and never holds production data.
-- Both need sign-in unless Matthew turned the password off, and refuse requests whose Host isn't their own `localhost` address.
+- Both need sign-in unless Matthew turned the password off, and refuse requests
+  whose Host isn't `localhost` or a name in their settings.
 - The container runs without root, the Docker socket or access to the home folder.
 - Staging has its own icon and tab title. Both show their commit in Settings.
 - Host networking lets merged code reach other services on `o1`, so changes to deployment, Compose,
@@ -352,5 +357,4 @@ If another machine is used later, production moves there. It never becomes a thi
 | Before the first production deploy | Which other machine holds the second backup |
 | During M1b | Which model checks risk in Auto |
 | Any time | Which model service, if any. Add it in Settings, with its key |
-| Later, optional | Domain names, with HTTPS and a proxy, to reach the app from other devices. Not part of any milestone |
 | When M1a is working and stable | Whether to allow two parallel coding agents on independent areas, such as backend and frontend. The cost is more merge conflicts and review. Until then: one agent, one open PR |
