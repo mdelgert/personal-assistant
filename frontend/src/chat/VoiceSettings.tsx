@@ -34,11 +34,6 @@ function usePlayer() {
   };
 }
 
-const CHOICES = [
-  ["startWithVoice", "Start new chats with voice"],
-  ["startMuted", "Start with the microphone muted"],
-] as const;
-
 export function VoiceSettings() {
   const [state, setState] = useState<VoiceState>();
   const [chosen, setChosen] = useState(preferences().voice);
@@ -120,17 +115,16 @@ export function VoiceSettings() {
           </Button>
         </div>
       )}
-      {state?.available &&
-        CHOICES.map(([name, label]) => (
-          <div key={name} className="flex items-center justify-between gap-2 py-1 text-[13px]">
-            <label htmlFor={name}>{label}</label>
-            <Switch
-              id={name}
-              defaultChecked={preferences()[name] ?? false}
-              onCheckedChange={(on) => prefer({ [name]: on })}
-            />
-          </div>
-        ))}
+      {state?.available && (
+        <div className="flex items-center justify-between gap-2 py-1 text-[13px]">
+          <label htmlFor="start-with-voice">Start voice chat</label>
+          <Switch
+            id="start-with-voice"
+            defaultChecked={preferences().startWithVoice ?? false}
+            onCheckedChange={(startWithVoice) => prefer({ startWithVoice })}
+          />
+        </div>
+      )}
       <p className="text-muted-foreground text-xs">
         Used from the next voice conversation on. Kept in this browser.
       </p>

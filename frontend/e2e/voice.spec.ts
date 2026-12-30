@@ -189,18 +189,21 @@ test("Esc stops the speaking, and keeps the reply and the conversation", async (
   await expect(panel(page)).toBeHidden();
 });
 
-test("a new chat can start with voice, muted", async ({ page }) => {
+test("a new chat can start with voice, listening", async ({ page }) => {
   await page.addInitScript(fakeMicrophone);
+  // Saved by an earlier version, which had a separate switch for this.
+  await page.addInitScript(() =>
+    localStorage.setItem("personal-assistant", JSON.stringify({ startMuted: true })),
+  );
   await open(page);
   await send(page, "Hello");
   await expect(reply(page)).toContainText("Hello");
   await account(page, "Settings");
-  await page.getByRole("switch", { name: "Start new chats with voice" }).click();
-  await page.getByRole("switch", { name: "Start with the microphone muted" }).click();
+  await page.getByRole("switch", { name: "Start voice chat" }).click();
   await page.keyboard.press("Escape");
   await expect(panel(page)).toBeHidden();
   await page.keyboard.press("Alt+Shift+KeyO");
-  await expect(panel(page)).toContainText("Muted");
+  await expect(panel(page)).toContainText("Listening");
 });
 
 test("it says why voice can't be used", async ({ page }) => {
