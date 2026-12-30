@@ -46,6 +46,9 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Read aloud uses only voices installed on the computer, because Chrome's other voices send the text to Google. With no such voice the button is off | `frontend/src/chat/speech.ts` | Drop the `localService` filter |
 | The attach button is off until M2 and the microphone until M5 | `frontend/src/chat/Composer.tsx` | They come with those milestones |
 | Did not sign in to staging or production to check the page: agents may not read the password files. The same commit was checked in a throwaway copy with real Ollama | `AGENTS.md`, `.claude/settings.json` | Sign in and look |
+| Labelled #37 to #41 (the parts of M1b) `ready`, from the overnight go-ahead | Issues #37 to #41 | Remove the label |
+| A trusted server's hints set each tool's first setting, once. A tool it adds or changes later is Unreviewed, even from a trusted server | `backend/src/personal_assistant/tools.py` | Change `learn` |
+| A tool that says it makes changes, but not whether they are destructive, counts as destructive, as the MCP specification says. It starts as Always ask | `backend/src/personal_assistant/tools.py` | Change `first_setting` |
 
 ## Restore normal rules after the MVP
 
