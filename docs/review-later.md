@@ -53,6 +53,8 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | An approval expires after an hour | `backend/src/personal_assistant/approvals.py` | Change `APPROVAL_SECONDS` |
 | The app starts a new session with the server for each call and checks the tool's definition first. It is slower by up to half a second for a local server, and a changed tool can't slip through | `backend/src/personal_assistant/connectors.py` | Keep one session per reply |
 | Named `mcp` and `fastmcp-slim` as direct dependencies. Pydantic AI already installed them | `backend/pyproject.toml` | Remove the lines |
+| The mode menu shows Auto but can't choose it, and the server has no setting for it either | `frontend/src/chat/ModeSelector.tsx`, `backend/src/personal_assistant/connectors.py` | Add the setting when the checker passes (#41) |
+| Sending a message while a tool call waits for an answer drops that call. Nothing runs | Pydantic AI's behaviour, tested in `backend/tests/test_connectors.py` | Turn off Send while a call waits |
 
 ## Restore normal rules after the MVP
 

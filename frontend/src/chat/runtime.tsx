@@ -9,7 +9,7 @@ import {
   useRemoteThreadListRuntime,
 } from "@assistant-ui/react";
 import { AssistantChatTransport, useChatRuntime } from "@assistant-ui/react-ai-sdk";
-import type { UIMessage } from "ai";
+import { lastAssistantMessageIsCompleteWithApprovalResponses, type UIMessage } from "ai";
 import { createAssistantStream } from "assistant-stream";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import { ApiError, api, checkedFetch, read } from "../api";
@@ -123,6 +123,8 @@ function useThread() {
   return useChatRuntime({
     transport,
     adapters,
+    // Every waiting tool call has its answer, so the reply can go on.
+    sendAutomaticallyWhen: lastAssistantMessageIsCompleteWithApprovalResponses,
     // An edited message keeps its id, which tells the server to replace it and what followed.
     toCreateMessage: (message) =>
       ({

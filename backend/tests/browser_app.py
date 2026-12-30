@@ -3,11 +3,19 @@
 import asyncio
 import json
 from collections.abc import AsyncIterator
+from uuid import uuid4
 
 from fastapi import FastAPI
-from pydantic_ai.messages import ModelMessage, ModelRequest, ModelResponse, TextPart, UserPromptPart
+from pydantic_ai.messages import (
+    ModelMessage,
+    ModelRequest,
+    ModelResponse,
+    TextPart,
+    ToolReturnPart,
+    UserPromptPart,
+)
 from pydantic_ai.models import Model
-from pydantic_ai.models.function import AgentInfo, FunctionModel
+from pydantic_ai.models.function import AgentInfo, DeltaToolCall, DeltaToolCalls, FunctionModel
 
 from personal_assistant.api import create_app
 from personal_assistant.settings import Settings
@@ -32,7 +40,7 @@ print("hello")
 failed: set[str] = set()
 
 
-async def answer(messages: list[ModelMessage], _: AgentInfo) -> AsyncIterator[str]:
+async def answer(messages: list[ModelMessage], _: AgentInfo) -> AsyncIterator[str | DeltaToolCalls]:
     questions = [
         str(part.content)
         for message in messages
@@ -41,6 +49,17 @@ async def answer(messages: list[ModelMessage], _: AgentInfo) -> AsyncIterator[st
         if isinstance(part, UserPromptPart)
     ]
     question = questions[-1]
+    newest = messages[-1].parts
+    results = [part.content for part in newest if isinstance(part, ToolReturnPart)]
+    # A question sent instead of an answer comes with a note that the waiting call didn't run.
+    if results and not any(isinstance(part, UserPromptPart) for part in newest):
+        yield f"The tool said: {results[0]}"
+        return
+    if question.startswith("Use "):
+        # For example: Use delete_note {"name": "garage"}
+        name, arguments = question.removeprefix("Use ").split(" ", 1)
+        yield {0: DeltaToolCall(f"notes_{name}", arguments, tool_call_id=str(uuid4()))}
+        return
     if question.startswith("Fail once") and question not in failed:
         failed.add(question)
         raise RuntimeError("the model is down")

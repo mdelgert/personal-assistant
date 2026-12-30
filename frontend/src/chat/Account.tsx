@@ -1,13 +1,15 @@
 import { Menu } from "@base-ui/react/menu";
-import { ChevronUpIcon, InfoIcon, LogOutIcon } from "lucide-react";
+import { ChevronUpIcon, InfoIcon, LogOutIcon, WrenchIcon } from "lucide-react";
 import { useState } from "react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { About } from "../About";
 import { menuContentClass, menuItemClass } from "./styles";
+import { ToolSettings } from "./ToolSettings";
 
 export function Account({ onSignOut }: { onSignOut: () => void }) {
   const [about, setAbout] = useState(false);
+  const [tools, setTools] = useState(false);
   return (
     <div className="border-foreground/10 -mx-3 mt-3 -mb-3 shrink-0 border-t p-3">
       <Menu.Root>
@@ -32,6 +34,10 @@ export function Account({ onSignOut }: { onSignOut: () => void }) {
             sideOffset={6}
           >
             <Menu.Popup className={cn(menuContentClass, "min-w-44")}>
+              <Menu.Item className={menuItemClass} onClick={() => setTools(true)}>
+                <WrenchIcon className="size-3.5" />
+                Tools
+              </Menu.Item>
               <Menu.Item className={menuItemClass} onClick={() => setAbout(true)}>
                 <InfoIcon className="size-3.5" />
                 About
@@ -44,6 +50,12 @@ export function Account({ onSignOut }: { onSignOut: () => void }) {
           </Menu.Positioner>
         </Menu.Portal>
       </Menu.Root>
+      <Dialog open={tools} onOpenChange={setTools}>
+        <DialogContent className="sm:max-w-xl">
+          <DialogTitle>Tools</DialogTitle>
+          <ToolSettings />
+        </DialogContent>
+      </Dialog>
       <Dialog open={about} onOpenChange={setAbout}>
         <DialogContent>
           <DialogTitle>About</DialogTitle>
