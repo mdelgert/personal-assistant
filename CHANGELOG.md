@@ -11,6 +11,7 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
 - **MCP connectors** is the new name of the Tools screen. Each server has its own box, can be turned off or
   deleted, built-in ones too, and has one setting for all its tools or for a group.
 - **Voice chats** have a call bar with a live waveform, a timer, settings, mute and hang up.
+- **Read aloud** uses the app's own voice, the one chosen in Settings. It no longer needs a voice in the browser.
 - **Voice controls:** Stop speaking and Esc, a keyboard shortcut, one switch to start chats with
   voice, and a lost connection comes back by itself.
 - **Model services:** add OpenAI, Anthropic, OpenRouter, another Ollama or a similar service in

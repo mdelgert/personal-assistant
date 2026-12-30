@@ -18,7 +18,7 @@ import { conversation } from "../voice/conversation";
 import { imageAttachments, partsOf } from "./images";
 import { onProgress } from "./progress";
 import { onQuestion } from "./questions";
-import { localSpeech } from "./speech";
+import { speech } from "./speech";
 
 const TITLE_LENGTH = 60;
 export const path = (id: string) => `chats/${encodeURIComponent(id)}`;
@@ -125,7 +125,7 @@ function adaptersFor(chatId: () => string | undefined) {
       }
     },
   };
-  return { history, feedback, suggestion, speech: localSpeech, attachments: imageAttachments };
+  return { history, feedback, suggestion, speech, attachments: imageAttachments };
 }
 
 function useThread() {

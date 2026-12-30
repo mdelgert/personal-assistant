@@ -122,6 +122,11 @@ export type Question = {
 
 export type Rating = "positive" | "negative";
 
+export type ReadAloud = {
+  text: string;
+  voice?: string;
+};
+
 export type ServerInfo = {
   name: string;
   url: string | null;

@@ -43,7 +43,7 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | Allowed the font license OFL-1.1 for the demo's two fonts, Public Sans and JetBrains Mono. The app serves them itself | `licenses/policy.toml` | Use system fonts and remove the lines |
 | Opening the app starts a new thread, as the demo does, instead of the latest chat | `frontend/src/chat/runtime.tsx` | Choose the newest chat in `ChatRuntime` |
 | Left out of the demo's page: slash commands, memory, quoting, the reason box after a thumbs down, switching between old versions of a reply, and coloured code | `frontend/src/chat/` | Open an issue for any that are wanted |
-| Read aloud uses only voices installed on the computer, because Chrome's other voices send the text to Google. With no such voice the button is off | `frontend/src/chat/speech.ts` | Drop the `localService` filter |
+| Read aloud uses the app's own voice. Without speech models it uses only voices installed on the computer, because Chrome's other voices send the text to Google | `frontend/src/chat/speech.ts` | Drop the `localService` filter |
 | Did not sign in to staging or production to check the page: agents may not read the password files. The same commit was checked in a throwaway copy with real Ollama | `AGENTS.md`, `.claude/settings.json` | Sign in and look |
 | Labelled #37 to #41 (the parts of M1b) `ready`, from the overnight go-ahead | Issues #37 to #41 | Remove the label |
 | A trusted server's hints set each tool's first setting, once. A tool it adds or changes later is Unreviewed, even from a trusted server | `backend/src/personal_assistant/tools.py` | Change `learn` |

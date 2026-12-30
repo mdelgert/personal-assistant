@@ -11,7 +11,7 @@ set of permissions and one saved chat, and nothing said aloud can answer an appr
 
 import logging
 import re
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -78,6 +78,27 @@ class Ears(SegmentedSTTService):
             yield TranscriptionFrame(text, "owner", time_now_iso8601())
 
 
+def first_sentence(text: str, done: bool) -> str:
+    """Empty if the first sentence may still go on. Once the text is done, it is all of the rest."""
+    length = match_endofsentence(text)
+    # The next letter shows that the sentence is over: "3." may become "3.5".
+    if length >= len(text.rstrip()):
+        length = 0
+    if line := re.match(r"\s*[^\n]+\n", text):
+        length = min(length or len(text), line.end())
+    if not length and done:
+        length = len(text)
+    return text[:length]
+
+
+def aloud(text: str) -> Iterator[str]:
+    """What to say for a finished text, a sentence at a time."""
+    while sentence := first_sentence(text, done=True):
+        text = text[len(sentence) :]
+        if words := spoken(sentence):
+            yield words
+
+
 @dataclass
 class Sentence:
     start: int
@@ -100,18 +121,10 @@ class Speaking:
     def next_sentence(self, done: bool) -> str:
         """Takes the next whole sentence from the text, or all of the rest if it is done."""
         start = self.sentences[-1].end if self.sentences else 0
-        rest = self.text[start:]
-        length = match_endofsentence(rest)
-        # The next letter shows that the sentence is over: "3." may become "3.5".
-        if length >= len(rest.rstrip()):
-            length = 0
-        if line := re.match(r"\s*[^\n]+\n", rest):
-            length = min(length or len(rest), line.end())
-        if not length and done:
-            length = len(rest)
-        if length:
-            self.sentences.append(Sentence(start, start + length))
-        return rest[:length]
+        sentence = first_sentence(self.text[start:], done)
+        if sentence:
+            self.sentences.append(Sentence(start, start + len(sentence)))
+        return sentence
 
     def heard(self) -> int:
         """How much of the text has been said aloud, in whole words."""
