@@ -8,10 +8,11 @@ folder=$(mktemp -d)
 export PA_CONFIG_DIR=$folder/config PA_STATE_DIR=$folder/state PA_TEST_IMAGE=personal-assistant-deploy-test
 # shellcheck source=scripts/environment.sh
 source scripts/environment.sh test
+base_project=$project # The script changes $project part-way.
 clean() {
-  docker rm -f "$project"{,-production}-app-1 >/dev/null 2>&1 || true
-  docker volume rm "${project}_data" "$project-production_data" >/dev/null 2>&1 || true
-  docker image rm -f $PA_TEST_IMAGE:{good,better,crashes,wrong-commit,open} >/dev/null 2>&1 || true
+  docker rm -f "$base_project"{,-production}-app-1 >/dev/null 2>&1 || true
+  docker volume rm "$base_project"{,-production}_data >/dev/null 2>&1 || true
+  docker image rm -f $PA_TEST_IMAGE:{good,better,crashes,wrong-commit,open,exposed} >/dev/null 2>&1 || true
   rm -rf "$folder"
 }
 trap clean EXIT
@@ -29,6 +30,7 @@ build better better
 build crashes crashes "CMD $damage; exit 1"
 build wrong-commit other
 build open open 'CMD ["python", "-c", "import http.server as h, os\nclass A(h.BaseHTTPRequestHandler):\n  def do_GET(s): s.send_response(200); s.end_headers(); s.wfile.write(b\"{\\\"commit\\\":\\\"open\\\"}\")\nh.HTTPServer((\"127.0.0.1\", 8719), A).serve_forever()"]'
+build exposed exposed 'CMD ["uvicorn", "--factory", "--host", "0.0.0.0", "personal_assistant.api:app"]'
 
 expect() { # description, command...
   local what=$1
@@ -52,7 +54,7 @@ expect "the first version starts" scripts/deploy.sh test good
 expect "sign-in works" sign_in
 expect "a new version replaces it" scripts/deploy.sh test better
 expect "the data is still there" still_signed_in
-for bad in crashes wrong-commit open; do
+for bad in crashes wrong-commit open exposed; do
   expect "$bad is refused" refused "$bad"
   expect "the previous version is back" runs better
   expect "so is its data" still_signed_in

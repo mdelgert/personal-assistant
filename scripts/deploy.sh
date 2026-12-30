@@ -80,8 +80,10 @@ verify() { # commit
   [ "$(status_of "$url/api/sign-in" -H 'Content-Type: application/json' \
     -d '{"password":"not the password"}')" = 401 ] || { say "sign-in doesn't work"; return 1; }
   # Anything but the loopback address must be refused.
-  local address
-  for address in $(hostname -I); do
+  local address addresses
+  addresses=$(ip -o addr show scope global | awk '{sub("/.*", "", $4); print $4}')
+  [ -n "$addresses" ] || { say "this computer's network addresses can't be read"; return 1; }
+  for address in $addresses; do
     if curl -s -o /dev/null --max-time 2 "http://${address/#*:*/[$address]}:$port/"; then
       say "it can be reached at $address"
       return 1
