@@ -13,6 +13,8 @@ class Settings:
     password_hash: str = ""
     static_dir: Path | None = None
     commit: str = "unknown"
+    model: str = "qwen3.5:4b"
+    ollama_url: str = "http://127.0.0.1:11434/v1"
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] = os.environ) -> Settings:
@@ -23,4 +25,6 @@ class Settings:
             password_hash=env.get("PA_PASSWORD_HASH", ""),
             static_dir=Path(static_dir) if static_dir else None,
             commit=env.get("PA_COMMIT") or "unknown",
+            model=env.get("PA_MODEL") or cls.model,
+            ollama_url=env.get("PA_OLLAMA_URL") or cls.ollama_url,
         )

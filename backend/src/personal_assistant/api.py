@@ -1,15 +1,20 @@
 """HTTP routes. Sign-in is enforced in security.py, not route by route."""
 
+from collections.abc import AsyncGenerator
+from contextlib import asynccontextmanager
 from typing import Annotated
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, StringConstraints
+from pydantic_ai.models import Model
 
 from personal_assistant import __version__
+from personal_assistant.agent import create_agent, ollama_model
 from personal_assistant.auth import SESSION_SECONDS, WAIT_SECONDS, Auth, TooManyAttempts
 from personal_assistant.chats import chat_routes, open_store
 from personal_assistant.database import Database
+from personal_assistant.replies import Replies, reply_routes
 from personal_assistant.security import SecurityMiddleware, cookie_name, session_token
 from personal_assistant.settings import Settings
 
@@ -57,12 +62,28 @@ def auth_routes(auth: Auth, environment: str) -> APIRouter:
     return router
 
 
-def create_app(settings: Settings) -> FastAPI:
+def create_app(settings: Settings, model: Model | None = None) -> FastAPI:
+    """Tests pass a fake model. Otherwise the settings choose one."""
     database = Database(settings.data_dir / "app.db")
     database.migrate()
     auth = Auth(database, settings.password_hash)
+    store = open_store(settings.data_dir)
+    model = model or ollama_model(settings.model, settings.ollama_url)
+    replies = Replies(store, create_agent(model))
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
+        yield
+        await replies.stop()
+
     # Built-in API docs load scripts from a public CDN, so they stay off.
-    app = FastAPI(title="personal-assistant", docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(
+        title="personal-assistant",
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        lifespan=lifespan,
+    )
     app.add_middleware(SecurityMiddleware, auth=auth, environment=settings.environment)
 
     @app.get("/api/health")
@@ -70,7 +91,8 @@ def create_app(settings: Settings) -> FastAPI:
         return Health(status="ok", commit=settings.commit, version=__version__)
 
     app.include_router(auth_routes(auth, settings.environment))
-    app.include_router(chat_routes(open_store(settings.data_dir)))
+    app.include_router(chat_routes(store))
+    app.include_router(reply_routes(replies))
     if settings.static_dir:
         app.mount("/", StaticFiles(directory=settings.static_dir, html=True))
     return app

@@ -52,6 +52,7 @@ ENV PATH=/app/.venv/bin:$PATH \
 USER 10001
 # Run with host networking, not -p: see Networking in docs/plan.md. The app listens on
 # the computer's loopback address only. Staging sets UVICORN_PORT=8711.
-CMD ["uvicorn", "--factory", "personal_assistant.api:app"]
+# Stopping cuts off open replies after 3 seconds, which leaves time to save them.
+CMD ["uvicorn", "--factory", "--timeout-graceful-shutdown", "3", "personal_assistant.api:app"]
 HEALTHCHECK --interval=30s --start-period=30s --start-interval=1s --timeout=5s \
     CMD ["python", "-c", "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.environ[\"UVICORN_PORT\"]}/api/health', timeout=4)"]
