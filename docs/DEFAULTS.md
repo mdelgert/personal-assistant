@@ -90,7 +90,7 @@ default would stop later improvements from arriving.
 | What a tool may do | Reading, on a server you trust: Always allow. Saving: Needs approval. Deleting: Always ask. New tools ask until you have looked at them | [`tools.py:67`](../backend/src/personal_assistant/tools.py#L67) | Settings, MCP connectors. The lock file `tools.json` wins | SQLite, and the lock file |
 | An approval expires | 1 hour | [`approvals.py:11`](../backend/src/personal_assistant/approvals.py#L11) | Code only | Code |
 | A tool may take | 2 minutes, and 4 to answer its question | [`connectors.py:45`](../backend/src/personal_assistant/connectors.py#L45) | Code only | Code |
-| Built-in servers | The clock. Outside production also the notes test server | [`api.py:134`](../backend/src/personal_assistant/api.py#L134) | Settings, MCP connectors | SQLite, `built_in_servers` |
+| Built-in servers | The clock. Outside production also the notes test server | [`api.py:135`](../backend/src/personal_assistant/api.py#L135) | Settings, MCP connectors | SQLite, `built_in_servers` |
 
 ### Computer and deployment
 
