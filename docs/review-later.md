@@ -114,6 +114,7 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | The API docs use Swagger UI, copied from `swagger-ui-dist` into the image. Its helper package `@scarf/scarf` reports installs to its makers, so its script stays blocked | `frontend/vite.config.ts`, `frontend/pnpm-workspace.yaml` | Revert the PR for #79 |
 | The voice shortcut is Alt+Shift+V, like the app's others, because browsers use Ctrl+Shift+V to paste. Starting new chats with voice is off until the owner turns it on, and never happens when the page loads | `frontend/src/chat/shortcuts.ts`, `Voice.tsx` | Change the key there |
 | A lost voice connection is tried again five times in 16 seconds. A conversation that ended after ten silent minutes, or was replaced by one elsewhere, isn't | `connectAgain` in `frontend/src/voice/conversation.ts` | Call `end` instead |
+| A server's access token is encrypted like the model services' keys, and only sent to https or to this computer. A server that is turned off keeps the settings of its tools, but forgets approvals that wait | `backend/src/personal_assistant/servers.py`, `secret_box.py` | Remove the server in Settings |
 
 ## Restore normal rules after the MVP
 

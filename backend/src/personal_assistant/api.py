@@ -28,6 +28,7 @@ from personal_assistant.provider_routes import provider_routes
 from personal_assistant.providers import SavedProviders
 from personal_assistant.questions import question_routes
 from personal_assistant.replies import Replies, reply_routes
+from personal_assistant.secret_box import SecretBox
 from personal_assistant.security import (
     SecurityMiddleware,
     cookie_name,
@@ -108,9 +109,10 @@ def create_app(
     database.migrate()
     auth = Auth(database, settings.password_hash)
     preferences = Preferences(database)
+    box = SecretBox(settings.data_dir)
     every_model = AllModels(
         models or OllamaModels(settings.model, settings.ollama_url, transport),
-        SavedProviders(database, settings.data_dir),
+        SavedProviders(database, box),
         preferences,
         transport,
     )
@@ -120,7 +122,7 @@ def create_app(
         # The test server isn't useful for real work.
         servers = [] if settings.environment == "production" else [notes(settings.data_dir)]
     connectors = Connectors(servers, Tools(database), approvals, LockFile(settings.lock_file))
-    saved = SavedServers(database, SignIns(settings.data_dir))
+    saved = SavedServers(database, SignIns(settings.data_dir), box)
     for server in saved.all():
         connectors.add(server)
     replies = Replies(chats, create_agent(), every_model, connectors, preferences)

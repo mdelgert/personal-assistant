@@ -1,16 +1,13 @@
 """Model services besides the Ollama on this computer, added by the owner in Settings."""
 
 import json
-from base64 import urlsafe_b64encode
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any, Literal
 from urllib.parse import urlsplit
 
 import httpx2
-from cryptography.fernet import Fernet, InvalidToken
 from pydantic_ai.exceptions import ModelAPIError, ModelHTTPError
 from pydantic_ai.messages import ModelMessage, ModelResponse
 from pydantic_ai.models import Model, ModelRequestParameters, StreamedResponse
@@ -28,7 +25,7 @@ from pydantic_ai.tools import RunContext
 
 from personal_assistant.agent import ollama_model
 from personal_assistant.database import Database
-from personal_assistant.server_sign_in import key_in
+from personal_assistant.secret_box import SecretBox
 
 type Kind = Literal["openai", "anthropic", "openrouter", "ollama", "compatible"]
 
@@ -76,30 +73,20 @@ def is_safe(url: str) -> bool:
 
 
 class SavedProviders:
-    """The keys are encrypted with a key that is in no database, so it is in no backup."""
-
-    def __init__(self, database: Database, data_dir: Path) -> None:
+    def __init__(self, database: Database, box: SecretBox) -> None:
         self.database = database
-        secret = bytes.fromhex(key_in(data_dir / "provider-keys.key"))
-        self.box = Fernet(urlsafe_b64encode(secret))
+        self.box = box
 
     def all(self) -> list[Provider]:
         with self.database.connect() as connection:
             rows = connection.execute("SELECT * FROM providers ORDER BY name").fetchall()
         return [
-            Provider(name, kind, url, self.opened(key), tuple(json.loads(models)))
+            Provider(name, kind, url, self.box.open(key), tuple(json.loads(models)))
             for name, kind, url, key, models in rows
         ]
 
-    def opened(self, key: str) -> str:
-        try:
-            return self.box.decrypt(key).decode() if key else ""
-        except InvalidToken:
-            # The database came from a backup, which never has the keys. The service will refuse.
-            return ""
-
     def add(self, provider: Provider) -> None:
-        key = self.box.encrypt(provider.key.encode()).decode() if provider.key else ""
+        key = self.box.close(provider.key)
         row = (provider.name, provider.kind, provider.url, key, json.dumps(provider.models))
         with self.database.connect() as connection:
             connection.execute("INSERT INTO providers VALUES (?, ?, ?, ?, ?)", row)

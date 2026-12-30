@@ -91,6 +91,7 @@ export type NewServer = {
   name: string;
   url: string;
   trusted?: boolean;
+  token?: string;
 };
 
 export type ProviderInfo = {
@@ -117,10 +118,11 @@ export type ServerInfo = {
   name: string;
   url: string | null;
   trusted: boolean;
+  has_token: boolean;
   state: ServerState;
 };
 
-export type ServerState = "ready" | "failing" | "sign_in";
+export type ServerState = "ready" | "failing" | "sign_in" | "off";
 
 export type Setting = "always_allow" | "needs_approval" | "always_ask" | "blocked";
 
@@ -138,6 +140,10 @@ export type SignInAnswer = {
 
 export type Suggestions = {
   suggestions: Array<string>;
+};
+
+export type Switched = {
+  on: boolean;
 };
 
 export type ToolChoice = {

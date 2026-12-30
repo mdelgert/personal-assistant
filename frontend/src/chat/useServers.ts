@@ -45,6 +45,7 @@ export function useServers(changed: () => Promise<void>) {
           .then(({ url }: SignInAddress) => location.assign(url)),
       ),
     check: (name: string) => change(api(path(name, "/check"), {})),
+    turn: (name: string, on: boolean) => change(api(path(name, "/switch"), { on }, "PUT")),
     remove: (name: string) => change(api(path(name), undefined, "DELETE")),
   };
 }
