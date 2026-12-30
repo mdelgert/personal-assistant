@@ -26,8 +26,6 @@ You need an amd64 computer with:
 
 - **Docker.** Docker Desktop also needs Settings, Resources, Network, "Enable host networking".
 - **[Ollama](https://ollama.com/)**, running, with the default model: `ollama pull qwen3.5:4b`
-- **Access to the image.** While the package is private, sign in once with
-  `docker login ghcr.io -u <GitHub user>` and a classic token that has only `read:packages`.
 
 ```sh
 docker run -d --name personal-assistant --pull always --network host -v personal-assistant-data:/data ghcr.io/mdelgert/personal-assistant:latest
