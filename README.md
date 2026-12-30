@@ -11,7 +11,7 @@ A personal assistant for one owner: a FastAPI and
 You need Docker, Git and Make. Everything else is in the test container.
 
 ```sh
-make dev     # throwaway run at http://127.0.0.1:5173
+make dev     # throwaway run at http://localhost:5173, password "development"
 make check   # lint, types, tests and build
 make help    # everything else
 ```
