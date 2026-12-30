@@ -1,6 +1,5 @@
 import { useState } from "react";
-
-type Health = { version: string; commit: string };
+import type { Health } from "./api-types";
 
 export function About() {
   const [health, setHealth] = useState<Health>();

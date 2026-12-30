@@ -7,6 +7,7 @@ from pathlib import Path
 # Addresses that appear as text in library code and are never loaded.
 TEXT_ONLY = {
     "backend.assistant-api.com",  # assistant-ui's paid cloud, contacted only if configured
+    "github.com",  # links in react-markdown's error messages
     "json-schema.org",
     "react.dev",
     "www.assistant-ui.com",

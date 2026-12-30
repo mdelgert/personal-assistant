@@ -13,6 +13,7 @@ step() { # name, directory, command...
 step pins . python scripts/check_pins.py
 step uv-lock backend uv lock --check --offline
 step licenses . python scripts/licenses.py check
+step api-types . python scripts/api_types.py check
 step secrets . gitleaks dir . --no-banner --redact
 step py-format backend ruff format --check . ../scripts
 step py-lint backend ruff check . ../scripts
