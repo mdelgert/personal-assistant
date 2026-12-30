@@ -55,6 +55,17 @@ test("the API docs need sign-in, and contact no other site", async ({ page, base
   expect(problems).toEqual([]);
 });
 
+test("the page can be installed as an app", async ({ page, request }) => {
+  await page.goto("/");
+  // This reads the manifest as the browser does, so the security policy must allow it.
+  const browser = await page.context().newCDPSession(page);
+  const { url, errors } = await browser.send("Page.getAppManifest");
+  expect(errors).toEqual([]);
+  const { icons } = await (await request.get(url)).json();
+  for (const { src } of icons)
+    expect((await request.get(src)).headers()["content-type"]).toBe("image/png");
+});
+
 test("sign-in lasts through a reload and ends at sign-out", async ({ page }) => {
   await page.goto("/");
   await page.getByLabel("Password").fill("not the password");
