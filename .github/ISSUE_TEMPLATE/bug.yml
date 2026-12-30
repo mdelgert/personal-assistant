@@ -7,7 +7,7 @@ body:
       value: This repository is public. Leave out chats, secrets and personal data.
   - type: textarea
     id: what
-    attributes: { label: What happened, and what should happen }
+    attributes: { label: "What happened, and what should happen" }
     validations: { required: true }
   - type: textarea
     id: steps

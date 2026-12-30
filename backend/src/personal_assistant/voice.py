@@ -222,7 +222,8 @@ class Mouth(TTSService):
         # Sentences are made into sound one at a time and in order.
         waiting = next(each for each in speaking.sentences if each.seconds is None)
         waiting.seconds = len(sound) / 2 / self.speech.says_at
-        yield TTSAudioRawFrame(sound, self.speech.says_at, 1, context_id=context_id)
+        if sound:
+            yield TTSAudioRawFrame(sound, self.speech.says_at, 1, context_id=context_id)
 
 
 class Played(FrameProcessor):

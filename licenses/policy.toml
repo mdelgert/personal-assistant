@@ -14,6 +14,7 @@ allowed = [
 "3-Clause BSD License" = "BSD-3-Clause"
 "Apache 2.0" = "Apache-2.0"
 "Apache Software License" = "Apache-2.0"
+"GNU General Public License v3 or later (GPLv3+)" = "GPL-3.0-or-later"
 "MIT License" = "MIT"
 "Python Software Foundation License" = "PSF-2.0"
 "The Unlicense (Unlicense)" = "Unlicense"
@@ -28,16 +29,27 @@ allowed = [
 
 # Packages whose own metadata is vague. Someone read the license file.
 [reviewed]
+"docopt" = "MIT"
+"espeakng-loader" = "MIT AND GPL-3.0-or-later" # its repository says MIT; inside is eSpeak NG 1.52.0
+"kokoro-onnx" = "MIT"
 "nodeenv" = "BSD-3-Clause"
+"num2words" = "LGPL-2.1-or-later"
+"soundfile" = "BSD-3-Clause AND LGPL-2.1-or-later" # inside is libsndfile 1.2.2, with LAME and mpg123
 
 # Shipped packages that leave their license text out of the download.
 [texts]
 "@ai-sdk/provider-utils" = "Apache-2.0.txt"
 "@pipecat-ai/client-js" = "pipecat-client.txt"
+"espeakng-loader" = "espeakng-loader.txt"
 "fastmcp-slim" = "Apache-2.0.txt"
 "loguru" = "loguru.txt"
 "sentencex" = "sentencex.txt"
 "use-composed-ref" = "use-composed-ref.txt"
+
+# Texts for programs inside a package that its own license file doesn't cover.
+[inside]
+"espeakng-loader" = ["../LICENSE"]
+"soundfile" = ["LGPL-2.1.txt", "lame.txt", "flac.txt", "ogg.txt", "vorbis.txt", "opus.txt"]
 
 # Asked every week by .github/workflows/watch.yml: does the publisher still name this license?
 [watch.github]

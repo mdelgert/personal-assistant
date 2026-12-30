@@ -125,6 +125,8 @@ def notices(bundle: list[dict[str, str]], policy: Policy) -> str:
             text = (POLICY_DIR / policy["texts"][name]).read_text().strip()
         if not text:
             missing.append(name)
+        for inside in policy["inside"].get(name, []):
+            text += f"\n\n{'-' * 80}\n{(POLICY_DIR / inside).read_text().strip()}"
         parts.append(f"{'=' * 80}\n{name} {version}\nLicense: {license_}\n\n{text}\n")
     if missing:
         raise SystemExit(f"No license text for: {', '.join(missing)}. See licenses/policy.toml")

@@ -22,7 +22,7 @@ from .test_connectors import wait_for_tools
 
 
 def main() -> None:
-    speech = LocalSpeech(Path("/speech"))
+    speech = LocalSpeech(Path("/speech"), os.environ.get("PA_LISTENER") or "parakeet")
     folder = tempfile.mkdtemp()
     model = os.environ.get("PA_MODEL") or Settings.model
     settings = Settings(Path(folder), password_hash=hash_password(PASSWORD), model=model)

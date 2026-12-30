@@ -62,8 +62,8 @@ when its feature is built.
   up the picture.
 
 - Pipecat logs what is said. `pipecat_setup.py` turns its log off, and must be imported first.
-- Supertonic 2, the version before, left words out of about a third of sentences. Check a new voice model
-  by turning its speech back into text.
+- Supertonic 2 left words out of about a third of sentences. Check a new voice model by turning its
+  speech back into text.
 
 ## Tool permissions
 
@@ -150,8 +150,13 @@ speaker    <- page <- web socket <- text to speech <- the reply, sentence by sen
 - **Talking over a reply** stops the sound and the model, and cuts the saved reply to what was heard.
   The app works that out from how much sound it has sent, to the nearest word.
 - **Speech runs on the processor**, so it doesn't compete with Ollama for the graphics card: Parakeet
-  TDT 0.6B v3 listens and Supertonic 3 speaks. They need about 1.5 GB of memory after the first
-  conversation starts.
+  TDT 0.6B v3 listens and Kokoro speaks. They need about 2 GB of memory after the first conversation
+  starts.
+- **Whisper can listen instead:** download it with the script below, then set `PA_LISTENER`, for example
+  to `whisper-small`. On `o1` a sentence took Parakeet 0.1 s, Whisper small 0.6 s and Whisper
+  large-v3-turbo 1.9 s, with about as few mistakes each.
+- **Whisper runs in ONNX Runtime**, not through Pipecat's `whisper` extra. That one brings CTranslate2,
+  which holds Intel's and NVIDIA's own libraries, and mixing those with GPL code is an open question.
 - **The models are files** in `~/.local/share/personal-assistant/speech`, not in the image or the
   repository. `scripts/get-speech-models.sh` downloads and checks them. Without them voice is off.
 - **Tests** play recorded speech into the real pipeline, with no browser and then from the page. `scripts/try-voice.sh` does the

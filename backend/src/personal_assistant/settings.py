@@ -19,6 +19,8 @@ class Settings:
     static_dir: Path | None = None
     lock_file: Path | None = None
     speech_dir: Path | None = None
+    listener: str = "parakeet"
+    """Or a Whisper model that scripts/get-speech-models.sh downloaded, such as whisper-small."""
     commit: str = "unknown"
     model: str = "qwen3.5:4b"
     ollama_url: str = "http://127.0.0.1:11434/v1"
@@ -38,6 +40,7 @@ class Settings:
             static_dir=Path(static_dir) if static_dir else None,
             lock_file=Path(lock_file) if lock_file else None,
             speech_dir=Path(speech_dir) if speech_dir else None,
+            listener=env.get("PA_LISTENER") or cls.listener,
             commit=env.get("PA_COMMIT") or "unknown",
             model=env.get("PA_MODEL") or cls.model,
             ollama_url=env.get("PA_OLLAMA_URL") or cls.ollama_url,

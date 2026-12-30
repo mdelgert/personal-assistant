@@ -26,6 +26,7 @@ COPY LICENSE ./
 FROM app AS licenses
 COPY --from=syft /syft /usr/local/bin/syft
 COPY scripts/licenses.py /build/scripts/
+COPY LICENSE /build/
 COPY licenses /build/licenses
 COPY --from=web /tmp/dist/licenses.json /build/
 RUN SYFT_CHECK_FOR_APP_UPDATE=false syft scan dir:/ --source-name personal-assistant \
