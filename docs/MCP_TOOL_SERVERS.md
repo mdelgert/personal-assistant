@@ -12,7 +12,73 @@ work is in [MCP tools](MCP.md). Facts, stars and dates were checked on 2026-12-3
   something open between calls, such as a browser page, loses it.
 - **Few tools and short answers**, for small local models.
 
-## Start here: web search
+## Demo kit
+
+Four small servers to try the **MCP connectors** screen with. They run only when you start them, listen on
+this computer only, and are no part of the app. From a copy of this repository:
+
+```sh
+docker compose -f compose.mcp-demo.yaml up -d --build --wait   # start
+docker compose -f compose.mcp-demo.yaml down                   # stop; add -v to also reset the files and the memory
+```
+
+The first start builds them, which takes a minute or less. After a restart of the computer, start them again.
+
+Under **Account**, **Settings**, **MCP connectors**, **Add a server**, add each one you want. Leave the access
+token empty and the trust box off:
+
+| Name | Address | What it is | Tools |
+|---|---|---|---|
+| `search` | `http://127.0.0.1:8932/mcp` | [DuckDuckGo search](https://github.com/nickclyde/duckduckgo-mcp-server), which also reads web pages | 3 |
+| `files` | `http://127.0.0.1:8933/mcp` | [Files](https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem) in a demo folder inside its container, with a shopping list, a trip and a budget. It can't see your own files | 18 |
+| `time` | `http://127.0.0.1:8934/mcp` | [Time](https://github.com/modelcontextprotocol/servers/tree/main/src/time) in other places | 3 |
+| `memory` | `http://127.0.0.1:8935/mcp` | [Memory](https://github.com/modelcontextprotocol/servers/tree/main/src/memory): facts it keeps between chats | 9 |
+
+### What to say or type
+
+Every call waits for you: you hear "I need your approval for that. Please answer on the screen." Press **Allow
+once**. One request can take several calls, so expect to press it more than once, mostly for `files`.
+
+| Server | Say | Calls | You should hear |
+|---|---|---|---|
+| `search` | "Search the web for the Omarchy Linux distribution and tell me what it is." | `search` | A Linux distribution by DHH, based on Arch |
+| `search` | "Read omarchy.org and tell me in one sentence what it is." | `fetch_content` | One sentence about Omarchy |
+| `files` | "Find the folder you are allowed to use, and tell me which files are in it." | `list_allowed_directories`, `list_directory` | budget.csv, shopping.txt and trip.md |
+| `files` | "Find the file about my trip, and tell me when we leave." | 3 or 4 calls. One may fail first, on a folder it guessed | Friday at 3 PM |
+| `files` | "Create a file called ideas.txt that says learn to juggle." | `write_file` | That it was created |
+| `files` | "Delete the file ideas.txt." | `delete_file`. Then the server asks a question of its own on the screen: tick **confirm** and press **Answer** | That it was deleted. If you decline, that it wasn't |
+| `time` | "Get the current time in Tokyo." | `get_current_time` | The time in Tokyo |
+| `time` | "If it is 3 PM in Denver, what time is it in London?" | `convert_time` | 10 PM. For a few weeks in spring and autumn, 9 PM |
+| `memory` | "Remember that my car is a blue Volvo." | `create_entities` | That it was saved |
+| `memory` | In a new chat: "Read everything in your memory, and tell me what car I have." | `read_graph` | A blue Volvo |
+| `memory` | "Delete my car from your memory." | `search_nodes`, `delete_entities` | That it was deleted |
+
+Also worth trying: press **Deny**, turn a server off with its switch, and set a server's read-only tools to
+**Always allow** so that only changes ask. Keep `fetch_content` asking.
+
+### What was tested
+
+On 2026-12-30, with the app's own connection code and `qwen3.5:4b`: these requests worked each time, 2 to 4
+times each, though the trip question sometimes tried a wrong folder first. One of five Tokyo answers gave a wrong date before correcting itself. A looser "What files are in my demo folder?" went
+round in circles, so the wording matters. One request for each server also worked with all four on, 33 tools
+in all. The server's question before deleting was answered by a test program. The app's screens, approvals
+and voice were not tested.
+
+### How it is made
+
+- [`compose.mcp-demo.yaml`](../compose.mcp-demo.yaml) and [`mcp-demo.Dockerfile`](../docker/mcp-demo.Dockerfile).
+  Images are pinned by digest and servers by version. What those need in turn is fixed by a date.
+- The servers run as a normal user, on a read-only system, without capabilities or new privileges.
+- `files`, `time` and `memory` only speak stdio. [mcp-proxy](https://github.com/sparfenyuk/mcp-proxy) (MIT, 2.9k
+  stars) gives them a web address. It refuses requests meant for another host name, and passes on a
+  server's questions. We didn't compare it with [supergateway](https://github.com/supercorp-ai/supergateway).
+- There is no separate fetch server, because `search` reads pages already. Two tools for the same job
+  confuse a small model.
+
+## Only web search
+
+The demo kit's `search` server by itself, without a copy of this repository. Don't run both: they use the
+same port.
 
 [duckduckgo-mcp-server](https://github.com/nickclyde/duckduckgo-mcp-server) (MIT, 1.6k stars, v0.8.0 of
 2026-12-23) has three tools: `search`, `fetch_content` and `expand_link`. It needs no account or key, and no
@@ -53,7 +119,7 @@ A call waits on the screen. You hear "I need your approval for that. Please answ
 |---|---|---|
 | "Search the web for the Omarchy Linux distribution and tell me what it is." | `search` waits, then runs | A Linux distribution by DHH, based on Arch |
 | "Read omarchy.org and tell me in one sentence what it is." | `fetch_content` waits, then runs | One sentence about Omarchy |
-| "Search the web for the latest stable Python version." | `search`, and perhaps `fetch_content` | A version number |
+| "Search the web for the latest stable Python version." | `search`, and perhaps `fetch_content` | A version number. The small model sometimes takes an old one from the results |
 | Any of these, then press **Deny** | The call is denied | An answer without the search |
 
 If the first searches go well, set `search` to **Always allow** and keep `fetch_content` on **Needs approval**:
