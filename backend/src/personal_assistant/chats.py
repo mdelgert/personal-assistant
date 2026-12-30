@@ -16,6 +16,7 @@ from pydantic_ai.messages import (
     ModelMessage,
     ModelRequest,
     ModelResponse,
+    ToolReturnPart,
     UserPromptPart,
 )
 from pydantic_ai.ui.vercel_ai import VercelAIAdapter
@@ -51,14 +52,14 @@ def open_store(data_dir: Path) -> ConversationStore:
 
 
 def has_images(messages: list[ModelMessage]) -> bool:
+    """Pictures the owner attached, or a tool returned."""
+    parts = [part for m in messages if isinstance(m, ModelRequest) for part in m.parts]
     return any(
         isinstance(item, BinaryContent)
-        for message in messages
-        if isinstance(message, ModelRequest)
-        for part in message.parts
+        for part in parts
         if isinstance(part, UserPromptPart) and not isinstance(part.content, str)
         for item in part.content
-    )
+    ) or any(isinstance(part, ToolReturnPart) and part.files for part in parts)
 
 
 def text_of(prompt: UserPromptPart) -> str:

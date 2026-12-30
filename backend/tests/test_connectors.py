@@ -62,10 +62,15 @@ def server(tmp_path: Path) -> Notes:
     return Notes(tmp_path / "notes.json")
 
 
+def obedient_app(settings: Settings, server: Notes, blind: str = "") -> FastAPI:
+    model = FunctionModel(stream_function=obedient)
+    models = FakeModels({"first": model, "second": model}, blind=blind)
+    return create_app(settings, models, [Server("notes", server.trusted, server.connect)])
+
+
 @pytest.fixture
 def app(settings: Settings, server: Notes) -> FastAPI:
-    models = FakeModels({"first": FunctionModel(stream_function=obedient)})
-    return create_app(settings, models, [Server("notes", server.trusted, server.connect)])
+    return obedient_app(settings, server)
 
 
 def tools(client: TestClient) -> dict[str, dict[str, Any]]:
@@ -128,6 +133,8 @@ def test_first_settings_follow_the_hints(client: TestClient) -> None:
         "save_note": ("needs_approval", True),
         "delete_note": ("always_ask", True),
         "tidy_notes": ("needs_approval", False),
+        "draw_notes": ("always_allow", True),
+        "count_notes": ("always_allow", True),
     }
 
 
@@ -310,7 +317,7 @@ def test_the_built_in_server_runs_as_its_own_process(settings: Settings) -> None
     models = FakeModels({"first": FunctionModel(stream_function=obedient)})
     with client_for(create_app(settings, models)) as client:
         wait_for_tools(client)
-        assert len(tools(client)) == 5
+        assert len(tools(client)) == 7
         ask(client, SAVE)
         answer(client, approved=True)
         assert "new" in json.loads((settings.data_dir / "test-notes.json").read_text())

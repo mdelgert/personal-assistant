@@ -2,7 +2,8 @@
 
 import asyncio
 import json
-from collections.abc import AsyncIterator, Sequence
+from collections.abc import AsyncIterator
+from typing import Any, cast
 from uuid import uuid4
 
 from fastapi import FastAPI
@@ -13,7 +14,6 @@ from pydantic_ai.messages import (
     ModelResponse,
     TextPart,
     ToolReturnPart,
-    UserContent,
     UserPromptPart,
 )
 from pydantic_ai.models import Model
@@ -42,8 +42,8 @@ print("hello")
 failed: set[str] = set()
 
 
-def text_of(content: str | Sequence[UserContent]) -> str:
-    items = [content] if isinstance(content, str) else content
+def text_of(content: Any) -> str:
+    items = cast(list[Any], content if isinstance(content, list) else [content])
     return " ".join(
         f"({item.media_type})" if isinstance(item, BinaryContent) else str(item) for item in items
     )
@@ -62,7 +62,7 @@ async def answer(messages: list[ModelMessage], _: AgentInfo) -> AsyncIterator[st
     results = [part.content for part in newest if isinstance(part, ToolReturnPart)]
     # A question sent instead of an answer comes with a note that the waiting call didn't run.
     if results and not any(isinstance(part, UserPromptPart) for part in newest):
-        yield f"The tool said: {results[0]}"
+        yield f"The tool said: {text_of(results[0])}"
         return
     if question.startswith("Use "):
         # For example: Use delete_note {"name": "garage"}, or Use web:delete_note {...}

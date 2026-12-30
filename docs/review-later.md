@@ -67,6 +67,8 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | A new server isn't trusted unless the box is ticked, and then every one of its tools asks. Removing a server also forgets its tools' settings | `backend/src/personal_assistant/servers.py`, `connectors.py` | Add it again |
 | The key that encrypts sign-ins to MCP servers is a file beside them in the data volume, `server-sign-ins.key`. It is in no database or backup, but someone who copies the whole volume has both. After a restore on another computer, sign in again | `backend/src/personal_assistant/server_sign_in.py` | Mount the key from outside the volume |
 | Only services that let apps register themselves work for sign-in. Others, such as GitHub, need a client ID or an access token, which the page can't take yet | `backend/src/personal_assistant/servers.py` | Open an issue |
+| The page shows pictures that tools return, up to 20 MB for a whole answer. A tool's sound, files and embedded pages are replaced by a line saying they can't be shown | `backend/src/personal_assistant/results.py` | Add the kind to `item` |
+| A tool's progress is shown while it runs and isn't saved | `backend/src/personal_assistant/replies.py` | Drop `show` in `toolsets` |
 
 ## Restore normal rules after the MVP
 

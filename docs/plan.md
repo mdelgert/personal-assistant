@@ -49,7 +49,8 @@ when its feature is built.
 
 - The default limit of 50 model requests covers a whole conversation. Raise it.
 - A reply is lost if the connection drops part-way, unless the app saves it.
-- If an MCP result holds both an image and structured data, the structured data is dropped.
+- Pydantic AI drops the structured data of an MCP result that also holds an image, so `results.py`
+  reads the results instead.
 - A server that asks a question mid-call fails if both sides negotiate the newest protocol.
   Legacy mode works.
 - The Harness's own permission modes ran a tool with no hints without asking. Don't use them.

@@ -7,14 +7,17 @@ import sys
 from collections.abc import Callable, Iterable
 from contextlib import suppress
 from dataclasses import dataclass
+from functools import partial
 from pathlib import Path
 from typing import Any
 
+from anyio.to_thread import run_sync
 from fastmcp.client.transports import ClientTransport, StdioTransport, StreamableHttpTransport
 from mcp.client.oauth import AuthorizationRequiredError, UserAuth
+from mcp.shared.exceptions import MCPError
 from mcp.types import Tool as McpTool
 from pydantic_ai import RunContext, ToolDefinition
-from pydantic_ai.exceptions import ApprovalRequired, ModelRetry, ToolFailed
+from pydantic_ai.exceptions import ApprovalRequired, ToolFailed
 from pydantic_ai.mcp import MCPToolset
 from pydantic_ai.toolsets import AbstractToolset
 from pydantic_ai.toolsets.abstract import ToolsetTool
@@ -22,6 +25,7 @@ from pydantic_ai.toolsets.external import TOOL_SCHEMA_VALIDATOR
 
 from personal_assistant.approvals import Approvals, Call
 from personal_assistant.permissions import Decision, LockFile, Mode, decide
+from personal_assistant.results import content_of, error_of
 from personal_assistant.server_sign_in import sign_in_needed
 from personal_assistant.tools import Definition, Hints, Tools
 
@@ -29,8 +33,17 @@ REFRESH_SECONDS = 600
 RETRY_SECONDS = 30
 CONNECT_SECONDS = 20
 CALL_SECONDS = 120
+LARGEST_ANSWER = 20 * 1024 * 1024
+"""In bytes. The library's own limit is 1 MiB, which a picture passes easily."""
 
 log = logging.getLogger(__name__)
+
+type ShowProgress = Callable[[str, float, float | None, str | None], None]
+"""Given the call, how far it is, out of how much, and what the server says about it."""
+
+
+def show_nothing(call_id: str, done: float, total: float | None, message: str | None) -> None:
+    pass
 
 
 @dataclass(frozen=True)
@@ -76,7 +89,7 @@ def notes(folder: Path) -> Server:
 
 def web(name: str, url: str, auth: UserAuth, *, trusted: bool) -> Server:
     def connect() -> ClientTransport:
-        return StreamableHttpTransport(url, auth=auth)
+        return StreamableHttpTransport(url, auth=auth, max_sse_event_size=LARGEST_ANSWER)
 
     return Server(name, trusted, connect, url, auth)
 
@@ -170,17 +183,27 @@ class Connectors:
                 again = [server for name, server in self.servers.items() if name in self.failing]
                 await asyncio.gather(*map(self.check, again))
 
-    def toolsets(self) -> list[AbstractToolset[None]]:
+    def toolsets(
+        self, *, sees_images: bool = True, show: ShowProgress = show_nothing
+    ) -> list[AbstractToolset[None]]:
         """For one reply. A server that hasn't answered yet has no tools."""
-        return [GuardedTools(self, s) for s in self.servers.values() if s.name in self.offered]
+        return [
+            GuardedTools(self, server, sees_images, show)
+            for server in self.servers.values()
+            if server.name in self.offered
+        ]
 
 
 class GuardedTools(AbstractToolset[None]):
     """One server's tools. Every call is decided here, just before it would run."""
 
-    def __init__(self, connectors: Connectors, server: Server) -> None:
+    def __init__(
+        self, connectors: Connectors, server: Server, sees_images: bool, show: ShowProgress
+    ) -> None:
         self.connectors = connectors
         self.server = server
+        self.sees_images = sees_images
+        self.show = show
         self.tools = {server.model_name(d.name): d for d in connectors.offered[server.name]}
         # Auto isn't available until its checker passes the evals, so nothing can choose it yet.
         self.mode: Mode = "manual"
@@ -217,9 +240,21 @@ class GuardedTools(AbstractToolset[None]):
                     raise ToolFailed("This tool no longer exists, so nothing was done.")
                 self.permit(offered[wanted], tool_args, ctx)
                 reached = True
-                return await session.direct_call_tool(wanted, tool_args)
-        except ApprovalRequired, ToolFailed, ModelRetry:
+
+                async def report(progress: float, total: float | None, message: str | None) -> None:
+                    self.show(ctx.tool_call_id or "", progress, total, message)
+
+                result = await session.client.call_tool(
+                    wanted, tool_args, progress_handler=report, raise_on_error=False
+                )
+                if result.is_error:
+                    raise ToolFailed(error_of(result))
+                return await run_sync(partial(content_of, result, sees_images=self.sees_images))
+        except ApprovalRequired, ToolFailed:
             raise
+        except MCPError as error:
+            # The server understood the call and refused it.
+            raise ToolFailed(str(error)) from None
         except Exception as error:
             log.warning("%s/%s failed: %s", self.server.name, wanted, type(error).__name__)
             if self.connectors.failed(self.server, error):
