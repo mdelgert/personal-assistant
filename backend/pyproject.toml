@@ -9,7 +9,6 @@ dependencies = [
     "fastmcp-slim[client]==4.2.11",
     "httpx2==2.18.1",
     "mcp==2.4.1",
-    "pillow==13.0.0",
     "pydantic-ai-harness==1.0.0",
     "pydantic-ai-slim[mcp,openai,ui]==2.84.0",
     "uvicorn==0.58.0",

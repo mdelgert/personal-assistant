@@ -57,7 +57,8 @@ when its feature is built.
 - `PYDANTIC_AI_NO_VERSION_CHECK=1` stops a daily update check. Both images set it.
 - The Harness store keeps images of 64 KiB or more apart, and they stay when their chat is deleted.
   The app keeps every image inside its chat instead, so both go together.
-- A photo can hold where it was taken. The server draws every attached image again, which drops that.
+- A photo can hold where it was taken. The server keeps only the parts of an attached file that make
+  up the picture.
 
 ## Tool permissions
 

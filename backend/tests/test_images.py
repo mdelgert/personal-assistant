@@ -1,71 +1,106 @@
 import base64
+import random
 import sqlite3
+import struct
+import zlib
 from collections.abc import AsyncIterator
-from io import BytesIO
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from PIL import Image
 from pydantic_ai.messages import BinaryContent, ModelMessage, ModelRequest, UserPromptPart
 from pydantic_ai.models.function import AgentInfo, FunctionModel
 
 from personal_assistant import images
 from personal_assistant.api import create_app
-from personal_assistant.images import BadImage, clean
+from personal_assistant.images import PNG_START, BadImage, clean
 from personal_assistant.settings import Settings
 from personal_assistant.suggestions import excerpt
 
 from .conftest import BASE_URL, PASSWORD
 from .fake_models import FakeModels
 
-GPS = 0x8825
-ORIENTATION = 0x0112
+# 24 by 16 pixels, in several scans.
+JPEG = base64.b64decode(
+    "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA0JCgsKCA0LCgsODg0PEyAVExISEyccHhcgLikxMC4pLSwzOko+MzZG"
+    "NywtQFdBRkxOUlNSMj5aYVpQYEpRUk//2wBDAQ4ODhMREyYVFSZPNS01T09PT09PT09PT09PT09PT09PT09PT09P"
+    "T09PT09PT09PT09PT09PT09PT09PT09PT0//wgARCAAQABgDASIAAhEBAxEB/8QAFgABAQEAAAAAAAAAAAAAAAAA"
+    "AAMF/8QAFQEBAQAAAAAAAAAAAAAAAAAAAAT/2gAMAwEAAhADEAAAActBZfdAf//EABUQAQEAAAAAAAAAAAAAAAAA"
+    "AAAR/9oACAEBAAEFAqqqqv/EABURAQEAAAAAAAAAAAAAAAAAAAAU/9oACAEDAQE/AbVr/8QAFREBAQAAAAAAAAAA"
+    "AAAAAAAAABT/2gAIAQIBAT8BgQP/xAAUEAEAAAAAAAAAAAAAAAAAAAAg/9oACAEBAAY/Al//xAAUEAEAAAAAAAAA"
+    "AAAAAAAAAAAg/9oACAEBAAE/IV//AP/aAAwDAQACAAMAAAAQxx//xAAVEQEBAAAAAAAAAAAAAAAAAAAAcf/aAAgB"
+    "AwEBPxClP//EABURAQEAAAAAAAAAAAAAAAAAAABx/9oACAECAQE/EIQ//8QAFhABAQEAAAAAAAAAAAAAAAAAcQAg"
+    "/9oACAEBAAE/EFKWB//Z"
+)
+SECRET = b"secret place"
 
 
-def picture(kind: str = "PNG", size: tuple[int, int] = (40, 20), **options: Any) -> bytes:
-    out = BytesIO()
-    Image.effect_noise(size, 100).convert("RGB").save(out, kind, **options)
-    return out.getvalue()
+def chunk(kind: bytes, body: bytes) -> bytes:
+    return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
 
 
-def opened(data: bytes) -> Image.Image:
-    return Image.open(BytesIO(data))
+def picture(size: tuple[int, int] = (40, 20), extra: bytes = b"") -> bytes:
+    """A PNG of noise, which doesn't compress."""
+    width, height = size
+    rows = b"".join(b"\0" + random.randbytes(width * 3) for _ in range(height))  # noqa: S311
+    header = chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0))
+    return PNG_START + header + extra + chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
 
 
-def test_a_photo_loses_its_location_but_stays_upright() -> None:
-    exif = Image.Exif()
-    exif[ORIENTATION] = 6
-    exif.get_ifd(GPS)[2] = (40.0, 46.0, 13.0)
-    photo = picture("JPEG", exif=exif, comment=b"secret comment")
-    assert opened(photo).getexif().get_ifd(GPS)
-    cleaned, media_type = clean(photo)
+def segment(marker: int, body: bytes) -> bytes:
+    return struct.pack(">BBH", 0xFF, marker, len(body) + 2) + body
+
+
+def photo(extra: bytes = b"") -> bytes:
+    return JPEG[:2] + extra + JPEG[2:]
+
+
+def test_a_png_keeps_only_the_picture() -> None:
+    random.seed(1)
+    plain = picture()
+    random.seed(1)
+    marked = picture(extra=chunk(b"tEXt", SECRET) + chunk(b"eXIf", SECRET))
+    assert SECRET in marked
+    assert clean(marked + SECRET) == (plain, "image/png")
+
+
+def test_a_photo_keeps_only_the_picture() -> None:
+    plain, media_type = clean(photo())
     assert media_type == "image/jpeg"
-    result = opened(cleaned)
-    assert result.size == (20, 40)
-    assert not result.getexif()
-    assert b"secret" in photo and b"secret" not in cleaned
+    assert JPEG.count(b"\xff\xda") == plain.count(b"\xff\xda") > 1
+    marks = [segment(marker, SECRET) for marker in (0xE0, 0xE1, 0xED, 0xFE)]
+    marked = photo(b"".join(marks) + b"\xff")
+    assert SECRET in marked
+    assert clean(marked + SECRET) == (plain, "image/jpeg")
+    # A second pass changes nothing.
+    assert clean(plain)[0] == plain
 
 
-@pytest.mark.parametrize("kind", ["PNG", "WEBP", "GIF"])
-def test_other_kinds_become_png(kind: str) -> None:
-    cleaned, media_type = clean(picture(kind))
-    assert media_type == "image/png"
-    assert opened(cleaned).size == (40, 20)
-
-
-def test_large_pictures_shrink() -> None:
-    cleaned, _ = clean(picture(size=(4096, 1024)))
-    assert opened(cleaned).size == (2048, 512)
+@pytest.mark.parametrize("whole", [picture(), JPEG], ids=["png", "jpeg"])
+def test_a_file_cut_short_anywhere_is_refused(whole: bytes) -> None:
+    for length in range(8, len(whole), 7):
+        with pytest.raises(BadImage, match="damaged"):
+            clean(whole[:length])
 
 
 def test_what_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
-    for data in (b"", b"<svg xmlns='http://www.w3.org/2000/svg'/>", picture()[:60], picture("BMP")):
+    for data in (b"", b"<svg xmlns='http://www.w3.org/2000/svg'/>", b"GIF89a", b"BM"):
         with pytest.raises(BadImage, match="Only PNG"):
             clean(data)
+    for data in (
+        PNG_START + chunk(b"IEND", b""),
+        picture().replace(b"IDAT", b"IDAX"),
+        JPEG[:2] + b"\xff\xd9",
+        JPEG[:2] + b"no segment",
+    ):
+        with pytest.raises(BadImage, match="damaged"):
+            clean(data)
+    huge = PNG_START + chunk(b"IHDR", struct.pack(">IIBBBBB", 60_000, 60_000, 8, 2, 0, 0, 0))
+    with pytest.raises(BadImage, match="too many pixels"):
+        clean(huge)
     monkeypatch.setattr(images, "MOST_PIXELS", 100)
     with pytest.raises(BadImage, match="too many pixels"):
-        clean(picture())
+        clean(JPEG)
     monkeypatch.setattr(images, "LARGEST_FILE", 10)
     with pytest.raises(BadImage, match="at most"):
         clean(picture())
@@ -110,12 +145,10 @@ def saved_files(client: TestClient, chat: str) -> list[dict[str, Any]]:
 
 
 def test_the_model_sees_a_clean_picture_and_it_is_saved(client: TestClient) -> None:
-    sent = file_part(picture("JPEG", comment=b"secret comment"), "image/jpeg")
+    sent = file_part(photo(segment(0xE1, SECRET)), "image/jpeg")
     assert "I see 1" in ask(client, "a", sent).text
     [kept] = saved_files(client, "a")
-    data = base64.b64decode(kept["url"].partition(",")[2])
-    assert opened(data).size == (40, 20)
-    assert b"secret" not in data
+    assert base64.b64decode(kept["url"].partition(",")[2]) == clean(JPEG)[0]
 
 
 def test_deleting_a_chat_deletes_its_pictures(client: TestClient, settings: Settings) -> None:
