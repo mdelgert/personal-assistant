@@ -55,7 +55,7 @@ DEMO_STARTERS = [
         {"files"},
         Starter(
             label="Read my trip file",
-            prompt="Find the file about my trip, and tell me when we leave.",
+            prompt="Read the file trip.md, and tell me when we leave.",
         ),
     ),
     ({"time"}, Starter(label="Time in Tokyo", prompt="Get the current time in Tokyo.")),
