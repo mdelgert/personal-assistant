@@ -69,6 +69,8 @@ for (const [width, height] of [
           await expect(section.getByRole("listitem").first()).toBeVisible();
           expect(await section.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBe(0);
           await expect.poll(() => misses(dialog)).toEqual([]);
+          await section.getByRole("button", { name: "Add server" }).tap();
+          await expect.poll(() => misses(dialog)).toEqual([]);
           // Wide enough to read what is typed.
           const address = await section.getByLabel("Address").boundingBox();
           expect(address?.width).toBeGreaterThan(200);
