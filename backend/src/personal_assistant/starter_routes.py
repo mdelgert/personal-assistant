@@ -95,6 +95,29 @@ DEMO_STARTERS = [
             "and tell me the sum.",
         ),
     ),
+    (
+        {"sqlite"},
+        Starter(
+            label="My chats and models",
+            prompt="Look in the SQLite database: how many chats do I have, and which models "
+            "did they use?",
+        ),
+    ),
+    (
+        {"sqlite"},
+        Starter(
+            label="Tools on Always allow",
+            prompt="Look in the SQLite database: which tools are set to Always allow?",
+        ),
+    ),
+    (
+        {"postgres"},
+        Starter(
+            label="Chats in PostgreSQL",
+            prompt="Look in the PostgreSQL database: how many chats do I have, and which models "
+            "did they use?",
+        ),
+    ),
 ]
 
 

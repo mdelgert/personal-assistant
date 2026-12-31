@@ -3,18 +3,22 @@
 #   scripts/deploy.sh staging               the newest merged commit that has an image; a timer runs this
 #   scripts/deploy.sh production <commit>   only when Matthew asks, and only what passed on staging
 #   scripts/deploy.sh <environment> restart  the same version, after its private settings changed
+#   scripts/deploy.sh staging migrate-db --to <postgresql or sqlite> [--force]
+#       copies everything to the other database and uses that one. It asks for the address, or takes it
+#       instead of the word postgresql. The old database stays as it is: see docs/EXTERNAL_DATABASE.md
 # If the new version fails its checks, the previous image and data come back (only the image
 # with DATABASE_URL), and staging doesn't try that commit again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-[[ ${1:-}:$# = staging:1 || ${1:-}:$# = *production:2 || ${1:-}:$# = test:2 || ${2:-}:$# = restart:2 ]] || { sed -n '2,7s/^# //p' "$0" >&2; exit 2; }
+[[ ${1:-}:$# = staging:1 || ${1:-}:$# = *production:2 || ${1:-}:$# = test:2 || ${2:-}:$# = restart:2 \
+  || "${*:2:2}:$#" = "migrate-db --to:4" || "${*:2:2}:$#:${5:-}" = "migrate-db --to:5:--force" ]] || { sed -n '2,10s/^# //p' "$0" >&2; exit 2; }
 # shellcheck source=scripts/environment.sh
 source scripts/environment.sh "$1"
 # shellcheck source=scripts/documents.sh
 source scripts/documents.sh
 mkdir -p "$state"
 exec 9>"$state/lock"
-if [ "${2:-}" = restart ]; then
+if [[ ${2:-} = restart || ${2:-} = migrate-db ]]; then
   flock -w 300 9 || { echo "Another $environment update is still running." >&2; exit 1; }
 else
   flock -n 9 || { echo "Another $environment update is running."; exit 0; }
@@ -80,7 +84,10 @@ listen=$(sed -n 's/^UVICORN_HOST=//p' "$env_file" 2>/dev/null | tail -n 1 || tru
 listen=${listen:-127.0.0.1}
 
 # Set if the data is in the database in DATABASE_URL. The address holds a password, so it isn't kept.
-external=$(sed -n 's/^DATABASE_URL=//p' "$env_file" 2>/dev/null | tail -n 1 | sed 's/..*/yes/' || true)
+read_external() {
+  external=$(sed -n 's/^DATABASE_URL=//p' "$env_file" 2>/dev/null | tail -n 1 | sed 's/..*/yes/' || true)
+}
+read_external
 if [ -n "$external" ]; then
   # Production needs a backup and a rehearsal, and neither can be made of that database yet.
   [ -z "$tried_on" ] || fail "it can't use DATABASE_URL yet: see docs/EXTERNAL_DATABASE.md. Nothing was changed"
@@ -271,6 +278,58 @@ if [ "${2:-}" = restart ]; then
   # Compose replaces the container only if its settings changed.
   start "$(current_commit)" "$(current_image)" || fail "it failed its checks with these settings"
   say "runs with its current settings"
+  exit
+fi
+
+migrate_db() { # postgresql, an address, or sqlite ; --force or nothing
+  local to=$1 force=${2:-} commit image before
+  commit=$(current_commit) image=$(current_image)
+  [ -z "$tried_on" ] || fail "it stays on SQLite for now: see docs/EXTERNAL_DATABASE.md. Nothing was changed"
+  [ -n "$image" ] || fail "nothing runs here yet"
+  docker run --rm --network none "$image" python -c 'import personal_assistant.move_data' 2>/dev/null \
+    || fail "the version that runs can't do this yet. Nothing was changed"
+  export PA_MOVE_TO=""
+  if [ "$to" = sqlite ]; then
+    [ -n "$external" ] || fail "its data is in SQLite already"
+  else
+    [ -z "$external" ] || fail "its data is in PostgreSQL already"
+    # Typed, so it isn't kept in the shell's history. It has the password in it.
+    if [ "$to" = postgresql ]; then IFS= read -rs -p "Address, postgresql://...: " to && echo >&2; fi
+    [[ $to =~ ^postgres(ql)?://[^[:space:]]+$ ]] || fail "that isn't an address like postgresql://... Nothing was changed"
+    PA_MOVE_TO=$to
+    to=postgresql
+  fi
+  mkdir -p "$database"
+  compose "$commit" "$image" stop >/dev/null 2>&1
+  # The names of the settings only, so no address shows up in a list of processes.
+  if ! docker run --rm --network host --read-only --tmpfs /tmp --cap-drop ALL --env-file "$env_file" -e PA_MOVE_TO \
+    -v "$volume:/data" -v "$database:/database:ro" "$image" python -m personal_assistant.move_data "$to" ${force:+"$force"}; then
+    start "$commit" "$image" || fail "the copy failed, and so did starting again with the database from before"
+    fail "still uses the database from before"
+  fi
+  before=$(mktemp "$env_file.XXXXXX")
+  cp -p "$env_file" "$before"
+  if [ "$to" = sqlite ]; then
+    # Kept as a comment. To go back without copying, make it a setting again and restart.
+    sed -i 's/^DATABASE_URL=/# &/' "$env_file"
+  else
+    sed -i -e '/^\(# \)\?DATABASE_URL=/d' -e '$a\' "$env_file"
+    printf 'DATABASE_URL=%s\n' "$PA_MOVE_TO" >>"$env_file"
+  fi
+  read_external
+  if start "$commit" "$image" && docker exec "$project-app-1" python -m personal_assistant.chats; then
+    rm "$before"
+    say "now uses $to. The database from before is still there, unchanged"
+    return
+  fi
+  mv "$before" "$env_file"
+  read_external
+  start "$commit" "$image" || fail "it failed its checks with $to, and so did going back"
+  fail "it failed its checks with $to, so it uses the database from before again"
+}
+
+if [ "${2:-}" = migrate-db ]; then
+  migrate_db "$4" "${5:-}"
   exit
 fi
 

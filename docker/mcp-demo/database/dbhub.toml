@@ -1,0 +1,13 @@
+# DBHub, for either database: https://dbhub.ai/docs/config/toml
+[[sources]]
+id = "app"
+description = "The personal assistant app's own data: its chats and settings. Tables: chats(id, title, model, updated_at, archived, pinned): one row for each chat. tools(server, name, setting, server_is_on): setting is always_allow, needs_approval, always_ask or blocked. servers(name, trusted, enabled, has_token). providers(name, kind, models, has_key). feedback(chat_id, reply_id, rating, created_at). Times are in UTC. Let SQL do the counting, for example: SELECT model, count(*) FROM chats GROUP BY model."
+dsn = "${DATABASE}"
+query_timeout = 10
+
+# The only tool. readonly also opens a SQLite file read-only, and makes a PostgreSQL query a read-only transaction.
+[[tools]]
+name = "execute_sql"
+source = "app"
+readonly = true
+max_rows = 200
