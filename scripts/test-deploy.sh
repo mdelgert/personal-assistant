@@ -207,6 +207,31 @@ expect "without DATABASE_URL it uses SQLite again" scripts/deploy.sh test restar
 expect "the new sign-in isn't there" eval '! still_signed_in'
 expect "the old tool settings are" eval 'sign_in && still_ask_first'
 
+# Moving the data to PostgreSQL and back.
+query 'create database moved' >/dev/null
+moved="postgresql://postgres:test@localhost:8717/moved?sslrootcert=/database/ca.crt"
+move() { scripts/deploy.sh test migrate-db --to "$@" >"$folder/said" 2>&1 || { cat "$folder/said"; return 1; }; }
+not_moved() { cp "$env_file" "$folder/before.env" && ! move "$@" && cmp "$env_file" "$folder/before.env"; }
+uses() { [ "$(docker exec "$project-app-1" sh -c 'echo "${DATABASE_URL:+postgresql}"')" = "$1" ]; }
+silent() { ! grep -rq "postgres:test@" "$folder/said" "$folder/state"; }
+expect "a database that isn't there changes nothing" not_moved "${moved/moved/missing}"
+expect "the app still runs with SQLite" eval 'uses "" && still_signed_in'
+expect "nothing shows the address" silent
+expect "going to SQLite from SQLite is refused" not_moved sqlite
+expect "the data moves to PostgreSQL" eval 'move postgresql <<<"$moved"'
+expect "the app uses it" uses postgresql
+expect "nothing shows the address" silent
+expect "the sign-in came along" still_signed_in
+expect "so did the tool settings" still_ask_first
+expect "SQLite's old data isn't replaced by itself" not_moved sqlite
+expect "the app still uses PostgreSQL" eval 'uses postgresql && still_signed_in'
+expect "it is replaced with --force" move sqlite --force
+expect "the app uses SQLite again" eval 'uses "" && still_signed_in && still_ask_first'
+expect "going back to PostgreSQL only needs the setting" eval \
+  'sed -i "s/^# DATABASE_URL=/DATABASE_URL=/" "$env_file" && scripts/deploy.sh test restart && uses postgresql && still_signed_in'
+cp "$folder/sqlite.env" "$env_file"
+expect "and so does SQLite" eval 'scripts/deploy.sh test restart && uses "" && still_signed_in'
+
 # Production: only what passed above, and only after a rehearsal.
 project=$project-production port=8718
 started() { docker inspect -f '{{.State.StartedAt}}' "$project-app-1"; }
@@ -220,6 +245,9 @@ expect "the older version still runs beside it" curl -sf localhost:8719/api/heal
 expect "a version that passed on staging replaces it" promote better
 expect "production's data is still there" still_signed_in
 expect "it shows the new release" shows release-of-better
+before=$(started)
+stays() { ! scripts/deploy.sh test-production migrate-db --to "$moved" && [ "$(started)" = "$before" ]; }
+expect "production's data can't be moved yet" stays
 expect "a restart works" scripts/deploy.sh test-production restart
 expect "it still shows its release" shows release-of-better
 expect "it is the same image, not a new build" test \

@@ -46,7 +46,9 @@ services:
   app:
     <<: *app
     environment:
-      DATABASE_URL: postgresql://postgres:test@localhost:${DATABASE_PORT:-8741}/assistant?sslrootcert=/database/ca.crt
+      # Empty for SQLite.
+      DATABASE_URL: ${APP_DATABASE-postgresql://postgres:test@localhost:8741/assistant?sslrootcert=/database/ca.crt}
+      PA_MOVE_TO: postgresql://postgres:test@localhost:8741/moved?sslrootcert=/database/ca.crt
       PA_PASSWORD_HASH: ${PASSWORD_HASH:?}
       PA_ENVIRONMENT: staging
       PA_MODEL: ${MODEL:-}

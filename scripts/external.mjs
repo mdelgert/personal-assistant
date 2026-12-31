@@ -1,5 +1,5 @@
 // The browser's part of scripts/test-external.sh.
-//   node external.mjs first|restarted|restored
+//   node external.mjs first|restarted|restored|moved
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
@@ -121,6 +121,6 @@ if (phase === "first") {
     ok("the question from before is still there, and Allow once ran the tool");
   }
 }
-if (phase !== "restored") writeFileSync("/state/expected.json", JSON.stringify(await everything()));
+writeFileSync("/state/expected.json", JSON.stringify(await everything()));
 await context.storageState({ path: "/state/browser.json" });
 await browser.close();

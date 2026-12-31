@@ -79,7 +79,8 @@ make_database restored assistant
 stack exec -T restored pg_restore -U postgres -d assistant --exit-on-error <"$WORK/assistant.dump"
 same "a new PostgreSQL has the same rows in all $(wc -l <<<"$before") tables" "$(rows restored)" "$before"
 stack stop database
-DATABASE_PORT=8742 stack up -d --wait --no-deps app || fail "the app doesn't start with the restored backup"
+export APP_DATABASE="postgresql://postgres:test@localhost:8742/assistant?sslrootcert=/database/ca.crt"
+stack up -d --wait --no-deps app || fail "the app doesn't start with the restored backup"
 ok "the app starts with it, while the first PostgreSQL is off"
 browse restored
 ok "$(stack exec -T app python -m personal_assistant.chats)"
@@ -90,6 +91,30 @@ stack stop app
 
 stack start database
 stack up -d --wait database
+
+# The data moves to SQLite, on to another PostgreSQL database, and back to SQLite. New chats each time.
+hop() { # target address options... ; the address is empty for SQLite
+  local target=$1 address=$2
+  shift 2
+  stack stop app
+  stack run --rm --no-deps app python -m personal_assistant.move_data "$target" "$@" || fail "moving to $target"
+  APP_DATABASE=$address
+  stack up -d --wait --no-deps app || fail "the app doesn't start after moving to $target"
+  browse moved
+  ok "moved to $target: $(stack exec -T app python -m personal_assistant.chats)"
+}
+if stack run --rm --no-deps app python -c 'import personal_assistant.move_data' 2>/dev/null; then
+  make_database database moved
+  hop sqlite ""
+  hop postgresql "postgresql://postgres:test@localhost:8741/moved?sslrootcert=/database/ca.crt"
+  hop sqlite "" --force
+  problems=$(stack logs app | grep -iE 'traceback|error|exception' || true)
+  same "the app's log still has no errors" "$problems" ""
+else
+  echo "      This image can't move data yet, so that isn't tried"
+fi
+stack stop app restored
+
 for number in 1 2 3; do make_database database browser_$number; done
 stack up -d --wait browser-1 browser-2 browser-3
 docker run --rm --init --ipc=host --network host --user "$(id -u):$(id -g)" -e HOME=/tmp -e PA_APPS_RUN_ELSEWHERE=1 \
