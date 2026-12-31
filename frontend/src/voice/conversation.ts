@@ -1,6 +1,7 @@
 import type { PipecatClient } from "@pipecat-ai/client-js";
 import { ApiError, read } from "../api";
-import { preferences } from "../preferences";
+import { tuning } from "../preferences";
+import { dial, whyNot } from "./dial";
 import { Sound } from "./sound";
 
 export type VoiceState = {
@@ -43,19 +44,6 @@ function end(problem?: string) {
   change(problem ? { problem } : {});
 }
 
-function reason(error: unknown) {
-  switch (error instanceof DOMException ? error.name : "") {
-    case "NotAllowedError":
-      return "The browser blocked the microphone. Allow it for this page, then try again.";
-    case "NotFoundError":
-      return "No microphone was found.";
-    case "NotReadableError":
-      return "The microphone is in use by another program.";
-    default:
-      return "The voice conversation could not start.";
-  }
-}
-
 const CONNECT_AGAIN_AFTER = [500, 1000, 2000, 4000, 8000];
 const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
@@ -84,16 +72,16 @@ function connect(muted: boolean): Promise<string | undefined> {
       else answer("The voice conversation could not start.");
     };
     const open = async () => {
-      const [pipecat, { WebSocketTransport }] = await Promise.all([
-        import("@pipecat-ai/client-js"),
-        import("@pipecat-ai/websocket-transport"),
-        mine.sound.open(current(() => end("The microphone was disconnected."))),
-      ]);
-      if (call !== mine) return answer(undefined);
-      mine.sound.enableMic(!state.muted);
-      pipecat.setAboutClient({ library: "personal-assistant" });
-      mine.client = new pipecat.PipecatClient({
-        transport: new WebSocketTransport({ mediaManager: mine.sound }),
+      await dial({
+        path: "voice",
+        id: mine.id,
+        how: tuning(),
+        sound: mine.sound,
+        unplugged: current(() => end("The microphone was disconnected.")),
+        made: (client) => {
+          mine.sound.enableMic(!state.muted);
+          mine.client = client;
+        },
         callbacks: {
           onBotReady: current(() => {
             ready = true;
@@ -109,13 +97,9 @@ function connect(muted: boolean): Promise<string | undefined> {
           onDisconnected: lost,
         },
       });
-      const address = new URL(`/api/voice?id=${mine.id}`, location.href);
-      const { voice } = preferences();
-      if (voice) address.searchParams.set("voice", voice);
-      address.protocol = address.protocol.replace("http", "ws");
-      await mine.client.connect({ wsUrl: address.href });
+      if (call !== mine) answer(undefined);
     };
-    open().catch((error) => answer(call === mine ? reason(error) : undefined));
+    open().catch((error) => answer(call === mine ? whyNot(error) : undefined));
   });
 }
 
@@ -165,6 +149,13 @@ export const conversation = {
   hush() {
     call?.sound.interruptBotAudio();
     call?.client?.sendClientMessage("hush");
+  },
+  /** The owner saved something in Settings. */
+  tune() {
+    if (state.status !== "listening" && state.status !== "speaking") return;
+    call?.client?.sendClientMessage("tuning", tuning());
+    // If the browser refuses, the microphone goes on as before.
+    call?.sound.tune(tuning()).catch(() => {});
   },
   /** The server reads aloud the replies to messages that carry this. */
   id: () => call?.id,

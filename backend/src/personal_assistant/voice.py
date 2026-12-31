@@ -10,7 +10,8 @@ set of permissions and one saved chat, and nothing said aloud can answer an appr
 # pyright: reportUnknownMemberType=false
 
 import logging
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Sequence
+from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -18,10 +19,14 @@ from personal_assistant import pipecat_setup  # isort: skip
 
 from anyio.to_thread import run_sync
 from fastapi import WebSocket
+from pipecat.audio.utils import exp_smoothing
 from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.audio.vad.vad_analyzer import VADParams
+from pipecat.audio.volume import AudioVolumeTracker
 from pipecat.frames.frames import (
     ErrorFrame,
     Frame,
+    InputAudioRawFrame,
     InterruptionFrame,
     OutputAudioRawFrame,
     TranscriptionFrame,
@@ -29,6 +34,9 @@ from pipecat.frames.frames import (
     TTSSpeakFrame,
     UserStartedSpeakingFrame,
     UserStoppedSpeakingFrame,
+    VADParamsUpdateFrame,
+    VADUserStartedSpeakingFrame,
+    VADUserStoppedSpeakingFrame,
 )
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -46,10 +54,12 @@ from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPI
 from pipecat.turns.user_turn_processor import UserTurnProcessor
 from pipecat.utils.time import time_now_iso8601
 from pipecat.workers.runner import WorkerRunner
+from pydantic import ValidationError
 
 from personal_assistant.aloud import Script, Sentence
 from personal_assistant.replies import Replies, Reply
 from personal_assistant.speech import HEARS_AT, Speech
+from personal_assistant.tuning import Tuning
 
 assert pipecat_setup  # noqa: S101
 log = logging.getLogger(__name__)
@@ -62,6 +72,16 @@ IDLE_SECONDS = 600
 ASK_ON_SCREEN = "I need your approval for that. Please answer on the screen."
 ANSWER_ON_SCREEN = "There is a question for you. Please answer on the screen."
 WENT_WRONG = "Sorry, something went wrong. The details are on the screen."
+
+
+def detection(tuning: Tuning) -> VADParams:
+    """When sound counts as speech. Written out, so that an update of Pipecat can't change it."""
+    return VADParams(
+        confidence=0.7,
+        min_volume=tuning.quietest,
+        start_secs=tuning.shortest,
+        stop_secs=tuning.pause,
+    )
 
 
 class Ears(SegmentedSTTService):
@@ -107,17 +127,33 @@ class Speaking:
         return self.sentences[-1].end if self.sentences else 0
 
 
-class Conversation(FrameProcessor):
-    def __init__(self, replies: Replies) -> None:
+class Tuned(FrameProcessor):
+    """Knows the owner's settings, and follows them when the page sends new ones."""
+
+    def __init__(self, tuning: Tuning) -> None:
         super().__init__()
+        self.tuning = tuning
+
+    async def tell_page(self, **message: Any) -> None:
+        await self.push_frame(RTVIServerMessageFrame(message))
+
+    async def tune(self, wanted: Any) -> None:
+        """The voice counts from the next sentence."""
+        with suppress(ValidationError):
+            before, self.tuning = self.tuning, Tuning.model_validate(wanted)
+            if detection(before) != (now := detection(self.tuning)):
+                # It also forgets that someone is speaking, so only if something changed.
+                await self.push_frame(VADParamsUpdateFrame(now), FrameDirection.UPSTREAM)
+
+
+class Conversation(Tuned):
+    def __init__(self, replies: Replies, tuning: Tuning) -> None:
+        super().__init__(tuning)
         self.replies = replies
         self.words: list[str] = []
         self.listening = False
         """Whether the owner's turn goes on, so more words may come."""
         self.speaking: Speaking | None = None
-
-    async def tell_page(self, **message: Any) -> None:
-        await self.push_frame(RTVIServerMessageFrame(message))
 
     async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
         await super().process_frame(frame, direction)
@@ -137,6 +173,8 @@ class Conversation(FrameProcessor):
                 # The reply goes on, and stays whole: the owner reads the rest.
                 self.speaking = None
                 await self.broadcast_interruption()
+            case RTVIClientMessageFrame(type="tuning"):
+                await self.tune(frame.data)
             case UserStoppedSpeakingFrame():
                 self.listening = False
                 await self.pass_on()
@@ -203,20 +241,19 @@ class Conversation(FrameProcessor):
 
 
 class Mouth(TTSService):
-    def __init__(self, speech: Speech, voice: str, conversation: Conversation) -> None:
+    def __init__(self, speech: Speech, conversation: Conversation) -> None:
         super().__init__(
             sample_rate=speech.says_at,
             push_start_frame=True,
             push_stop_frames=True,
-            settings=TTSSettings(model="local", voice=voice, language=None),
+            settings=TTSSettings(model="local", voice="local", language=None),
         )
         self.speech = speech
-        self.voice = voice
         self.conversation = conversation
 
     async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None]:
         speaking = self.conversation.speaking
-        sound = await run_sync(self.speech.say, text, self.voice)
+        sound = await run_sync(self.speech.say, text, self.conversation.tuning)
         if speaking is None or speaking is not self.conversation.speaking:
             return
         # Sentences are made into sound one at a time and in order.
@@ -240,8 +277,58 @@ class Played(FrameProcessor):
         await self.push_frame(frame, direction)
 
 
-class VoiceSession:
-    def __init__(self, socket: WebSocket, speech: Speech, voice: str, replies: Replies) -> None:
+class HeardInTest(Ears):
+    async def run_stt(self, audio: bytes) -> AsyncGenerator[Frame | None]:
+        # Also without words: then a noise was taken for speech.
+        text = await run_sync(self.speech.hear, audio)
+        yield RTVIServerMessageFrame({"type": "heard", "text": text})
+
+
+class Meter(Tuned):
+    """Shows the page how loud it is and what counts as speech, the way voice detection sees it."""
+
+    EVERY = 5
+    """Pieces of sound, of 20 ms each."""
+    SMOOTHING = 0.13
+    """Voice detection has 0.2 for each 32 ms."""
+
+    def __init__(self, tuning: Tuning) -> None:
+        super().__init__(tuning)
+        self.volume = AudioVolumeTracker()
+        self.level = 0.0
+        self.pieces = 0
+
+    async def process_frame(self, frame: Frame, direction: FrameDirection) -> None:
+        await super().process_frame(frame, direction)
+        match frame:
+            case InputAudioRawFrame():
+                self.volume.update(frame.audio, frame.sample_rate)
+                self.level = exp_smoothing(self.volume.volume, self.level, self.SMOOTHING)
+                self.pieces += 1
+                if self.pieces % self.EVERY == 0:
+                    level = round(self.level, 3)
+                    await self.tell_page(type="level", level=level, limit=self.tuning.quietest)
+            case VADUserStartedSpeakingFrame():
+                await self.tell_page(type="speech", on=True)
+            case VADUserStoppedSpeakingFrame():
+                await self.tell_page(type="speech", on=False)
+            case RTVIClientMessageFrame(type="tuning"):
+                await self.tune(frame.data)
+            case _:
+                pass
+        await self.push_frame(frame, direction)
+
+
+class Session:
+    """Sound from the page, through voice detection, to whatever is done with it."""
+
+    def __init__(
+        self,
+        socket: WebSocket,
+        tuning: Tuning,
+        parts: Sequence[FrameProcessor],
+        after_speaker: Sequence[FrameProcessor],
+    ) -> None:
         transport = FastAPIWebsocketTransport(
             socket,
             FastAPIWebsocketParams(
@@ -252,18 +339,14 @@ class VoiceSession:
                 allowed_origins=[],
             ),
         )
-        self.conversation = Conversation(replies)
         self.was_silent = False
         pipeline = Pipeline(
             [
                 transport.input(),
-                VADProcessor(vad_analyzer=SileroVADAnalyzer()),
-                Ears(speech),
-                UserTurnProcessor(),
-                self.conversation,
-                Mouth(speech, voice, self.conversation),
+                VADProcessor(vad_analyzer=SileroVADAnalyzer(params=detection(tuning))),
+                *parts,
                 transport.output(),
-                Played(self.conversation),
+                *after_speaker,
             ]
         )
         self.worker = PipelineWorker(
@@ -293,3 +376,17 @@ class VoiceSession:
 
     async def stop(self) -> None:
         await self.worker.cancel()
+
+
+class VoiceSession(Session):
+    def __init__(self, socket: WebSocket, speech: Speech, tuning: Tuning, replies: Replies) -> None:
+        self.conversation = conversation = Conversation(replies, tuning)
+        parts = [Ears(speech), UserTurnProcessor(), conversation, Mouth(speech, conversation)]
+        super().__init__(socket, tuning, parts, [Played(conversation)])
+
+
+class MicrophoneTest(Session):
+    """Only listens. Nothing reaches a chat, and nothing is kept."""
+
+    def __init__(self, socket: WebSocket, speech: Speech, tuning: Tuning) -> None:
+        super().__init__(socket, tuning, [HeardInTest(speech), Meter(tuning)], [])

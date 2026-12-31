@@ -193,6 +193,9 @@ def test_a_missing_model_is_downloaded_checked_and_then_used(
         assert client.put("/api/voice/listening", json={"listener": "x"}).status_code == 404
     with owner(settings, {}, speech) as client:
         assert client.get("/api/voice").json()["listening"]["listener"] == "whisper-base"
+        assert client.delete("/api/voice/listening").json()["listener"] == "parakeet"
+    with owner(settings, {}, speech) as client:
+        assert client.get("/api/voice").json()["listening"]["listener"] == "parakeet"
 
 
 def test_whisper_turbo_on_the_gpu_is_the_default_once_everything_is_there(
