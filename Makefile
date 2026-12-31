@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
-.PHONY: help check check-documents test-backend test-postgres test-frontend test-e2e evals audit licenses image smoke test-deploy test-installer test-offline dev api-types stack fmt lock
+.PHONY: help check check-documents test-backend test-postgres test-frontend test-e2e evals audit licenses image smoke test-deploy test-installer test-offline test-external dev api-types stack fmt lock
 
 USER_ARGS := --user $(shell id -u):$(shell id -g) -e HOME=/tmp
 MOUNT_RO := -v $(CURDIR):/work:ro --tmpfs /tmp:exec,mode=1777
@@ -59,6 +59,9 @@ test-installer: ## Try the installer, an update and a broken update with the pro
 
 test-offline: ## Use the production image without internet, with real models. M=model
 	scripts/test-offline.sh $(IMAGE) $(M)
+
+test-external: ## A published image with PostgreSQL, from start to end, with a real model. IMAGE=image M=model
+	scripts/test-external.sh $(IMAGE) $(M)
 
 dev: ## Throwaway run: http://localhost:5173, without a password
 	docker run --rm --init -it --network host $(USER_ARGS) $(MOUNT_RO) $$(scripts/test-image.sh) \
