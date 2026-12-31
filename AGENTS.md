@@ -68,9 +68,9 @@ Tests run in the prebuilt test container. Do not install test tools on the host.
 
 ## Test container
 - Its name comes from the test Dockerfile and the dependency files. Use the Make
-  targets; they reuse, pull or build it as needed.
+  targets; they reuse or build it as needed.
 - Do not add downloads to a test run. Add the dependency to the image instead.
-- It contains no secrets or deployed data. Only CI on `main` publishes it.
+- It contains no secrets, deployed data or proprietary software. It is never published.
 
 ## Dependencies
 - Exact versions only. No `>=`, `^`, `~`, `*` or `latest`.
@@ -80,12 +80,17 @@ Tests run in the prebuilt test container. Do not install test tools on the host.
 - Upgrades get their own issue and PR, never mixed with a feature.
 - pydantic-ai and its Harness upgrade together.
 
-## Proprietary libraries
-Matthew decided this on 2026-12-30.
+## Published images
+Matthew decided this on 2026-12-30. Don't make or suggest exceptions.
+- We never host anyone else's software in our registry. The only thing ever pushed to a registry is the
+  app's own image, `ghcr.io/mdelgert/personal-assistant`, and only by the `app` job of `publish.yml`.
+- Test, development, demo and GPU images are never pushed, and neither are build caches, not even to a
+  private registry. They are pulled from their makers, or built on the computer or in GitHub Actions' own cache.
+- `scripts/check_published.py`, part of `make check`, enforces this. Never loosen it.
 - Base images and published images never include NVIDIA's or Intel's proprietary libraries, such as
   CUDA, cuDNN, cuBLAS or MKL. This includes the test image, and libraries hidden inside another package.
 - GPU support is opt-in. What it needs is built or pulled on the user's own computer; a one-time
-  download is fine. Never push the result to a registry, not even a private one.
+  download is fine.
 
 ## Tool permissions
 Four layers. Code enforces them; prompt wording is never the safeguard.
