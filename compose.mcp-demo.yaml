@@ -5,6 +5,7 @@ x-server: &server
   build:
     context: docker/mcp-demo
     dockerfile: ../mcp-demo.Dockerfile
+  restart: unless-stopped
   init: true
   read_only: true
   tmpfs:
