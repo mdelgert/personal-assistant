@@ -63,7 +63,7 @@ if (again) {
   await page.getByText("ran Read a note").first().waitFor();
   console.log("ok    used a local tool");
   await page.getByRole("button", { name: "New thread" }).click();
-  await page.getByRole("button", { name: "Start voice conversation" }).click();
+  await page.getByRole("button", { name: "Start voice chat" }).click();
   const voice = page.getByRole("region", { name: "Voice conversation" });
   await voice.getByText("Listening", { exact: true }).waitFor();
   await page.evaluate((sound) => window.say(sound), recording);

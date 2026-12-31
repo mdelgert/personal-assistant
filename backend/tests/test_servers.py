@@ -15,6 +15,7 @@ from starlette.types import Receive, Scope, Send
 
 from personal_assistant import connectors
 from personal_assistant.api import create_app
+from personal_assistant.backup import Backups
 from personal_assistant.notes_server import notes_server
 from personal_assistant.settings import Settings
 from personal_assistant.starter_routes import DEMO_STARTERS, MOST_STARTERS, STARTERS
@@ -108,6 +109,40 @@ def test_servers_and_settings_survive_a_restart(settings: Settings, web: WebServ
         assert [server["name"] for server in client.get("/api/servers").json()] == ["notes"]
         assert client.post("/api/servers/notes/check").json()["state"] == "ready"
         assert settings_of(client) == before
+
+
+@pytest.mark.parametrize("setting", ["always_allow", "needs_approval", "always_ask", "blocked"])
+@pytest.mark.parametrize("trusted", [True, False])
+def test_only_the_owner_changes_a_setting(
+    settings: Settings, web: WebServer, setting: str, trusted: bool
+) -> None:
+    def check(client: TestClient) -> None:
+        assert client.post("/api/servers/notes/check").json()["state"] == "ready"
+        assert set(settings_of(client).values()) == {(setting, True)}
+
+    with client_for(app_for(settings)) as client:
+        add(client, f"{web.url}/mcp", trusted=trusted)
+        choices = [
+            {key: tool[key] for key in ("server", "name", "fingerprint")}
+            | {"was": tool["setting"], "setting": setting}
+            for tool in tools(client).values()
+        ]
+        assert client.put("/api/tools", json=choices).status_code == 204
+        check(client)
+        # Another server with the same tools comes and goes.
+        add(client, f"{web.url}/mcp", "other", trusted=True)
+        client.delete("/api/servers/other")
+        client.put("/api/servers/notes/switch", json={"on": False})
+        client.put("/api/servers/notes/switch", json={"on": True})
+        check(client)
+    # What a deploy does, and then going back to the backup it made.
+    backups = Backups(settings.data_dir)
+    name = backups.create()
+    with client_for(app_for(settings)) as client:
+        check(client)
+    backups.restore(name)
+    with client_for(app_for(settings)) as client:
+        check(client)
 
 
 def test_a_server_that_comes_back_is_found(

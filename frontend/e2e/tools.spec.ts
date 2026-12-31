@@ -347,3 +347,44 @@ test("a server's question is answered in the chat", async ({ page }) => {
   await button(page, "Stop generating").click();
   await expect(question).toBeHidden();
 });
+
+test("a whole server's setting is what was picked, also after a reload", async ({ page }) => {
+  const all = page.getByLabel("Setting for all tools in kept");
+  await settings(page, "MCP connectors");
+  const form = await adding(page);
+  await form.getByLabel("Name").fill("kept");
+  await form.getByLabel("Address").fill("http://127.0.0.1:8731/mcp");
+  await button(page, "Add").click();
+  for (const setting of ["Needs approval", "Blocked", "Always ask"]) {
+    await pick(page, "Setting for all tools in kept", setting);
+    await expect(all).toContainText(setting);
+    await page.reload();
+    await settings(page, "MCP connectors");
+    await expect(all).toContainText(setting);
+  }
+  // Looking at it, and closing the menu, saves nothing.
+  const changes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET") changes.push(request.url());
+  });
+  await show(page, "kept");
+  await all.click();
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(all).toContainText("Always ask");
+  expect(changes).toEqual([]);
+  // The switch changes only itself.
+  const on = page.getByRole("switch", { name: "Use kept" });
+  await on.click();
+  await expect(all).toHaveCount(0);
+  await on.click();
+  await expect(all).toContainText("Always ask");
+  expect(changes.map((url) => new URL(url).pathname)).toEqual([
+    "/api/servers/kept/switch",
+    "/api/servers/kept/switch",
+  ]);
+  page.once("dialog", (dialog) => dialog.accept());
+  await button(page, "Delete kept").click();
+  await expect(all).toHaveCount(0);
+});

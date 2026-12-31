@@ -75,7 +75,7 @@ DEMO_STARTERS = [
         {"shell"},
         Starter(
             label="Container's IP and ping",
-            prompt="What's this container's IP? Then ping 1.1.1.1 three times.",
+            prompt="Run ip addr and tell me this container's IP. Then ping 1.1.1.1 three times.",
         ),
     ),
     (
