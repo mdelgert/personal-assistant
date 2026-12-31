@@ -105,7 +105,7 @@ starters of your own, they stay as they are: **Restore default** under **Setting
 | `memory` | In a new chat: "Read everything in your memory, and tell me what car I have." | `read_graph` | A blue Volvo |
 | `memory` | "Delete my car from your memory." | `search_nodes`, `delete_entities` | That it was deleted |
 | `search` and `files` * | "Search the web for the Omarchy Linux distribution, and save one sentence about it in a file called omarchy.txt." | `search`, `write_file` | That it was saved |
-| `shell` * | "What's this container's IP? Then ping 1.1.1.1 three times." | `shell_execute`, 2 to 4 times | An address such as 172.24.0.2, and that no pings were lost |
+| `shell` * | "Run ip addr and tell me this container's IP. Then ping 1.1.1.1 three times." | `shell_execute`, usually twice | An address such as 172.24.0.2, and that no pings were lost |
 | `shell` | "Get the headers of https://example.com with curl." | `shell_execute` | Status 200 |
 | `shell` | "Run dig example.com and tell me its address." | `shell_execute` | One or two addresses |
 | `agents` * | "Ask OpenCode to write a program that adds up the numbers from 1 to 1000, run it, and tell me the result." | `ask_opencode`, sometimes twice | 500,500 |
