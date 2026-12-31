@@ -51,11 +51,17 @@ def test_exception_covers_only_the_named_package_and_license() -> None:
     assert problem("regex", "GPL-2.0-only", POLICY)
 
 
-def test_the_gpu_brings_only_what_was_accepted_by_name() -> None:
-    nvidia = "LicenseRef-NVIDIA-Proprietary"
-    assert problem("nvidia-cublas-cu12", nvidia, POLICY) is None
-    assert problem("ctranslate2", "", POLICY) is None
-    assert problem("nvidia-other", nvidia, POLICY)
+@pytest.mark.parametrize(
+    ("name", "license_"),
+    [
+        ("ctranslate2", "MIT"),
+        ("nvidia-cublas-cu12", "Other/Proprietary License"),
+        ("nvidia-cudnn-cu12", "LicenseRef-NVIDIA-Proprietary"),
+        ("nvidia-cuda-nvrtc-cu12", ""),
+    ],
+)
+def test_what_the_gpu_needs_is_refused(name: str, license_: str) -> None:
+    assert problem(name, license_, POLICY)
 
 
 def test_shipped_package_without_a_license_text_fails() -> None:
