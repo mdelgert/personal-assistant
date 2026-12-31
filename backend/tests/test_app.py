@@ -44,7 +44,12 @@ def test_page_is_served_without_hiding_the_api(settings: Settings) -> None:
     static.mkdir(parents=True)
     (static / "index.html").write_text("the page")
     client = TestClient(create_app(replace(settings, static_dir=static)), base_url=BASE_URL)
-    assert client.get("/").text == "the page"
+    page = client.get("/")
+    assert page.text == "the page"
+    # After an update the browser must not show its old copy.
+    assert page.headers["cache-control"] == "no-cache"
+    unchanged = client.get("/", headers={"if-none-match": page.headers["etag"]})
+    assert unchanged.status_code == 304
     assert client.get("/api/health").status_code == 200
 
 
