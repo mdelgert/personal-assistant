@@ -26,6 +26,8 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
 - **Settings on a phone** fills the screen, with a menu for its sections and bigger buttons.
 - **MCP connectors** is the new name of the Tools screen. Each server has its own box, can be turned off or
   deleted, built-in ones too, and has one setting for all its tools or for a group.
+- **MCP connectors** shows each server closed at first, with its switch and the setting for all its tools. Open it for
+  the tools one by one. A server with many tools has a filter.
 - **MCP demo kit:** one command starts five small servers to try the connectors with. One of them runs
   commands inside its own container. See `docs/MCP_TOOL_SERVERS.md`.
   While they are connected, an empty chat has starters for them.
