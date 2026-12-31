@@ -22,7 +22,7 @@ async function madeUp(page: Page) {
     model_name: `${server}_tool_${number}`,
     title: number === 7 ? "Search the archive" : `Tool ${number}`,
     description: number === 1 ? LONG.repeat(6) : "Does one small thing.",
-    hints: {} as ToolInfo["hints"],
+    hints: { read_only: number <= 9 },
     read_only: number <= 9,
     setting: "always_ask",
     reviewed: true,
@@ -65,6 +65,8 @@ for (const [device, viewport] of Object.entries(sizes))
       await page.setViewportSize(sizes["a computer"]);
       await settings(page, "MCP connectors");
       await page.setViewportSize(viewport);
+      await expect(page.getByRole("button", { name: "Add server" })).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole("form", { name: "Add a server" })).toBeHidden();
       const library = page.getByRole("region", { name: "library", exact: true });
       const office = page.getByRole("region", { name: "office", exact: true });
       for (const server of [library, office]) {

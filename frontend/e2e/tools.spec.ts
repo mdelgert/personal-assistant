@@ -11,6 +11,12 @@ const pick = async (page: Page, label: string, setting: string) => {
   await expect(page.getByRole("listbox")).toHaveCount(0);
 };
 
+/** The form to add a server, which a button at the top opens. */
+const adding = async (page: Page) => {
+  await button(page, "Add server").click();
+  return page.getByRole("form", { name: "Add a server" });
+};
+
 /** Its tools are out of sight until then. */
 const show = (page: Page, server: string) =>
   page.getByRole("button", { name: new RegExp(`^Tools of ${server}\\b`) }).click();
@@ -101,7 +107,7 @@ test("Manual is the only mode", async ({ page }) => {
 
 test("a server can be added, used and removed", async ({ page }) => {
   await settings(page, "MCP connectors");
-  const form = page.getByRole("form", { name: "Add a server" });
+  const form = await adding(page);
   await form.getByLabel("Name").fill("notes");
   await form.getByLabel("Address").fill("http://127.0.0.1:8731/mcp");
   await button(page, "Add").click();
@@ -115,7 +121,11 @@ test("a server can be added, used and removed", async ({ page }) => {
   await show(page, "web");
   await expect(web.getByLabel("Setting for Read a note")).toContainText("Always allow");
   await expect(web.getByLabel("Setting for Delete a note")).toContainText("Always ask");
+  // It closes, and is empty the next time.
+  await expect(form).toBeHidden();
+  await adding(page);
   await expect(form.getByLabel("Name")).toHaveValue("");
+  await button(page, "Cancel").click();
 
   await web.getByRole("switch", { name: "Use web" }).click();
   await expect(web.getByLabel("Setting for Read a note")).toHaveCount(0);
@@ -140,7 +150,7 @@ test("a demo server brings its starter, and takes it away", async ({ page }) => 
   await expect(names).toHaveCount(5);
   const section = (name: string) => page.getByRole("tab", { name }).click();
   await section("MCP connectors");
-  const form = page.getByRole("form", { name: "Add a server" });
+  const form = await adding(page);
   await form.getByLabel("Name").fill("time");
   await form.getByLabel("Address").fill("http://127.0.0.1:8731/mcp");
   await button(page, "Add").click();
@@ -158,6 +168,14 @@ test("a demo server brings its starter, and takes it away", async ({ page }) => 
   await section("MCP connectors");
   await page.getByRole("switch", { name: "Use time" }).click();
   await expect(page.getByLabel("Setting for all tools in time")).toBeVisible();
+  // It isn't trusted, so what it calls read-only is neither that nor a tool that writes.
+  await show(page, "time");
+  const group = (title: string) => page.getByRole("region", { name: `${title} in time` });
+  await expect(group("Unconfirmed tools")).toContainText("Read a note");
+  await expect(group("Unconfirmed tools")).toContainText("you haven't said that you trust it");
+  await expect(group("Write and delete tools")).toContainText("Delete a note");
+  await expect(group("Write and delete tools")).not.toContainText("Read a note");
+  await expect(group("Read-only tools")).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(button(page, "Time in Tokyo")).toBeVisible();
 
@@ -173,7 +191,7 @@ test("a demo server brings its starter, and takes it away", async ({ page }) => 
 
 test("a whole server or group is set at once, and a tool can still differ", async ({ page }) => {
   await settings(page, "MCP connectors");
-  const form = page.getByRole("form", { name: "Add a server" });
+  const form = await adding(page);
   await form.getByLabel("Name").fill("lab");
   await form.getByLabel("Address").fill("http://127.0.0.1:8731/mcp");
   await form.getByRole("checkbox").check();
@@ -250,7 +268,7 @@ test("a built-in server can be turned off, deleted and added back", async ({ pag
 
 test("a server that isn't there says so", async ({ page }) => {
   await settings(page, "MCP connectors");
-  const form = page.getByRole("form", { name: "Add a server" });
+  const form = await adding(page);
   await form.getByLabel("Name").fill("gone");
   await form.getByLabel("Address").fill("http://127.0.0.1:9/mcp");
   await button(page, "Add").click();
@@ -265,7 +283,7 @@ test("a server that isn't there says so", async ({ page }) => {
 
 test("the owner signs in to a server's account in the browser", async ({ page }) => {
   await settings(page, "MCP connectors");
-  const form = page.getByRole("form", { name: "Add a server" });
+  const form = await adding(page);
   await form.getByLabel("Name").fill("account");
   await form.getByLabel("Address").fill("http://127.0.0.1:8732/mcp");
   await form.getByRole("checkbox").check();
