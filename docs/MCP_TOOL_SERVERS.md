@@ -14,7 +14,7 @@ work is in [MCP tools](MCP.md). Facts, stars and dates were checked on 2026-12-3
 
 ## Demo kit
 
-Six small servers to try the **MCP connectors** screen with. They run only once you start them, listen on
+Eight small servers to try the **MCP connectors** screen with. They run only once you start them, listen on
 this computer only, and are no part of the app. From a copy of this repository:
 
 ```sh
@@ -36,6 +36,8 @@ token empty and the trust box off:
 | `memory` | `http://127.0.0.1:8935/mcp` | [Memory](https://github.com/modelcontextprotocol/servers/tree/main/src/memory): facts it keeps between chats | 9 |
 | `shell` | `http://127.0.0.1:8936/mcp` | [Commands](https://github.com/tumf/mcp-shell-server), such as `ip`, `ping`, `curl` and `dig`, run inside its container. Read [its rules](#the-shell-server) first | 1 |
 | `agents` | `http://127.0.0.1:8937/mcp` | The coding agents [OpenCode](https://github.com/anomalyco/opencode) and [Pi](https://github.com/earendil-works/pi), with your own Ollama. Read [what they need](#the-agents-server) first | 2 |
+| `sqlite` | `http://127.0.0.1:8938/mcp` | This app's own data, made up, in SQLite. Read [the database servers](#the-database-servers) first | 1 |
+| `postgres` | `http://127.0.0.1:8939/mcp` | The same made-up data in PostgreSQL | 1 |
 
 `files` can look through its whole container, such as `/etc` and `/usr`, but nothing of this computer is in there. It
 can write only in `/demo`, which is kept, and `/tmp`, which is emptied when it restarts. The rest is read-only, and
@@ -81,6 +83,55 @@ way, and can use the network the same way.
 - An agent remembers nothing from one task to the next. Its files stay until the container restarts. It has Node and
   Python, but no compiler and no Git.
 
+### The database servers
+
+`sqlite` and `postgres` let you ask about the app's own data: "how many chats do I have?" Both are
+[DBHub](https://github.com/bytebase/dbhub), with one tool, `execute_sql`, for which the model writes the SQL.
+
+**In the kit the data is made up**: five chats whose titles start with "Demo:", a few tools and two providers. For real
+data, see [below](#your-own-data).
+
+- **Set `execute_sql` to Always ask** under **Settings**. It can only read, but what it reads goes to the model.
+- **Whichever model uses the tool can read what is in there**, chat titles included. With a cloud model, that means it
+  leaves your computer.
+- **It can't write.** `postgres` signs in as a user who may only read, and `sqlite` opens its file read-only, from a place
+  it can't write to. DBHub also refuses anything but reading, but that is not what we rely on.
+- **It can't read secrets**: no sign-in sessions, provider keys, access tokens, addresses, approvals, custom
+  instructions or the text of a chat. Only what is on this list is there, so anything a later version of the app adds
+  stays hidden until someone lists it:
+
+| Table | What is in it |
+|---|---|
+| `chats` | Title, model, last change, and whether it is archived or pinned. The model is the last one the chat used |
+| `tools` | Server, name, setting, and whether its server is on |
+| `servers` | Name, whether it is trusted and on, and whether it has an access token, not which |
+| `providers` | Name, kind, models, and whether it has a key, not which |
+| `feedback` | Your thumbs up and down |
+
+**How.** PostgreSQL has [views](../docker/mcp-demo/database/views.sql) and a user with rights to those only. SQLite has no
+users: whoever opens the file can read all of it. So [a small script](../docker/mcp-demo/database/app_data.py) copies
+the list above to another file, and the server only ever gets that one.
+
+#### Your own data
+
+[`compose.mcp-app-data.yaml`](../compose.mcp-app-data.yaml) does this for one environment that keeps its data in SQLite. It
+makes a new copy every minute. It reads the app's folder without being able to write to it, and has no network itself.
+
+```sh
+export PA_PROJECT=personal-assistant-staging PORT=8941        # or personal-assistant, and another port
+docker compose -f compose.mcp-app-data.yaml up -d --build --wait   # start
+docker compose -f compose.mcp-app-data.yaml down -v                # stop, and remove the copy
+```
+
+Add it to that same environment as `sqlite`, with the address `http://127.0.0.1:8941/mcp`, instead of the kit's. The server has no
+sign-in, so any program on this computer can read the copy while it runs.
+
+If the app keeps its data in PostgreSQL, run `views.sql` there once, as the user who owns the tables, and then
+`\password chat_reader` in `psql`. Start DBHub with that user, as the kit's Compose file does, and keep the connection
+encrypted. PostgreSQL won't change a column that a view uses, so if an update of the app stops on that, run
+`DROP SCHEMA readable CASCADE; DROP OWNED BY chat_reader; DROP ROLE chat_reader`, update, and run `views.sql` again. This part was only tested with
+made-up data.
+
 ### What to say or type
 
 Every call waits for you: you hear "I need your approval for that. Please answer on the screen." Press **Allow
@@ -111,6 +162,9 @@ starters of your own, they stay as they are: **Restore default** under **Setting
 | `shell` | "Run dig example.com and tell me its address." | `shell_execute` | One or two addresses |
 | `agents` * | "Ask OpenCode to write a program that adds up the numbers from 1 to 1000, run it, and tell me the result." | `ask_opencode`, sometimes twice | 500,500 |
 | `agents` * | "Ask Pi to write a program that adds up the first ten prime numbers, run it, and tell me the sum." | `ask_pi` | 129 |
+| `sqlite` * | "Look in the SQLite database: how many chats do I have, and which models did they use?" | `execute_sql`, once or twice | 5 chats: `qwen3.5:4b` for three, `qwen3.5:9b` for one and `example/large` for one |
+| `sqlite` * | "Look in the SQLite database: which tools are set to Always allow?" | `execute_sql` | `what_time_is_it`, `search` and `get_current_time` |
+| `postgres` * | "Look in the PostgreSQL database: how many chats do I have, and which models did they use?" | `execute_sql`, once or twice | The same 5 chats |
 
 Also worth trying: press **Deny**, turn a server off with its switch, and set a server's read-only tools to
 **Always allow** so that only changes ask. Keep `fetch_content` asking.
@@ -141,6 +195,13 @@ right seven times out of seven, and the one for Pi six out of seven (once the su
 With `gemma4:12b` a small task took 12 to 17 seconds instead of 2 to 6. A task that waited for ever was stopped after
 100 seconds.
 
+`sqlite` and `postgres` were tried with the made-up data, in a throwaway copy of the app with `search` and `time`
+connected too. Each of the three starters was right ten times out of ten with `qwen3.5:4b` and with `qwen3.5:9b`, in 1
+to 2 seconds. Before the server's description told the model to let SQL do the counting, the small one counted by hand and
+sometimes got it wrong. Through both servers, reading a hidden table and writing were refused. A test in `make check` and one in
+`make test-postgres` do the same with the app's real tables, and with one that isn't on the list. The copy of an
+environment's data was tried with made-up data only, while another program was writing to it.
+
 ### How it is made
 
 - [`compose.mcp-demo.yaml`](../compose.mcp-demo.yaml) [`mcp-demo.Dockerfile`](../docker/mcp-demo.Dockerfile)
@@ -160,6 +221,11 @@ With `gemma4:12b` a small task took 12 to 17 seconds instead of 2 to 6. A task t
   one, but with 70 tools and sessions to keep track of, which is too much for a small model.
 - OpenCode is told not to let the model think first. With that on, saying hello took it 27 to 45 seconds.
 - `ping` works without the `NET_RAW` capability, because Docker lets every user in a container ping.
+- `sqlite` and `postgres` are [DBHub](https://github.com/bytebase/dbhub) (MIT, 4.2k stars, v2.9.0 of 2026-12-27), in its
+  maker's image, to which [ours](../docker/mcp-database.Dockerfile) only adds its settings and the made-up data. It speaks
+  streamable HTTP and does both databases. [MCP Toolbox](https://github.com/googleapis/mcp-toolbox) (Apache-2.0, 17.4k stars) and
+  [Postgres MCP Pro](https://github.com/crystaldba/postgres-mcp) (MIT, 3.6k stars, PostgreSQL only) weren't tried. DBHub also has a
+  web page at the server's address, such as http://127.0.0.1:8938, with the same tool and rights.
 - There is no separate fetch server, because `search` reads pages already. Two tools for the same job
   confuse a small model.
 

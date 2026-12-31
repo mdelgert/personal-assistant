@@ -90,8 +90,58 @@ services:
     tmpfs: ["/tmp:size=256m,exec"]
     pids_limit: 256
     mem_limit: 2g
+  # Two databases with the same made-up copy of the app's own data. Both servers can only read, and see no secrets:
+  # docker/mcp-demo/database has how. For the app's real data there is compose.mcp-app-data.yaml.
+  sqlite:
+    <<: *server
+    build: &database
+      context: docker/mcp-demo
+      dockerfile: ../mcp-database.Dockerfile
+    environment: { PORT: 8938, HEALTH: /healthz, DATABASE: "sqlite:////demo/app.db" }
+    ports: ["127.0.0.1:8938:8938"]
+    networks: [sqlite]
+    command: --transport http --host 0.0.0.0 --port 8938 --config /config/dbhub.toml
+  postgres:
+    <<: *server
+    build: *database
+    environment:
+      PORT: 8939
+      HEALTH: /healthz
+      DATABASE: postgres://chat_reader:demo@postgres-data/postgres?sslmode=disable
+    ports: ["127.0.0.1:8939:8939"]
+    networks: [postgres]
+    depends_on: { postgres-data: { condition: service_healthy } }
+    command: --transport http --host 0.0.0.0 --port 8939 --config /config/dbhub.toml
+  # Only the postgres server can reach it, and it starts afresh every time. Its passwords protect nothing real.
+  postgres-data:
+    image: postgres:18.7-trixie@sha256:6ffe8a1f493d046f17c6ba72238347d9b9c63bf90d1dd385ecee394942eaf8bc
+    restart: unless-stopped
+    user: postgres
+    read_only: true
+    tmpfs: [/tmp, /var/run/postgresql, "/var/lib/postgresql:uid=999,gid=999"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    pids_limit: 128
+    mem_limit: 512m
+    environment: { POSTGRES_PASSWORD: demo-owner }
+    volumes:
+      - ./docker/mcp-demo/database/demo.sql:/docker-entrypoint-initdb.d/1.sql:ro
+      - ./docker/mcp-demo/database/views.sql:/docker-entrypoint-initdb.d/2.sql:ro
+      - ./docker/mcp-demo/database/demo-password.sql:/docker-entrypoint-initdb.d/3.sql:ro
+    networks: [postgres]
+    healthcheck:
+      # Over the network, which only opens once the data is there.
+      test: [CMD, pg_isready, -q, -h, postgres-data]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+    logging:
+      options:
+        max-size: 1m
 networks:
   shell:
+  sqlite:
+  postgres:
   # A fixed range, so that a firewall can let only the agents reach Ollama.
   agents:
     ipam:
