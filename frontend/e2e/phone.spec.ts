@@ -64,6 +64,12 @@ for (const [width, height] of [
         expect(await section.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBe(0);
         await expect.poll(() => misses(dialog)).toEqual([]);
         await expect(menu).toBeInViewport({ ratio: 1 });
+        if (name === "MCP connectors") {
+          await section.getByRole("button", { name: /^Tools of notes/ }).tap();
+          await expect(section.getByRole("listitem").first()).toBeVisible();
+          expect(await section.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBe(0);
+          await expect.poll(() => misses(dialog)).toEqual([]);
+        }
         // The end of the section can be reached too.
         await section.locator("button, a").last().scrollIntoViewIfNeeded();
         await expect(section.locator("button, a").last()).toBeInViewport({ ratio: 1 });
