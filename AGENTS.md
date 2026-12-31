@@ -80,6 +80,13 @@ Tests run in the prebuilt test container. Do not install test tools on the host.
 - Upgrades get their own issue and PR, never mixed with a feature.
 - pydantic-ai and its Harness upgrade together.
 
+## Proprietary libraries
+Matthew decided this on 2026-12-30.
+- Base images and published images never include NVIDIA's or Intel's proprietary libraries, such as
+  CUDA, cuDNN, cuBLAS or MKL. This includes the test image, and libraries hidden inside another package.
+- GPU support is opt-in. What it needs is built or pulled on the user's own computer; a one-time
+  download is fine. Never push the result to a registry, not even a private one.
+
 ## Tool permissions
 Four layers. Code enforces them; prompt wording is never the safeguard.
 1. Tool setting: Always allow, Needs approval, Always ask or Blocked.

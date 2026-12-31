@@ -163,7 +163,7 @@ def server_routes(connectors: Connectors, saved: SavedServers, cookie: str) -> A
             return "off"
         if name in connectors.locked:
             return "sign_in"
-        return "ready" if name in connectors.offered.keys() - connectors.failing else "failing"
+        return "ready" if name in connectors.ready() else "failing"
 
     def info(server: Server) -> ServerInfo:
         return ServerInfo(
