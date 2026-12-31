@@ -4,6 +4,8 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
 
 ## 2026-12-30
 
+- **An external database** is possible: with `DATABASE_URL`, chats and settings are in PostgreSQL instead of SQLite.
+  Without it nothing changes. See `docs/EXTERNAL_DATABASE.md`.
 - **Voices:** Kokoro speaks, with 28 voices to choose from and hear in Settings. Whisper can listen
   instead of Parakeet. **Before updating, run `scripts/get-speech-models.sh` again**, or voice is off.
 - **Who listens** can be chosen in Settings: Parakeet or Whisper, on the CPU or an NVIDIA GPU, without a restart.
