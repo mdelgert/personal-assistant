@@ -8,11 +8,15 @@ folder=$(mktemp -d)
 export PA_CONFIG_DIR=$folder/config PA_STATE_DIR=$folder/state PA_SPEECH_DIR=$folder/speech PA_TEST_IMAGE=personal-assistant-deploy-test
 # shellcheck source=scripts/environment.sh
 source scripts/environment.sh test
+# shellcheck source=scripts/postgres.sh
+source scripts/postgres.sh
+postgres_app=$project-postgres
 base_project=$project # The script changes $project part-way.
 clean() {
+  docker rm -f -v "$postgres_app" >/dev/null 2>&1 || true
   docker rm -f "$base_project"{,-production}-app-1 >/dev/null 2>&1 || true
   docker volume rm "$base_project"{,-production}_data >/dev/null 2>&1 || true
-  docker image rm -f $PA_TEST_IMAGE:{good,better,crashes,wrong-commit,open,exposed,exposed-too,exposed-local} >/dev/null 2>&1 || true
+  docker image rm -f $PA_TEST_IMAGE:{good,better,crashes,crashes-too,wrong-commit,open,exposed,exposed-too,exposed-local} >/dev/null 2>&1 || true
   rm -rf "$folder"
 }
 trap clean EXIT
@@ -28,6 +32,7 @@ damage="python -c \"import pathlib; pathlib.Path('/data/app.db').write_text('dam
 build good good
 build better better
 build crashes crashes "CMD $damage; exit 1"
+build crashes-too crashes-too "CMD exit 1"
 build wrong-commit other
 build open open 'CMD ["python", "-c", "import http.server as h, os\nclass A(h.BaseHTTPRequestHandler):\n  def do_GET(s): s.send_response(200); s.end_headers(); s.wfile.write(b\"{\\\"commit\\\":\\\"open\\\"}\")\nh.HTTPServer((\"127.0.0.1\", 8719), A).serve_forever()"]'
 build exposed exposed 'CMD ["uvicorn", "--factory", "--host", "0.0.0.0", "personal_assistant.api:app"]'
@@ -154,6 +159,41 @@ expect "exposed is still refused" refused exposed-local
 expect "the first password can be chosen again" choose "deploy test password" "deploy test password"
 expect "it works" sign_in
 expect "the newer version is back" scripts/deploy.sh test better
+
+# With the data in PostgreSQL. Its own port is open on this computer only.
+mkdir "$folder/tls"
+query() { docker exec "$postgres_app" psql -U postgres -tAc "$1"; }
+sign_ins() { [ "$(query 'select count(*) from sessions')" = "$1" ]; }
+backups() { docker exec "$project-app-1" ls /data/backups | wc -l; }
+unreachable() { ! scripts/deploy.sh test restart; }
+quiet() { scripts/deploy.sh test better >"$folder/said" 2>&1 && ! grep -q postgresql: "$folder/said"; }
+no_production() { ! scripts/deploy.sh test-production good && ! docker inspect "$base_project-production-app-1"; }
+expect "PostgreSQL starts" start_postgres "$postgres_app" "$folder/tls" host 8717
+cp "$env_file" "$folder/sqlite.env"
+echo "DATABASE_URL=postgresql://postgres:test@localhost:8717/postgres?sslrootcert=/database/ca.crt" >>"$env_file"
+expect "without its certificate the app doesn't start" unreachable
+install -D -m 644 "$folder/tls/ca.crt" "$database/ca.crt"
+expect "with it the app starts" scripts/deploy.sh test restart
+expect "its database is new" sign_ins 0
+expect "sign-in works" sign_in
+expect "it is saved in PostgreSQL" sign_ins 1
+expect "its tools can be set to always ask" ask_first
+made=$(backups)
+expect "an update works" scripts/deploy.sh test good
+expect "the data is still there" still_signed_in
+expect "its tools still ask" still_ask_first
+expect "crashes is refused" refused crashes-too
+expect "the previous version is back" runs good
+expect "with the same data" still_signed_in
+expect "an update never shows the address" quiet
+expect "no backup of the unused files was made" test "$(backups)" = "$made"
+cp "$env_file" "$PA_CONFIG_DIR/test-production.env"
+expect "production can't use it yet" no_production
+cp "$folder/sqlite.env" "$PA_CONFIG_DIR/test-production.env"
+cp "$folder/sqlite.env" "$env_file"
+expect "without DATABASE_URL it uses SQLite again" scripts/deploy.sh test restart
+expect "the new sign-in isn't there" eval '! still_signed_in'
+expect "the old tool settings are" eval 'sign_in && still_ask_first'
 
 # Production: only what passed above, and only after a rehearsal.
 project=$project-production port=8718

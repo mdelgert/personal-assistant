@@ -1,0 +1,11 @@
+# Added by scripts/deploy.sh for an environment with DATABASE_URL. See docs/EXTERNAL_DATABASE.md.
+services:
+  app:
+    volumes:
+      # The certificate that the database is checked with. The app can't change it.
+      - type: bind
+        source: ${PA_DATABASE:?}
+        target: /database
+        read_only: true
+        bind:
+          create_host_path: false
