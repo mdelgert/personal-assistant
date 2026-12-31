@@ -31,7 +31,7 @@ from personal_assistant.connectors import Server
 from personal_assistant.settings import Settings
 from personal_assistant.speech import Kokoro, Pronunciation
 from personal_assistant.tuning import Tuning
-from personal_assistant.voice import Speaking, VoiceSession
+from personal_assistant.voice import Speaking, VoiceSession, detection
 from personal_assistant.voice_names import DEFAULT_VOICE
 
 from .caller import SOCKET_URL, Caller, call
@@ -296,6 +296,37 @@ def test_the_chosen_voice_speaks(client: TestClient, speech: FakeSpeech) -> None
             client.websocket_connect(f"{SOCKET_URL}?id=a&{wrong}", headers={"origin": BASE_URL}),
         ):
             pass
+
+
+def test_quiet_voices_are_ignored_unless_it_is_more_sensitive(client: TestClient) -> None:
+    def silent(caller: Caller) -> bool:
+        caller.say("question", quieter=25)
+        caller.say("question", quieter=100)
+        caller.wait(lambda: not caller.waiting)
+        return not caller.said
+
+    with conversation(client) as caller:
+        assert silent(caller)
+        # Someone at the microphone is still heard, also when they speak softly.
+        caller.say("question", quieter=10)
+        caller.wait(lambda: caller.said)
+        caller.said.clear()
+        # Saved during the conversation.
+        caller.message("client-message", {"t": "tuning", "d": {"sensitivity": 90}})
+        caller.say("question", quieter=25)
+        caller.wait(lambda: caller.said)
+        caller.said.clear()
+        caller.message("client-message", {"t": "tuning", "d": {"sensitivity": 10}})
+        assert silent(caller)
+
+
+def test_what_counts_as_speech_is_written_out() -> None:
+    assert detection(Tuning()).model_dump() == {
+        "confidence": 0.7,
+        "min_volume": 0.7,
+        "start_secs": 0.3,
+        "stop_secs": 0.5,
+    }
 
 
 def test_kokoro_gets_the_blend_and_the_speed() -> None:

@@ -163,6 +163,12 @@ export type ReadAloud = {
   second?: string;
   share?: number;
   speed?: number;
+  noise_suppression?: boolean;
+  echo_cancellation?: boolean;
+  auto_gain?: boolean;
+  sensitivity?: number;
+  shortest?: number;
+  pause?: number;
   text: string;
 };
 
@@ -238,6 +244,12 @@ export type Tuning = {
   second?: string;
   share?: number;
   speed?: number;
+  noise_suppression?: boolean;
+  echo_cancellation?: boolean;
+  auto_gain?: boolean;
+  sensitivity?: number;
+  shortest?: number;
+  pause?: number;
 };
 
 export type VoiceChoice = {
