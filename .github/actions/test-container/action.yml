@@ -1,0 +1,30 @@
+name: Test container
+description: Load the test container from GitHub Actions' cache, or build it and keep it there. It is never published.
+runs:
+  using: composite
+  steps:
+    - id: name
+      shell: bash
+      run: |
+        image=$(scripts/test-image.sh name)
+        echo "image=$image" >> "$GITHUB_OUTPUT"
+        echo "key=${image/:/-}" >> "$GITHUB_OUTPUT"
+    # A pull request reads what main saved, but main never reads what a pull request saved.
+    # The file is in memory, because the runner's disk is what takes the time.
+    - id: cache
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: /dev/shm/test-container.tar
+        key: ${{ steps.name.outputs.key }}
+    - shell: bash
+      env:
+        IMAGE: ${{ steps.name.outputs.image }}
+        HIT: ${{ steps.cache.outputs.cache-hit }}
+      run: |
+        if [ "$HIT" = true ]; then
+          docker load -i /dev/shm/test-container.tar
+          rm /dev/shm/test-container.tar
+        else
+          scripts/test-image.sh
+          docker save -o /dev/shm/test-container.tar "$IMAGE"
+        fi

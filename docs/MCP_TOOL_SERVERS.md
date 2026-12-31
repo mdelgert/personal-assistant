@@ -14,7 +14,7 @@ work is in [MCP tools](MCP.md). Facts, stars and dates were checked on 2026-12-3
 
 ## Demo kit
 
-Five small servers to try the **MCP connectors** screen with. They run only once you start them, listen on
+Six small servers to try the **MCP connectors** screen with. They run only once you start them, listen on
 this computer only, and are no part of the app. From a copy of this repository:
 
 ```sh
@@ -35,6 +35,11 @@ token empty and the trust box off:
 | `time` | `http://127.0.0.1:8934/mcp` | [Time](https://github.com/modelcontextprotocol/servers/tree/main/src/time) in other places | 3 |
 | `memory` | `http://127.0.0.1:8935/mcp` | [Memory](https://github.com/modelcontextprotocol/servers/tree/main/src/memory): facts it keeps between chats | 9 |
 | `shell` | `http://127.0.0.1:8936/mcp` | [Commands](https://github.com/tumf/mcp-shell-server), such as `ip`, `ping`, `curl` and `dig`, run inside its container. Read [its rules](#the-shell-server) first | 1 |
+| `agents` | `http://127.0.0.1:8937/mcp` | The coding agents [OpenCode](https://github.com/anomalyco/opencode) and [Pi](https://github.com/earendil-works/pi), with your own Ollama. Read [what they need](#the-agents-server) first | 2 |
+
+`files` can look through its whole container, such as `/etc` and `/usr`, but nothing of this computer is in there. It
+can write only in `/demo`, which is kept, and `/tmp`, which is emptied when it restarts. The rest is read-only, and
+`/root` is closed to it.
 
 ### The `shell` server
 
@@ -53,9 +58,27 @@ It runs real commands, chosen by a model that can be wrong or be misled by a web
 - Only the commands listed under `ALLOW_COMMANDS` in the Compose file run. There is no `bash`. The list keeps a
   model on track; the container is what protects you.
 
-`files` can look through its whole container, such as `/etc` and `/usr`, but nothing of this computer is in there. It
-can write only in `/demo`, which is kept, and `/tmp`, which is emptied when it restarts. The rest is read-only, and
-`/root` is closed to it.
+### The `agents` server
+
+`ask_opencode` and `ask_pi` each give a coding agent one task. It writes and runs programs by itself, without asking
+again, in a scratch folder inside its container, and answers with what it said at the end. Approving the call
+approves all of that, so the rules of `shell` apply: **Always ask**, never **Always allow**. It is shut in the same
+way, and can use the network the same way.
+
+- **Ollama must be reachable from a container.** It has to listen beyond `127.0.0.1` (`OLLAMA_HOST=0.0.0.0` in its
+  service), and a firewall must let the agents in. With ufw, this opens it to them only:
+
+  ```sh
+  sudo ufw allow from 172.30.36.0/24 to any port 11434 proto tcp comment "MCP demo agents"
+  ```
+
+  Listening beyond `127.0.0.1` without a firewall would open Ollama to your whole network.
+- **The model** is `qwen3.5:4b`, which this app has loaded anyway. For another one that you have pulled, start the
+  kit with `AGENT_MODEL=gemma4:12b` in front.
+- **100 seconds** a task, one task at a time, and the last 16,000 bytes of the answer. The app itself gives up after
+  120 seconds. When a task ends, everything it started is stopped.
+- An agent remembers nothing from one task to the next. Its files stay until the container restarts. It has Node and
+  Python, but no compiler and no Git.
 
 ### What to say or type
 
@@ -85,6 +108,8 @@ starters of your own, they stay as they are: **Restore default** under **Setting
 | `shell` * | "What's this container's IP? Then ping 1.1.1.1 three times." | `shell_execute`, 2 to 4 times | An address such as 172.24.0.2, and that no pings were lost |
 | `shell` | "Get the headers of https://example.com with curl." | `shell_execute` | Status 200 |
 | `shell` | "Run dig example.com and tell me its address." | `shell_execute` | One or two addresses |
+| `agents` * | "Ask OpenCode to write a program that adds up the numbers from 1 to 1000, run it, and tell me the result." | `ask_opencode`, sometimes twice | 500,500 |
+| `agents` * | "Ask Pi to write a program that adds up the first ten prime numbers, run it, and tell me the sum." | `ask_pi` | 129 |
 
 Also worth trying: press **Deny**, turn a server off with its switch, and set a server's read-only tools to
 **Always allow** so that only changes ask. Keep `fetch_content` asking.
@@ -109,6 +134,11 @@ small model use the wrong option, as did one of three tries of the wording above
 was stopped after 30 seconds, endless output at the limit, writing to the system failed, and the other demo servers
 could not be reached from it.
 
+`agents` was tried with the same model on both sides: this app's, and the agents' own. The starter for OpenCode was
+right seven times out of seven, and the one for Pi six out of seven (once the sum came out as 65), in 4 to 13 seconds. A looser one, FizzBuzz up to 100, was read out wrong twice out of three.
+With `gemma4:12b` a small task took 12 to 17 seconds instead of 2 to 6. A task that waited for ever was stopped after
+100 seconds.
+
 ### How it is made
 
 - [`compose.mcp-demo.yaml`](../compose.mcp-demo.yaml) [`mcp-demo.Dockerfile`](../docker/mcp-demo.Dockerfile)
@@ -122,6 +152,11 @@ could not be reached from it.
   chosen for its built-in time and output limits. It calls itself no sandbox, hence the container.
   [mcp-server-commands](https://github.com/g0t4/mcp-server-commands) (MIT) gives a full shell, and its README names
   no limits. [mcp-shell](https://github.com/sonirico/mcp-shell) (GPL-3.0) runs commands only in its unsafe mode.
+- `agents` is a [small script](../docker/mcp-demo/agents.py) in an [image of its own](../docker/mcp-agents.Dockerfile),
+  with OpenCode 2.7.0 and Pi 1.12.0 (both MIT). Neither is an MCP server: `opencode mcp` and `pi mcp` set up the
+  servers they use. [opencode-mcp](https://github.com/AlaeddineMessadi/opencode-mcp) (MIT, 189 stars) makes OpenCode
+  one, but with 70 tools and sessions to keep track of, which is too much for a small model.
+- OpenCode is told not to let the model think first. With that on, saying hello took it 27 to 45 seconds.
 - `ping` works without the `NET_RAW` capability, because Docker lets every user in a container ping.
 - There is no separate fetch server, because `search` reads pages already. Two tools for the same job
   confuse a small model.

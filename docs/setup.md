@@ -15,15 +15,18 @@ What was set when the repository was created, and what is left.
 - In T3, turn on automatic worktree cleanup for merged PRs, under Settings, Worktrees, Cleanup.
 - Choose the second machine for backups.
 
-## The two published images
+## The two images
 
-| | `ghcr.io/mdelgert/personal-assistant` | `ghcr.io/mdelgert/personal-assistant-test` |
+Only the app's image is published. Nothing else is ever pushed to a registry.
+
+| | `ghcr.io/mdelgert/personal-assistant` | `personal-assistant-test` |
 |---|---|---|
 | What it is | The app. Staging and production run it | The toolbox for tests, in CI and on your own computer |
-| Holds | The app and what it needs to run | Playwright with its browsers, Python with uv, Node, pnpm, gitleaks and every locked dependency. No app code and no secrets |
+| Published | On GHCR | Never. It is built on your computer, and kept in GitHub Actions' cache for CI |
+| Holds | The app and what it needs to run | Playwright with Chromium's headless shell, Python with uv, Node, pnpm, gitleaks and every locked dependency. No app code and no secrets |
 | Made from | `Dockerfile` | `docker/test.Dockerfile` |
 | Tag | The commit. `latest` is the newest one, for trying the app elsewhere. What [an NVIDIA GPU](VOICE.md#turn-on-the-gpu) needs is added on the computer that has one | A hash of its Dockerfile and the dependency files, from `scripts/test-image.sh` |
-| Size | About 0.9 GB | About 5 GB |
+| Size | About 0.9 GB | About 3 GB |
 
 - **Deploying:** staging runs the image of the newest commit on `main` that has one. Production gets the
   very image that staging tested, by its digest. Nothing is built again. With an NVIDIA GPU that is the image
@@ -32,15 +35,14 @@ What was set when the repository was created, and what is left.
   is. To deploy, name the commit that staging runs, which `scripts/status.sh` shows, not the newest one.
   `scripts/documents.sh` lists what counts as a document.
 - **Testing:** `make check` and the other test targets run in the test image, with the source mounted
-  read-only. `scripts/test-image.sh` uses the one on this computer, else pulls it, else builds it.
+  read-only. `scripts/test-image.sh` uses the one on this computer, else builds it.
   It changes only when a tool or dependency does.
 - **Why there are two:** tests don't install browsers and dependencies each time, they run in the
   same environment here and on GitHub, and the app's image stays small, without test tools.
-- **Who can pull them:** only the app's image has to be public, for the one `docker run` command in
-  the README. The test image works as a private one too: CI signs in, and a computer that can't pull
-  it builds it. Both are public now, and GitHub can't make a public package private again.
-
-Only CI on `main` publishes either of them, in `.github/workflows/publish.yml`.
+- **Nothing proprietary:** the test image holds only the browser that the tests use. A full Chrome would bring
+  Google's Widevine.
+- **Who can pull the app's image:** everyone, for the one `docker run` command in the README. Only CI on `main`
+  publishes it, in `.github/workflows/publish.yml`.
 
 ## Setting up a computer to run it
 1. Install Docker, Git, Make, `gh` and Ollama, then run `ollama pull qwen3.5:4b`.
@@ -54,7 +56,7 @@ Only CI on `main` publishes either of them, in `.github/workflows/publish.yml`.
 - Edit the exact version, then run `make lock`. It works in a container.
 - After changing the API, run `make api-types` to update the front end's types.
 - Python, Node, uv and pnpm versions also appear in `mise.toml` and the Dockerfiles, and the
-  Playwright package must match its image. `make check` fails if they differ, so a Dependabot PR
+  Playwright package must match `docker/test.Dockerfile`. `make check` fails if they differ, so a Dependabot PR
   that changes only one of them needs the others updated by hand.
 - New releases wait a week. For an urgent security fix, use the exception settings in
   `backend/pyproject.toml` and `frontend/pnpm-workspace.yaml`.

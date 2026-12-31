@@ -65,6 +65,10 @@ for (const [width, height] of [
         await expect.poll(() => misses(dialog)).toEqual([]);
         await expect(menu).toBeInViewport({ ratio: 1 });
         if (name === "MCP connectors") {
+          await section.getByRole("button", { name: /^Tools of notes/ }).tap();
+          await expect(section.getByRole("listitem").first()).toBeVisible();
+          expect(await section.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBe(0);
+          await expect.poll(() => misses(dialog)).toEqual([]);
           // Wide enough to read what is typed.
           const address = await section.getByLabel("Address").boundingBox();
           expect(address?.width).toBeGreaterThan(200);
