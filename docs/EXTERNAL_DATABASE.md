@@ -226,7 +226,7 @@ scripts/deploy.sh staging restart
 ```
 
 It should end with "staging: runs with its current settings". The password for signing in is the same. Chats and settings
-start empty, so sign in again. On the VM, `su postgres -c "psql pa_staging -c '\dt'"` lists the app's tables.
+start empty, so sign in again. To bring them along, use [migrate-db](#moving-the-data) instead of this step. On the VM, `su postgres -c "psql pa_staging -c '\dt'"` lists the app's tables.
 
 **To go back**, remove the line and restart the same way. The chats and settings from before are there again.
 
@@ -262,11 +262,30 @@ does the same job.
 
 ## Moving the data
 
-**Start fresh.** The data on both test boxes is demo data, and Matthew decided that it may be lost. Set `DATABASE_URL`, and
-the app makes its tables. Remove the line to go back to SQLite, with everything as it was. Nothing is copied either way.
+Start with SQLite, and move up later or never. One command copies everything and then uses the other database: all chats
+with their pictures, settings, model services, MCP servers, tool permissions, ratings, waiting approvals and sign-ins.
 
-A copy is possible later if it is ever wanted. The tables have the same columns in both, the chats too, so it would be one
-script that runs while the app is stopped.
+```bash
+scripts/deploy.sh staging migrate-db --to postgresql   # asks for the address, the same as for DATABASE_URL
+scripts/deploy.sh staging migrate-db --to sqlite       # the way back
+```
+
+First do steps 1 to 4 of [Staging, step by step](#staging-step-by-step). The app is off while it copies, for seconds with
+a small database. You can also give the address itself instead of `postgresql`, but then your shell remembers the password.
+
+- **The old database is only read.** To undo a move, change the `DATABASE_URL` line back and run
+  `scripts/deploy.sh staging restart`. What was said since the move is then only in the other one.
+- **It compares before it switches:** the rows of every table and the messages of every chat, and it opens each chat. If
+  anything is different or fails, the app starts again with the database it had.
+- **A target with data is refused.** That includes going back to SQLite, where the data from before the move still is. Add
+  `--force` to replace it. The command says what it replaces, and first saves it as an ordinary backup in `/data/backups`.
+  In PostgreSQL all of it is one transaction; SQLite's files are swapped only once the new ones are finished.
+- After `--to sqlite`, the address stays in the settings file as a comment.
+- **Production can't do this yet.**
+- The keys and the MCP sign-ins stay in `/data`, where both use them. Nothing has to be entered again.
+
+Without `scripts/deploy.sh`: stop the app, then run `python -m personal_assistant.move_data` in its image, with the same
+volume and settings. It explains itself. Then change `DATABASE_URL`.
 
 ## Building it
 
@@ -277,6 +296,7 @@ script that runs while the app is stopped.
 | C | `DATABASE_URL`, the chats in PostgreSQL, tests on both in CI ([#233](https://github.com/mdelgert/personal-assistant/issues/233)) | 700 lines | Done |
 | D | Deploying with it: the certificate, no backup of files that aren't used, exact steps for staging ([#234](https://github.com/mdelgert/personal-assistant/issues/234)) | 350 lines | Done |
 
-Each step works by itself, so stopping after any of them is safe. Not planned: the MCP sign-ins and the keys in the
-database, copying old data, and production on an external database, which first needs a backup that `scripts/deploy.sh` can
+Each step works by itself, so stopping after any of them is safe. Moving the data came later
+([#245](https://github.com/mdelgert/personal-assistant/issues/245)). Not planned: the MCP sign-ins and the keys in the
+database, switching in Settings while the app runs, and production on an external database, which first needs a backup that `scripts/deploy.sh` can
 make and check.
