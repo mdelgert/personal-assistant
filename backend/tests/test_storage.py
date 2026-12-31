@@ -126,6 +126,16 @@ def test_a_later_migration_runs_once_after_a_backup(tmp_path: Path) -> None:
     assert query(backup_path(database.path, FIRST), "SELECT value FROM preferences") == [("1",)]
 
 
+def test_going_back_leaves_a_newer_database_alone(tmp_path: Path) -> None:
+    database = Database(tmp_path / "app.db")
+    change = 'op.execute("CREATE TABLE later (x)")'
+    database.migrate(with_next_migration(tmp_path / "next", change))
+    before = shape(database.path)
+    database.migrate()
+    Preferences(database).set("voice", "works")
+    assert shape(database.path) == before
+
+
 def test_a_later_migration_that_fails_changes_nothing(tmp_path: Path) -> None:
     database = Database(tmp_path / "app.db")
     database.migrate()

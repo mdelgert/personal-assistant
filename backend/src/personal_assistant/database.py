@@ -108,11 +108,12 @@ class Database:
             run_numbered_sql(self.path)
         config = Config()
         config.set_main_option("script_location", str(folder).replace("%", "%%"))
-        newest = ScriptDirectory.from_config(config).get_current_head()
+        known = [each.revision for each in ScriptDirectory.from_config(config).walk_revisions()]
         engine = self.engine.execution_options(begin="BEGIN IMMEDIATE")
         with engine.begin() as connection:
             now = MigrationContext.configure(connection).get_current_revision()
-            if now == newest:
+            # One it doesn't know is from a newer version of the app, which this one went back from.
+            if now and now not in known[1:]:
                 return
             if now:
                 copy_database(self.path, backup_path(self.path, now))
