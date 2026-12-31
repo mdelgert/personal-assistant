@@ -64,6 +64,11 @@ for (const [width, height] of [
         expect(await section.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBe(0);
         await expect.poll(() => misses(dialog)).toEqual([]);
         await expect(menu).toBeInViewport({ ratio: 1 });
+        if (name === "MCP connectors") {
+          // Wide enough to read what is typed.
+          const address = await section.getByLabel("Address").boundingBox();
+          expect(address?.width).toBeGreaterThan(200);
+        }
         // The end of the section can be reached too.
         await section.locator("button, a").last().scrollIntoViewIfNeeded();
         await expect(section.locator("button, a").last()).toBeInViewport({ ratio: 1 });

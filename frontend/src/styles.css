@@ -164,11 +164,19 @@
   }
 }
 
+/* In a layer, so what asks for more width gets it. */
+@layer components {
+  @variant phone {
+    [data-settings] :is(button, a) {
+      min-width: 2.75rem;
+    }
+  }
+}
+
 /* Room for a finger in Settings on a phone. Not in a layer, so it wins over the components' own sizes. */
 @variant phone {
   [data-settings] {
     & :is(button, a, textarea, input:not([type="checkbox"]), [data-slot="input-group"]) {
-      min-width: 2.75rem;
       min-height: 2.75rem;
     }
     & a {
