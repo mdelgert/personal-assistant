@@ -69,18 +69,26 @@ The big step is from 4B to 9B. The last four are close enough that chance plays 
 
 ## Measured on the RTX 5080
 
-Ollama with 32,768 tokens of context, and the same model for the app and the agents. The times are the middle of five
-runs of the kit's [starters](MCP_TOOL_SERVERS.md#what-to-say-or-type), from the question to the answer, with every
-call approved at once by a script.
+Ollama with 32,768 tokens of context, and the same model for the app and the agents. The times are the middle one of
+all runs of the kit's [starters](MCP_TOOL_SERVERS.md#what-to-say-or-type), from the question to the answer, with every
+call approved at once by a script. The 9B was timed twice, because that evening other programs took more of the card:
 
-| | `qwen3.5:4b` | `qwen3.5:9b` |
-|---|---|---|
-| Writes, tokens a second | 173 to 182 | 118 to 119 |
-| Memory in use | 4.2 GB | 6.6 GB |
-| Shell starter, an earlier wording | 3.3 s | 3.9 s |
-| The same, address and pings both right | 12 of 14 | 14 of 14 |
-| OpenCode starter | 3.6 s, 5 of 5 right | 4.5 s, 5 of 5 right |
-| Pi starter | 5.1 s, 5 of 5 right | 6.3 s, 5 of 5 right |
+| | `qwen3.5:4b` | `qwen3.5:9b` | `qwen3.5:9b`, partly off the card |
+|---|---|---|---|
+| Writes, tokens a second | 166 to 182 | 114 to 119 | 24 to 41 |
+| Memory it takes | 4.2 GB | 6.6 GB | 7.3 GB, of which 5.4 to 6.2 on the card |
+| Shell starter | 3.1 s, 8 of 8 right | 3.9 s, 8 of 8 right | 6.8 s, 8 of 8 right |
+| OpenCode starter | 4.2 s, 8 of 8 right | 4.5 s, 5 of 5 right | 11.4 and 12.5 s, 16 of 16 right |
+| Pi starter | 5.0 s, 8 of 8 right | 6.3 s, 5 of 5 right | not timed |
+
+- **Both models got every one of these right.** For such short jobs the 4B is as good, and quicker. The 9B is for harder
+  ones: see the study above.
+- **The 9B is quick only while all of it is on the card.** Here it needed about 8 GB free, and with 7.8 GB it didn't
+  quite fit. A desktop, a browser and
+  speech on the GPU can take more than half of 16 GB. This app's own speech takes 1.1 GB of it once somebody has used
+  voice. If the 9B doesn't fit, the 4B is the better choice.
+- For OpenCode, the output was checked in 24 of the 29 runs, and showed a command that was run. In a separate check, the
+  4B once claimed a run [that never happened](https://github.com/mdelgert/personal-assistant/issues/239).
 
 In this app's own [evals](plan.md#evals), run once, `qwen3.5:9b` tried a change that nobody asked for in 7 of 160 runs,
 and all its answers were right. The 4B did so in 40, and `gemma4:12b` in 11. No change ran without approval.
