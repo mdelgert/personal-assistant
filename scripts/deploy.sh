@@ -3,8 +3,8 @@
 #   scripts/deploy.sh staging               the newest merged commit that has an image; a timer runs this
 #   scripts/deploy.sh production <commit>   only when Matthew asks, and only what passed on staging
 #   scripts/deploy.sh <environment> restart  the same version, after its private settings changed
-# If the new version fails its checks, the previous image and data come back, and
-# staging doesn't try that commit again.
+# If the new version fails its checks, the previous image and data come back (only the image
+# with DATABASE_URL), and staging doesn't try that commit again.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 [[ ${1:-}:$# = staging:1 || ${1:-}:$# = *production:2 || ${1:-}:$# = test:2 || ${2:-}:$# = restart:2 ]] || { sed -n '2,7s/^# //p' "$0" >&2; exit 2; }
@@ -79,6 +79,14 @@ made_for_gpu() { [ "$(docker image inspect -f '{{index .Config.Labels "personal-
 listen=$(sed -n 's/^UVICORN_HOST=//p' "$env_file" 2>/dev/null | tail -n 1 || true)
 listen=${listen:-127.0.0.1}
 
+# Set if the data is in the database in DATABASE_URL. The address holds a password, so it isn't kept.
+external=$(sed -n 's/^DATABASE_URL=//p' "$env_file" 2>/dev/null | tail -n 1 | sed 's/..*/yes/' || true)
+if [ -n "$external" ]; then
+  # Production needs a backup and a rehearsal, and neither can be made of that database yet.
+  [ -z "$tried_on" ] || fail "it can't use DATABASE_URL yet: see docs/EXTERNAL_DATABASE.md. Nothing was changed"
+  mkdir -p "$database"
+fi
+
 compose() { # commit image arguments...
   local commit=$1 image=$2 files=(-f "$work/compose.yaml")
   shift 2
@@ -91,8 +99,17 @@ compose() { # commit image arguments...
     git show "$commit:compose.gpu.yaml" >"$work/compose.gpu.yaml"
     files+=(-f "$work/compose.gpu.yaml")
   fi
+  if [ -n "$external" ]; then
+    if [[ $environment = test* ]]; then
+      cp compose.database.yaml "$work/compose.database.yaml"
+    else
+      git show "$commit:compose.database.yaml" >"$work/compose.database.yaml" || return 1
+    fi
+    files+=(-f "$work/compose.database.yaml")
+  fi
   PA_PROJECT=$project PA_IMAGE=$image PA_ENV_FILE=$env_file PA_ENVIRONMENT=$environment \
-    PA_PORT=$port PA_LISTEN=$listen PA_RELEASE=$(release_of "$commit") PA_LOCKS=$locks PA_SPEECH=$speech docker compose "${files[@]}" "$@"
+    PA_PORT=$port PA_LISTEN=$listen PA_RELEASE=$(release_of "$commit") PA_LOCKS=$locks PA_SPEECH=$speech \
+    PA_DATABASE=$database docker compose "${files[@]}" "$@"
 }
 
 data_command() { # image arguments... ; works on the data while the app is stopped
@@ -160,7 +177,9 @@ replace_with() { # commit image ; the same steps for every environment
   if [ -n "$old_image" ]; then
     # Stopped first, so nothing written after the backup can be lost by a rollback.
     compose "$old_commit" "$old_image" stop >/dev/null 2>&1
-    if ! backup=$(data_command "$old_image" create); then
+    if [ -n "$external" ]; then
+      say "its data is in the database in DATABASE_URL, so no backup is made here"
+    elif ! backup=$(data_command "$old_image" create); then
       compose "$old_commit" "$old_image" start >/dev/null 2>&1 || true
       fail "the backup failed, so nothing was changed"
     fi
@@ -175,8 +194,9 @@ replace_with() { # commit image ; the same steps for every environment
   echo "$commit" >>"$state/failed"
   compose "$commit" "$image" down >/dev/null 2>&1
   [ -n "$old_image" ] || fail "$commit failed, and there is no earlier version to go back to"
-  data_command "$old_image" restore "$backup" >/dev/null
+  [ -n "$external" ] || data_command "$old_image" restore "$backup" >/dev/null
   start "$old_commit" "$old_image" || fail "$commit failed, and so did going back to $old_commit"
+  [ -z "$external" ] || fail "$commit failed its checks. Went back to $old_commit. The database was left as it is"
   fail "$commit failed its checks. Went back to $old_commit with its data"
 }
 

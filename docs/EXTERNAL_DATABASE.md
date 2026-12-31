@@ -3,7 +3,8 @@
 **In short:** SQLite stays the default, and nobody has to run a database. For Matthew's homelab, use **PostgreSQL 18.7**
 in a small Debian VM on Proxmox, turned on with one setting, `DATABASE_URL`. Back it up to the Synology with pgBackRest.
 
-Versions and facts were checked on 2026-12-30. Part of this is still being built: see [Building it](#building-it).
+Versions and facts were checked on 2026-12-30. To set it up, follow [Staging, step by step](#staging-step-by-step).
+Production can't use it yet: see [Building it](#building-it).
 
 ## How the app stores data today
 
@@ -161,6 +162,78 @@ the keys of model services again and sign in to the MCP servers again. Chats and
 **If the database can't be reached** the app doesn't start, or answers with an error until it is back. That is the price
 of an external database: the app now needs the VM, the network and its own computer. SQLite needs only the last one.
 
+## Staging, step by step
+
+The examples use `db.home.example` for the VM's name, 192.168.1.30 for its address and 192.168.1.20 for the app's
+computer. Use your own. These commands were tried on a clean Debian 13.8.
+
+**1. On the VM**, made as [above](#the-vm), as root:
+
+```bash
+apt update && apt install -y openssl ca-certificates postgresql-common
+/usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+apt install -y postgresql-18=18.7-1.pgdg13+5 pgbackrest=2.60.2-1.pgdg13+1
+```
+
+**2. On your own computer**, make the three certificate files as in [Encryption](#encryption). Copy `server.crt` and
+`server.key` to the VM. There, in the folder with those two:
+
+```bash
+install -o postgres -g postgres -m 600 server.crt server.key /etc/postgresql/18/main/
+cat >/etc/postgresql/18/main/conf.d/personal-assistant.conf <<'END'
+listen_addresses = 'localhost,192.168.1.30'
+shared_buffers = 512MB
+ssl_min_protocol_version = 'TLSv1.3'
+ssl_cert_file = '/etc/postgresql/18/main/server.crt'
+ssl_key_file = '/etc/postgresql/18/main/server.key'
+END
+sed -i '/^host/d' /etc/postgresql/18/main/pg_hba.conf
+echo 'hostssl  pa_staging  pa_staging  192.168.1.20/32  scram-sha-256' >>/etc/postgresql/18/main/pg_hba.conf
+systemctl restart postgresql@18-main
+```
+
+**3. Still on the VM**, run `openssl rand -hex 32` for a password, then `su postgres -c psql` and in it:
+
+```sql
+CREATE ROLE pa_staging LOGIN CONNECTION LIMIT 20;
+CREATE DATABASE pa_staging OWNER pa_staging TEMPLATE template0
+  ENCODING 'UTF8' LOCALE_PROVIDER builtin BUILTIN_LOCALE 'C.UTF-8';
+REVOKE ALL ON DATABASE pa_staging FROM PUBLIC;
+\password pa_staging
+```
+
+The last line asks for the password, so it isn't kept in a history or a log.
+
+**4. On the app's computer**, in the repository's folder that the staging timer uses:
+
+```bash
+git pull --ff-only   # scripts/deploy.sh must be the version that knows DATABASE_URL
+install -D -m 644 ca.crt ~/.config/personal-assistant/database/staging/ca.crt
+openssl s_client -starttls postgres -connect db.home.example:5432 -verify_hostname db.home.example \
+  -CAfile ~/.config/personal-assistant/database/staging/ca.crt </dev/null 2>/dev/null | grep 'Verify return code'
+```
+
+It must say `Verify return code: 0 (ok)`. Nothing has changed for the app so far.
+
+**5. Turn it on.** Add this line to `~/.config/personal-assistant/staging.env` with an editor, then restart:
+
+```text
+DATABASE_URL=postgresql://pa_staging:PASSWORD@db.home.example/pa_staging?sslrootcert=/database/ca.crt
+```
+
+```bash
+scripts/deploy.sh staging restart
+```
+
+It should end with "staging: runs with its current settings". The password for signing in is the same. Chats and settings
+start empty, so sign in again. On the VM, `su postgres -c "psql pa_staging -c '\dt'"` lists the app's tables.
+
+**To go back**, remove the line and restart the same way. The chats and settings from before are there again.
+
+**While it is on**, `scripts/deploy.sh` makes no backup before an update, and says so. If a new version fails, the
+version before it comes back and the database stays as it is. A new version may already have changed its tables, so that
+only works because the app's migrations add things and don't take them away. For anything worse, use the backups below.
+
 ## Backups
 
 With an external database the app makes no backups of its own. These are on the VM:
@@ -202,7 +275,7 @@ script that runs while the app is stopped.
 | A | This document ([#231](https://github.com/mdelgert/personal-assistant/issues/231)) | | Done |
 | B | SQLAlchemy and Alembic, still only SQLite. The first migration is the tables as they are ([#232](https://github.com/mdelgert/personal-assistant/issues/232)) | 700 lines | Done ([#237](https://github.com/mdelgert/personal-assistant/pull/237)) |
 | C | `DATABASE_URL`, the chats in PostgreSQL, tests on both in CI ([#233](https://github.com/mdelgert/personal-assistant/issues/233)) | 700 lines | Done |
-| D | Deploying with it: the certificate, no backup of files that aren't used, exact steps for staging ([#234](https://github.com/mdelgert/personal-assistant/issues/234)) | 200 lines | Next |
+| D | Deploying with it: the certificate, no backup of files that aren't used, exact steps for staging ([#234](https://github.com/mdelgert/personal-assistant/issues/234)) | 350 lines | Done |
 
 Each step works by itself, so stopping after any of them is safe. Not planned: the MCP sign-ins and the keys in the
 database, copying old data, and production on an external database, which first needs a backup that `scripts/deploy.sh` can
