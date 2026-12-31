@@ -10,10 +10,11 @@ runs:
         echo "image=$image" >> "$GITHUB_OUTPUT"
         echo "key=${image/:/-}" >> "$GITHUB_OUTPUT"
     # A pull request reads what main saved, but main never reads what a pull request saved.
+    # In memory, and with layers that Docker needn't decompress: loading is what takes the time.
     - id: cache
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: /tmp/test-container.tar
+        path: /dev/shm/test-container.tar
         key: ${{ steps.name.outputs.key }}
     - shell: bash
       env:
@@ -21,8 +22,10 @@ runs:
         HIT: ${{ steps.cache.outputs.cache-hit }}
       run: |
         if [ "$HIT" = true ]; then
-          docker load -i /tmp/test-container.tar
+          docker load -i /dev/shm/test-container.tar
+          rm /dev/shm/test-container.tar
         else
           scripts/test-image.sh
-          docker save -o /tmp/test-container.tar "$IMAGE"
+          docker buildx build -f docker/test.Dockerfile -t "$IMAGE" \
+            --output type=docker,dest=/dev/shm/test-container.tar,compression=uncompressed,force-compression=true .
         fi
