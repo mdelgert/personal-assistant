@@ -39,11 +39,11 @@ default would stop later improvements from arriving.
 |---|---|---|---|---|
 | Default instructions | Helpful and concise, says when it doesn't know, rules for tools | [`agent.py:10`](../backend/src/personal_assistant/agent.py#L10) | Settings, Instructions | SQLite, `preferences`. Never saved while it is the default |
 | Longest instructions | 6000 characters | [`instruction_routes.py:15`](../backend/src/personal_assistant/instruction_routes.py#L15) | Code only | Code |
-| Voice rules, added last in a call | One to three short, plain sentences. No lists, tables, code or links unless asked | [`replies.py:41`](../backend/src/personal_assistant/replies.py#L41) | Code only | Code |
+| Voice rules, added last in a call | One to three short, spoken sentences. Code, tables and lists asked for are written in full | [`replies.py:41`](../backend/src/personal_assistant/replies.py#L41) | Code only | Code |
 | Follow-up suggestions, the prompt | Suggest what the owner may send next | [`suggestions.py:12`](../backend/src/personal_assistant/suggestions.py#L12) | Code only | Code |
 | Follow-up suggestions, how many | 3, each up to 80 characters, within 20 s | [`suggestions.py:20`](../backend/src/personal_assistant/suggestions.py#L20) | Code only | Code |
 | Safety check for Auto, the prompt | Allow only what was clearly asked for and is easy to undo. Not in use: Auto isn't available | [`checker.py:11`](../backend/src/personal_assistant/checker.py#L11) | Code only | Code |
-| Spoken notices | "I need your approval for that. Please answer on the screen." and two more | [`voice.py:63`](../backend/src/personal_assistant/voice.py#L63) | Code only | Code |
+| Spoken notices | "I need your approval for that. Please answer on the screen." and two more | [`voice.py:62`](../backend/src/personal_assistant/voice.py#L62) | Code only | Code |
 
 ### Chat
 
@@ -52,7 +52,7 @@ default would stop later improvements from arriving.
 | Starters on an empty chat | Five: road trip, dinner party, Monty Hall, table, code. At most 8 | [`starter_routes.py:20`](../backend/src/personal_assistant/starter_routes.py#L20) | Settings, Starters | SQLite, `preferences`. Never saved while they are the default |
 | Default model | `qwen3.5:4b` | [`settings.py:28`](../backend/src/personal_assistant/settings.py#L28) | Settings, Models, or `PA_MODEL` for before you choose | SQLite, `preferences`, or env file |
 | Model of a chat | The default model | [`chats.py:173`](../backend/src/personal_assistant/chats.py#L173) | The menu under the message box | SQLite, with the chat |
-| Thinking before a reply | Off for Ollama | [`agent.py:34`](../backend/src/personal_assistant/agent.py#L34) | Code only | Code |
+| Thinking before a reply | Off for Ollama | [`agent.py:31`](../backend/src/personal_assistant/agent.py#L31) | Code only | Code |
 | Longest reply, Anthropic | 8192 tokens | [`providers.py:39`](../backend/src/personal_assistant/providers.py#L39) | Code only | Code |
 | Model requests in one reply | 20 | [`replies.py:37`](../backend/src/personal_assistant/replies.py#L37) | Code only | Code |
 | Model requests in one chat | 1000 | [`replies.py:38`](../backend/src/personal_assistant/replies.py#L38) | Code only | Code |
@@ -81,10 +81,10 @@ first unless you set its tool to Always allow.
 | Start in voice mode | Off | [`preferences.ts:7`](../frontend/src/preferences.ts#L7) | Settings, Voice | This browser, `localStorage` |
 | Who listens | Whisper large-v3-turbo with a GPU and its files, otherwise Parakeet | [`voice_routes.py:31`](../backend/src/personal_assistant/voice_routes.py#L31) | Settings, Voice, or `PA_LISTENER` for before you choose | SQLite, `preferences`, or env file |
 | GPU or CPU | GPU, if the model and the computer can | [`voice_routes.py:150`](../backend/src/personal_assistant/voice_routes.py#L150) | Settings, Voice | SQLite, `preferences` |
-| When sound counts as speech | Pipecat's defaults: confidence 0.7, volume 0.6, 0.2 s to start and to stop | [`voice.py:294`](../backend/src/personal_assistant/voice.py#L294) | Code only | Code of Pipecat, `VADParams` |
-| When your turn ends | Pipecat's defaults: its Smart Turn model says you are done, or 3 s of silence | [`voice.py:296`](../backend/src/personal_assistant/voice.py#L296) | Code only | Code of Pipecat, `SmartTurnParams` |
+| When sound counts as speech | Pipecat's defaults: confidence 0.7, volume 0.6, 0.2 s to start and to stop | [`voice.py:260`](../backend/src/personal_assistant/voice.py#L260) | Code only | Code of Pipecat, `VADParams` |
+| When your turn ends | Pipecat's defaults: its Smart Turn model says you are done, or 3 s of silence | [`voice.py:262`](../backend/src/personal_assistant/voice.py#L262) | Code only | Code of Pipecat, `SmartTurnParams` |
 | Clean-up of the microphone's sound | Echo, noise and level: all on | [`sound.ts:24`](../frontend/src/voice/sound.ts#L24) | Code only | Code |
-| A call ends after silence | 10 minutes | [`voice.py:60`](../backend/src/personal_assistant/voice.py#L60) | Code only | Code |
+| A call ends after silence | 10 minutes | [`voice.py:59`](../backend/src/personal_assistant/voice.py#L59) | Code only | Code |
 | Trying again after a lost connection | 5 times: after 0.5, 1, 2, 4 and 8 s | [`conversation.ts:59`](../frontend/src/voice/conversation.ts#L59) | Code only | Code |
 | Processor threads for speech | 4 | [`speech.py:33`](../backend/src/personal_assistant/speech.py#L33) | Code only | Code |
 

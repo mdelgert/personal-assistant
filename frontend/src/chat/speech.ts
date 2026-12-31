@@ -132,6 +132,18 @@ function serverSpeech(text: string) {
   return result;
 }
 
+/** The server does this for its own voice, in aloud.py. */
+const withoutMarkdown = (text: string) =>
+  text
+    .replace(
+      /^[ \t]*(`{3,}|~{3,})[^`\n]*\n(?:[\s\S]*?\n)??(?:[ \t]*\1[ \t]*$|(?![\s\S]))/gm,
+      "The code is on the screen.",
+    )
+    .replace(/(?:^[ \t]*\|.*(?:\n|$))+/gm, "The table is on the screen.\n")
+    .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/^[ \t]*(?:#+|>|[-*+])[ \t]+/gm, "")
+    .replace(/[*`~#_|\\]+/g, " ");
+
 function browserSpeech(text: string) {
   const { result, end } = utterance(() => speechSynthesis.cancel());
   const voice = localVoice();
@@ -139,7 +151,7 @@ function browserSpeech(text: string) {
     queueMicrotask(() => end("error", "This browser has no voice of its own"));
     return result;
   }
-  const words = new SpeechSynthesisUtterance(text);
+  const words = new SpeechSynthesisUtterance(withoutMarkdown(text));
   words.voice = voice;
   words.lang = voice.lang;
   words.addEventListener("end", () => end("finished"));

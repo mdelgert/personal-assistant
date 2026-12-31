@@ -41,8 +41,8 @@ licenses: ## Only the license check from `make check`
 	$(TEST_RUN) python scripts/licenses.py check
 
 image: ## Build the production image. GPU=1 adds what an NVIDIA GPU needs. Never publish that one
-	docker build --build-arg COMMIT=$$(git rev-parse HEAD) \
-	  --build-arg VERSION=$(BUILT_FROM)@$$(git rev-parse --short=7 HEAD) -t $(IMAGE) .
+	version=$$(BUILT_FROM=$(BUILT_FROM) scripts/version.sh) && docker build \
+	  --build-arg COMMIT=$$(git rev-parse HEAD) --build-arg VERSION="$$version" -t $(IMAGE) .
 	$(if $(GPU),docker build --build-arg APP=$(IMAGE) -t $(IMAGE) - <docker/gpu.Dockerfile)
 
 smoke: ## Start the production image with no network and check it

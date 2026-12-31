@@ -10,6 +10,8 @@ from personal_assistant.settings import Settings
 
 from .conftest import BASE_URL
 
+BUILD = "v2026.12.30.1 + 2 commits (abc1234)"
+
 
 def test_health_reports_the_version_and_commit(settings: Settings) -> None:
     running = replace(settings, commit="abc123", version="v2026.12.30.1")
@@ -22,14 +24,15 @@ def test_health_reports_the_version_and_commit(settings: Settings) -> None:
         "sign_in": True,
     }
     assert client.get("/api/health").json() == expected
+    assert create_app(running).openapi()["info"]["version"] == "v2026.12.30.1"
 
 
 @pytest.mark.parametrize(
     ("env", "version"),
     [
         ({}, "dev"),
-        ({"PA_VERSION": "main@abc1234", "PA_RELEASE": ""}, "main@abc1234"),
-        ({"PA_VERSION": "main@abc1234", "PA_RELEASE": "v2026.12.30.1"}, "v2026.12.30.1"),
+        ({"PA_VERSION": BUILD, "PA_RELEASE": ""}, BUILD),
+        ({"PA_VERSION": BUILD, "PA_RELEASE": "v2026.12.30.2"}, "v2026.12.30.2"),
     ],
 )
 def test_a_release_goes_before_the_version_in_the_image(env: dict[str, str], version: str) -> None:

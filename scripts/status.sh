@@ -20,7 +20,9 @@ show() ( # in a subshell, because environment.sh sets the same names each time
   health=$(curl -s --max-time 3 "http://localhost:$port/api/health" || true)
   running=$(sed -n 's/.*"commit":"\([^"]*\)".*/\1/p' <<<"$health")
   if [ "$running" = "$commit" ]; then
-    echo "$1: http://localhost:$port runs ${commit:0:7} since $since"
+    version=$(sed -n 's/.*"version":"\([^"]*\)".*/\1/p' <<<"$health")
+    [[ $version = *${commit:0:7}* ]] || version+=" (${commit:0:7})"
+    echo "$1: http://localhost:$port runs $version since ${since%% *}"
   else
     echo "$1: PROBLEM. It should run ${commit:0:7}, but http://localhost:$port runs ${running:-nothing}"
   fi
