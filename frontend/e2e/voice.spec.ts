@@ -6,8 +6,10 @@ import { account, messageBox, send, settings, signIn } from "./helpers";
 declare global {
   interface Window {
     asked: number;
+    first?: MediaStreamTrack;
     microphone?: MediaStreamTrack;
     played: number;
+    wanted: unknown;
     read?: string;
     silenced: number;
     say(recording: string): Promise<void>;
@@ -30,8 +32,9 @@ const COUNTED = "This is sentence number ten.";
 function fakeMicrophone() {
   window.asked = 0;
   window.silenced = 0;
-  navigator.mediaDevices.getUserMedia = async () => {
+  navigator.mediaDevices.getUserMedia = async (wanted) => {
     window.asked += 1;
+    window.wanted = wanted?.audio;
     const context = new AudioContext();
     const room = context.createMediaStreamDestination();
     window.microphone = room.stream.getAudioTracks()[0];
@@ -299,6 +302,7 @@ test("a new chat can start with voice, listening", async ({ page }) => {
   await expect(reply(page)).toContainText("Hello");
   await settings(page, "Voice");
   await page.getByRole("switch", { name: "Start in voice mode" }).click();
+  await button(page, "Save").click();
   await page.keyboard.press("Escape");
   await expect(panel(page)).toBeHidden();
   await page.keyboard.press("Alt+Shift+KeyO");
@@ -415,27 +419,109 @@ test("it says why voice can't be used", async ({ page }) => {
   await expect(start).toBeDisabled();
 });
 
-test("the voice chosen in Settings is previewed, remembered and used", async ({ page }) => {
+test("voice choices are previewed first, count once saved, and can be restored", async ({
+  page,
+}) => {
   await page.addInitScript(fakeMicrophone);
   await open(page);
-  await settings(page, "Voice");
-  const picker = page.getByRole("combobox", { name: "Voice" });
-  await expect(picker).toHaveValue("Heart");
-  await picker.fill("emm");
-  await page.getByRole("option", { name: "Emma" }).click();
-  const heard = page.waitForResponse("**/api/voice/preview/bf_emma");
+  let socket = page.waitForEvent("websocket");
+  await start(page);
+  expect((await socket).url()).not.toContain("voice=");
+  /** What the page tells the server during the call. */
+  const sent: string[] = [];
+  (await socket).on("framesent", ({ payload }) => sent.push(payload.toString()));
+  const told = () => sent.filter((frame) => frame.includes('"tuning"')).at(-1) ?? "";
+  const openSettings = async () => {
+    await button(page, "Settings").click();
+    await page.getByRole("tab", { name: "Voice" }).click();
+  };
+  await openSettings();
+  const voice = page.getByRole("combobox", { name: "Voice", exact: true });
+  const second = page.getByRole("combobox", { name: "Blend with" });
+  const pick = async (picker: typeof voice, type: string, name: string) => {
+    await picker.fill(type);
+    await page.getByRole("option", { name, exact: true }).click();
+  };
+  await expect(voice).toHaveValue("Heart");
+  await voice.fill("siw");
+  await expect(page.getByRole("group", { name: "French, female" })).toBeVisible();
+  await pick(voice, "emm", "Emma");
+  await expect(page.getByLabel("Share of the first voice")).toHaveCount(0);
+  await pick(second, "sky", "Sky");
+  await page.getByLabel("Share of the first voice").fill("30");
+  await expect(page.getByText("30% Emma and 70% Sky")).toBeVisible();
+  await page.getByLabel("Speed").fill("1.5");
+  await page.getByLabel("Preview text").fill("My own words.");
+  const asked = page.waitForRequest("**/api/voice/read");
   await button(page, "Preview").click();
-  expect((await heard).headers()["content-type"]).toBe("audio/wav");
-  await expect(button(page, "Preview")).toBeEnabled();
+  const chosen = { voice: "bf_emma", second: "af_sky", share: 30, speed: 1.5 };
+  expect((await asked).postDataJSON()).toMatchObject({ ...chosen, text: "My own words." });
+  await button(page, "Stop preview").click();
+  await expect(button(page, "Preview")).toBeVisible();
   await expect(page.getByRole("alert")).toHaveCount(0);
+  expect(told(), "nothing is saved yet").toBe("");
+
+  await button(page, "Save").click();
+  await expect(button(page, "Saved")).toBeDisabled();
+  await expect.poll(told).toContain("bf_emma");
+  await page.reload();
+  socket = page.waitForEvent("websocket");
+  await start(page);
+  const { searchParams } = new URL((await socket).url());
+  for (const [name, value] of Object.entries(chosen))
+    expect(searchParams.get(name)).toBe(String(value));
+
+  await openSettings();
+  await expect(voice).toHaveValue("Emma");
+  await expect(second).toHaveValue("Sky");
+  await page.evaluate(() => localStorage.setItem("something-else", "kept"));
+  await button(page, "Restore defaults").click();
+  await button(page, "Restore").click();
+  await expect(voice).toHaveValue("Heart");
+  await expect(second).toHaveValue("None");
+  await expect(page.getByLabel("Speed")).toHaveValue("1");
+  await page.keyboard.press("Escape");
+  await button(page, "End voice chat").click();
+  await page.reload();
+  socket = page.waitForEvent("websocket");
+  await start(page);
+  expect((await socket).url()).not.toContain("voice=");
+  expect(await page.evaluate(() => localStorage.getItem("something-else"))).toBe("kept");
+});
+
+test("how the microphone listens can be changed during a voice chat", async ({ page }) => {
+  await page.addInitScript(fakeMicrophone);
+  await open(page);
+  const wanted = () => page.evaluate(() => window.wanted);
+  const asked = () => page.evaluate(() => window.asked);
+  await start(page);
+  const all = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+  expect(await wanted()).toEqual(all);
+  await page.evaluate(() => {
+    window.first = window.microphone;
+  });
+  await button(page, "Settings").click();
+  await page.getByRole("tab", { name: "Voice" }).click();
+  await page.getByRole("switch", { name: "Noise suppression" }).click();
+  await page.getByRole("switch", { name: "Automatic gain" }).click();
+  await page.getByLabel("Sensitivity").fill("60");
+  expect(await asked(), "nothing is saved yet").toBe(1);
+  await button(page, "Save").click();
+  await expect.poll(asked).toBe(2);
+  const changed = { ...all, noiseSuppression: false, autoGainControl: false };
+  expect(await wanted()).toEqual(changed);
+  await expect.poll(() => page.evaluate(() => window.first?.readyState)).toBe("ended");
+  await page.keyboard.press("Escape");
+  await say(page, "question");
+  await expect(questions(page)).toContainText("Count");
+  await button(page, "End voice chat").click();
+  expect(await page.evaluate(() => window.microphone?.readyState)).toBe("ended");
 
   await page.reload();
-  await settings(page, "Voice");
-  await expect(picker).toHaveValue("Emma");
-  await page.keyboard.press("Escape");
   const socket = page.waitForEvent("websocket");
   await start(page);
-  expect((await socket).url()).toContain("voice=bf_emma");
+  expect(await wanted()).toEqual(changed);
+  expect((await socket).url()).toContain("sensitivity=60");
 });
 
 test("a reply is read aloud in the chosen voice, until its end or Stop", async ({ page }) => {
@@ -525,7 +611,9 @@ test("another model that listens is downloaded, and used from the next voice cha
   await button(page, "Settings").click();
   await page.getByRole("tab", { name: "Voice" }).click();
   await expect(section).toContainText("Loaded now: Whisper small on the CPU.");
-  await pick("Parakeet");
+  await button(page, "Restore defaults").click();
+  await button(page, "Restore").click();
+  await expect(listener).toContainText("Parakeet");
   await expect(section, "the conversation goes on with the old one").toContainText("Whisper small");
   await page.keyboard.press("Escape");
   await button(page, "End voice chat").click();

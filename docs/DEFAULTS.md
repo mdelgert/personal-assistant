@@ -25,7 +25,8 @@ place for your own choice.
 | Addresses, ports, folders | Env var | They differ between computers, and are needed before the database opens | Right |
 | Password hash | Env var, in a private file | It must not be in the code or in a backup of the database | Right |
 | Limits: file sizes, requests, timeouts, lengths | Code | They protect memory and depend on each other. Nobody tunes them to taste | Right |
-| Speech detection and the end of a turn | Code, written out | They need testing as a set. Today they are Pipecat's, so an update could change them unnoticed | Works, but not written down |
+| Speech detection | Settings, with the defaults written out in the code | It depends on the room and the microphone | Right |
+| The end of a turn | Code, written out | Today it is Pipecat's, so an update could change it unnoticed | Works, but not written down |
 
 **No general config file.** One owner with a Settings screen would only get a second place to look, and a question of
 which one wins. **No prompts in env files:** several lines are awkward there, nobody reviews them, and a copy of the
@@ -43,7 +44,7 @@ default would stop later improvements from arriving.
 | Follow-up suggestions, the prompt | Suggest what the owner may send next | [`suggestions.py:12`](../backend/src/personal_assistant/suggestions.py#L12) | Code only | Code |
 | Follow-up suggestions, how many | 3, each up to 80 characters, within 20 s | [`suggestions.py:20`](../backend/src/personal_assistant/suggestions.py#L20) | Code only | Code |
 | Safety check for Auto, the prompt | Allow only what was clearly asked for and is easy to undo. Not in use: Auto isn't available | [`checker.py:11`](../backend/src/personal_assistant/checker.py#L11) | Code only | Code |
-| Spoken notices | "I need your approval for that. Please answer on the screen." and two more | [`voice.py:62`](../backend/src/personal_assistant/voice.py#L62) | Code only | Code |
+| Spoken notices | "I need your approval for that. Please answer on the screen." and two more | [`voice.py:67`](../backend/src/personal_assistant/voice.py#L67) | Code only | Code |
 
 ### Chat
 
@@ -77,16 +78,17 @@ first unless you set its tool to Always allow.
 
 | Setting | Default | Where | Change it in | Kept in |
 |---|---|---|---|---|
-| Voice | `af_heart` | [`voice_names.py:16`](../backend/src/personal_assistant/voice_names.py#L16) | Settings, Voice | This browser, `localStorage` |
-| Start in voice mode | Off | [`preferences.ts:7`](../frontend/src/preferences.ts#L7) | Settings, Voice | This browser, `localStorage` |
-| Who listens | Whisper large-v3-turbo with a GPU and its files, otherwise Parakeet | [`voice_routes.py:31`](../backend/src/personal_assistant/voice_routes.py#L31) | Settings, Voice, or `PA_LISTENER` for before you choose | SQLite, `preferences`, or env file |
-| GPU or CPU | GPU, if the model and the computer can | [`voice_routes.py:150`](../backend/src/personal_assistant/voice_routes.py#L150) | Settings, Voice | SQLite, `preferences` |
-| When sound counts as speech | Pipecat's defaults: confidence 0.7, volume 0.6, 0.2 s to start and to stop | [`voice.py:260`](../backend/src/personal_assistant/voice.py#L260) | Code only | Code of Pipecat, `VADParams` |
-| When your turn ends | Pipecat's defaults: its Smart Turn model says you are done, or 3 s of silence | [`voice.py:262`](../backend/src/personal_assistant/voice.py#L262) | Code only | Code of Pipecat, `SmartTurnParams` |
-| Clean-up of the microphone's sound | Echo, noise and level: all on | [`sound.ts:24`](../frontend/src/voice/sound.ts#L24) | Code only | Code |
-| A call ends after silence | 10 minutes | [`voice.py:59`](../backend/src/personal_assistant/voice.py#L59) | Code only | Code |
+| Voice, second voice, share, speed | `af_heart`, none, 70%, 1 | [`tuning.py:19`](../backend/src/personal_assistant/tuning.py#L19) | Settings, Voice | This browser, `localStorage` |
+| Start in voice mode | Off | [`preferences.ts:12`](../frontend/src/preferences.ts#L12) | Settings, Voice | This browser, `localStorage` |
+| Who listens | Whisper large-v3-turbo with a GPU and its files, otherwise Parakeet | [`voice_routes.py:32`](../backend/src/personal_assistant/voice_routes.py#L32) | Settings, Voice, or `PA_LISTENER` for before you choose | SQLite, `preferences`, or env file |
+| GPU or CPU | GPU, if the model and the computer can | [`voice_routes.py:165`](../backend/src/personal_assistant/voice_routes.py#L165) | Settings, Voice | SQLite, `preferences` |
+| When sound counts as speech | Sensitivity 40%, which is volume 0.7 for Pipecat, for at least 0.3 s, until 0.5 s of silence. Pipecat's own are 0.6, 0.2 s and 0.2 s | [`tuning.py:31`](../backend/src/personal_assistant/tuning.py#L31) | Settings, Voice | This browser, `localStorage` |
+| How sure it must be that it is speech | 0.7 | [`voice.py:72`](../backend/src/personal_assistant/voice.py#L72) | Code only | Code |
+| When your turn ends | Pipecat's defaults: its Smart Turn model says you are done, or 3 s of silence | [`voice.py:284`](../backend/src/personal_assistant/voice.py#L284) | Code only | Code of Pipecat, `SmartTurnParams` |
+| Clean-up of the microphone's sound | Echo, noise and level: all on | [`tuning.py:26`](../backend/src/personal_assistant/tuning.py#L26) | Settings, Voice | This browser, `localStorage` |
+| A call ends after silence | 10 minutes | [`voice.py:64`](../backend/src/personal_assistant/voice.py#L64) | Code only | Code |
 | Trying again after a lost connection | 5 times: after 0.5, 1, 2, 4 and 8 s | [`conversation.ts:59`](../frontend/src/voice/conversation.ts#L59) | Code only | Code |
-| Processor threads for speech | 4 | [`speech.py:33`](../backend/src/personal_assistant/speech.py#L33) | Code only | Code |
+| Processor threads for speech | 4 | [`speech.py:34`](../backend/src/personal_assistant/speech.py#L34) | Code only | Code |
 
 ### Tools
 
@@ -122,8 +124,8 @@ first unless you set its tool to Always allow.
 
 Suggestions only, the most useful first. Nothing here has been changed, and none is urgent.
 
-1. **Write down the speech detection values** in `voice.py`, as they are today, so that an update of Pipecat can't change
-   them unnoticed.
+1. **Write down how the end of a turn is found** in `voice.py`, as it is today, so that an update of Pipecat can't
+   change it unnoticed.
 2. **Tie the double limits together.** File sizes and the title length are set in the page and on the server. A test
    that compares them is enough. The server's count, so a mismatch only gives a confusing message.
 3. **A switch for follow-up suggestions**, if they are ever in the way. Each set asks the model once more.

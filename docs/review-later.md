@@ -119,6 +119,8 @@ and how to undo it. Tracked in the "Review overnight decisions" issue.
 | An installer for Linux, which can install Docker and Ollama with their makers' own scripts, after asking. One for Windows was only checked for syntax: there is no Windows here | `scripts/get-docker.sh`, `scripts/get-windows.ps1` | Remove the script and its lines in `README.md`, `docs/DOCKER.md` and `docs/WINDOWS.md` |
 | The screenshots in the README were not taken on staging as asked, because agents don't read its password. They show the same code with a real local model and made-up notes | `docs/images` | Take them again on staging |
 | Agents didn't set the repository's description and topics: `.claude/settings.json` forbids `gh repo edit`, and another command would have been a way around that. The command is in the "Review overnight decisions" issue | GitHub settings | Run it |
+| Kokoro's Spanish, French, Hindi, Italian, Japanese, Portuguese and Chinese voices read English text, with an accent. Reading their own languages needs a way to tell which language a reply is in, and for Japanese and Chinese another pronunciation library | `Kokoro.say` in `backend/src/personal_assistant/speech.py` | Leave them out of `NAMES` in `voice_names.py` |
+| Labelled #249, #250 and #251 (voice settings) `ready`, because Matthew asked for them to be built, relayed through T3 Code | The issues | Remove the label |
 
 ## How the open points were settled
 
