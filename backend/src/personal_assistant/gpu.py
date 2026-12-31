@@ -1,4 +1,4 @@
-"""Whether Whisper can use an NVIDIA GPU. The image with the tag "gpu" has what that needs."""
+"""Whether Whisper can use an NVIDIA GPU. docker/gpu.Dockerfile adds what that needs."""
 
 import ctypes
 from functools import cached_property

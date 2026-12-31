@@ -46,13 +46,15 @@ def javascript_problems(text: str) -> list[str]:
 
 
 def dockerfile_problems(text: str) -> list[str]:
+    # A build argument with no default: whoever builds must say which image.
+    arguments = {f"${name}" for name in re.findall(r"^ARG (\w+)$", text, re.MULTILINE)}
     stages = set(re.findall(r"^FROM\s+\S+\s+AS\s+(\S+)", text, re.MULTILINE | re.IGNORECASE))
     images = re.findall(r"^FROM\s+(?:--\S+\s+)*(\S+)", text, re.MULTILINE | re.IGNORECASE)
     images += re.findall(r"^COPY\s+.*--from=(\S+)", text, re.MULTILINE | re.IGNORECASE)
     return [
         f"Image needs a version and a digest: {image}"
         for image in images
-        if image not in stages and not IMAGE_PIN.fullmatch(image)
+        if image not in stages | arguments and not IMAGE_PIN.fullmatch(image)
     ]
 
 
@@ -96,6 +98,11 @@ def version_problems(root: Path) -> list[str]:
         ),
         ("docker/test.Dockerfile", test_image, f"--python {tools['python']}\n"),
         ("Dockerfile", release_image, f"python:{tools['python']}-"),
+        (
+            "docker/gpu.Dockerfile",
+            (root / "docker/gpu.Dockerfile").read_text(),
+            f"astral-sh/uv:{tools['uv']}@",
+        ),
     ]
     for name, text in (
         ("docker/test.Dockerfile", test_image),

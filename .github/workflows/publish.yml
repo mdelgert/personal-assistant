@@ -39,26 +39,19 @@ jobs:
           docker push "${image%:*}:cache"
 
   app:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { gpu: "", suffix: "", newest: latest }
-          - { gpu: "1", suffix: -gpu, newest: gpu }
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
       contents: read
       packages: write
     env:
-      IMAGE: ghcr.io/mdelgert/personal-assistant:${{ github.sha }}${{ matrix.suffix }}
-      GPU: ${{ matrix.gpu }}
-      NEWEST: ${{ matrix.newest }}
+      IMAGE: ghcr.io/mdelgert/personal-assistant:${{ github.sha }}
       BUILT_FROM: main
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0 # The version counts the commits since the last release tag.
       - run: make image
       - run: make smoke
       - name: Sign in to GHCR
@@ -68,6 +61,6 @@ jobs:
       - name: Publish the image that was just tested
         run: |
           docker push "$IMAGE"
-          docker tag "$IMAGE" "${IMAGE%:*}:$NEWEST" # for trying the app elsewhere; deployments use the commit
-          docker push "${IMAGE%:*}:$NEWEST"
+          docker tag "$IMAGE" "${IMAGE%:*}:latest" # for trying the app elsewhere; deployments use the commit
+          docker push "${IMAGE%:*}:latest"
           docker inspect --format '{{index .RepoDigests 0}}' "$IMAGE" >> "$GITHUB_STEP_SUMMARY"

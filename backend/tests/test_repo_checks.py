@@ -57,6 +57,12 @@ def test_pinned_images_and_stages_pass() -> None:
     )
 
 
+def test_an_image_may_be_named_when_building_but_has_no_default() -> None:
+    assert not dockerfile_problems("ARG APP\nFROM $APP\n")
+    assert dockerfile_problems("ARG APP=node:latest\nFROM $APP\n")
+    assert dockerfile_problems("FROM $OTHER\n")
+
+
 @pytest.mark.parametrize("line", ["- uses: actions/checkout@v7", "runs-on: ubuntu-latest"])
 def test_unpinned_workflows_fail(line: str) -> None:
     assert workflow_problems(f"    {line}\n")
@@ -173,3 +179,24 @@ def test_an_old_version_on_the_stack_page_is_corrected() -> None:
     names = ("fastapi", "gitleaks", "@base-ui/react", "node")
     right = "".join(f"| `{name}` {versions[name]} " for name in names)
     assert corrected(page, versions) == f"{right}| `left` is gone |"
+
+
+def test_a_version_names_the_release_first(history: Path) -> None:
+    def version(built_from: str) -> str:
+        script = ROOT / "scripts/version.sh"
+        return bash(history, f"BUILT_FROM={built_from} {script}").stdout.strip()
+
+    def sha() -> str:
+        return bash(history, "git rev-parse HEAD").stdout[:7]
+
+    # An image without the release tags must not be published.
+    assert version("main") == ""
+    assert version("dev") == f"no release ({sha()}, dev)"
+    bash(history, "git tag v2026.12.30.6; git tag another")
+    assert version("main") == "v2026.12.30.6"
+    assert version("dev") == f"v2026.12.30.6 ({sha()}, dev)"
+    commit(history, "echo 2 >code.py")
+    assert version("main") == f"v2026.12.30.6 + 1 commit ({sha()})"
+    commit(history, "echo 3 >code.py")
+    assert version("main") == f"v2026.12.30.6 + 2 commits ({sha()})"
+    assert version("dev") == f"v2026.12.30.6 + 2 commits ({sha()}, dev)"

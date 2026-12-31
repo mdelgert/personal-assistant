@@ -8,13 +8,18 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
   instead of Parakeet. **Before updating, run `scripts/get-speech-models.sh` again**, or voice is off.
 - **Who listens** can be chosen in Settings: Parakeet or Whisper, on the CPU or an NVIDIA GPU, without a restart.
   For the GPU, run the installer with `--gpu`. See `docs/VOICE.md`.
+- **The image with the tag `gpu` is gone.** NVIDIA's and Intel's libraries are not free software, so they are now
+  added on your own computer. If you use the GPU, update with the installer.
 - **Voice** no longer loses what was said when the model that listens is slow.
+- **Versions** name the release first, such as `v2026.12.30.6 + 2 commits (2afb64f)`, everywhere one is shown.
 - **Attached files** go along with what you say in a voice chat.
 - **Starters**, the buttons on an empty chat, can be edited, added, removed and moved in Settings.
 - **Start in voice mode**, in Settings, now also starts a voice chat when the page loads. If the browser holds sound
   back, it starts at the first click or key.
 - **On your phone:** the app can be opened from other devices through an HTTPS proxy or Tailscale, with a
   password. It is off until you set it up. See `docs/REMOTE_ACCESS.md`.
+- **Voice replies** keep their code, tables and lists in the chat. Code and tables are shown and not read out, also by
+  **Read aloud**.
 - **Text files** can be attached with **+**: Markdown, plain text, data and source files, for any model.
 - **Settings** is one screen with sections: Models, Instructions, Starters, Voice, MCP connectors and About.
   A gear in the message box opens it too.
