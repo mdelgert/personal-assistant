@@ -21,7 +21,7 @@ A bar shows the call: mute the microphone or hang up there, and keep typing if y
 - Talk over a reply and it stops to listen. **Esc** or **Stop speaking** silences it but keeps the
   text.
 - A headset stops the assistant from hearing itself.
-- Choose one of 28 voices under **Account**, **Settings**, **Voice**, and [who listens](VOICE.md): Parakeet or
+- Choose one of 54 voices under **Account**, **Settings**, **Voice**, and [who listens](VOICE.md): Parakeet or
   Whisper, on the CPU or an NVIDIA GPU.
 
 ## Keyboard
@@ -43,7 +43,9 @@ The gear in the message box opens Settings too. It has these sections:
 - **Models**: the model for new chats, and model services.
 - **Instructions**: all the assistant is told in every chat. Edit it, or restore the default.
 - **Starters**: up to 12 buttons on an empty chat, each with a name and the prompt it sends.
-- **Voice**: its voice, and **Start in voice mode**: new chats and page loads start a voice chat.
+- **Voice**: its voice, a second voice to blend in, the speed, and **Start in voice mode**: new chats and page loads
+  start a voice chat. **Preview** speaks with what is on the screen; nothing else changes until **Save**.
+  **Restore defaults** resets this section only.
 - **MCP connectors**: [MCP servers](MCP.md), and what each tool may do.
 - **About**: the version, the API's documentation and the licenses.
 

@@ -43,7 +43,7 @@ default would stop later improvements from arriving.
 | Follow-up suggestions, the prompt | Suggest what the owner may send next | [`suggestions.py:12`](../backend/src/personal_assistant/suggestions.py#L12) | Code only | Code |
 | Follow-up suggestions, how many | 3, each up to 80 characters, within 20 s | [`suggestions.py:20`](../backend/src/personal_assistant/suggestions.py#L20) | Code only | Code |
 | Safety check for Auto, the prompt | Allow only what was clearly asked for and is easy to undo. Not in use: Auto isn't available | [`checker.py:11`](../backend/src/personal_assistant/checker.py#L11) | Code only | Code |
-| Spoken notices | "I need your approval for that. Please answer on the screen." and two more | [`voice.py:62`](../backend/src/personal_assistant/voice.py#L62) | Code only | Code |
+| Spoken notices | "I need your approval for that. Please answer on the screen." and two more | [`voice.py:65`](../backend/src/personal_assistant/voice.py#L65) | Code only | Code |
 
 ### Chat
 
@@ -77,16 +77,16 @@ first unless you set its tool to Always allow.
 
 | Setting | Default | Where | Change it in | Kept in |
 |---|---|---|---|---|
-| Voice | `af_heart` | [`voice_names.py:16`](../backend/src/personal_assistant/voice_names.py#L16) | Settings, Voice | This browser, `localStorage` |
-| Start in voice mode | Off | [`preferences.ts:7`](../frontend/src/preferences.ts#L7) | Settings, Voice | This browser, `localStorage` |
-| Who listens | Whisper large-v3-turbo with a GPU and its files, otherwise Parakeet | [`voice_routes.py:31`](../backend/src/personal_assistant/voice_routes.py#L31) | Settings, Voice, or `PA_LISTENER` for before you choose | SQLite, `preferences`, or env file |
-| GPU or CPU | GPU, if the model and the computer can | [`voice_routes.py:150`](../backend/src/personal_assistant/voice_routes.py#L150) | Settings, Voice | SQLite, `preferences` |
-| When sound counts as speech | Pipecat's defaults: confidence 0.7, volume 0.6, 0.2 s to start and to stop | [`voice.py:260`](../backend/src/personal_assistant/voice.py#L260) | Code only | Code of Pipecat, `VADParams` |
-| When your turn ends | Pipecat's defaults: its Smart Turn model says you are done, or 3 s of silence | [`voice.py:262`](../backend/src/personal_assistant/voice.py#L262) | Code only | Code of Pipecat, `SmartTurnParams` |
+| Voice, second voice, share, speed | `af_heart`, none, 70%, 1 | [`tuning.py:19`](../backend/src/personal_assistant/tuning.py#L19) | Settings, Voice | This browser, `localStorage` |
+| Start in voice mode | Off | [`preferences.ts:12`](../frontend/src/preferences.ts#L12) | Settings, Voice | This browser, `localStorage` |
+| Who listens | Whisper large-v3-turbo with a GPU and its files, otherwise Parakeet | [`voice_routes.py:32`](../backend/src/personal_assistant/voice_routes.py#L32) | Settings, Voice, or `PA_LISTENER` for before you choose | SQLite, `preferences`, or env file |
+| GPU or CPU | GPU, if the model and the computer can | [`voice_routes.py:165`](../backend/src/personal_assistant/voice_routes.py#L165) | Settings, Voice | SQLite, `preferences` |
+| When sound counts as speech | Pipecat's defaults: confidence 0.7, volume 0.6, 0.2 s to start and to stop | [`voice.py:267`](../backend/src/personal_assistant/voice.py#L267) | Code only | Code of Pipecat, `VADParams` |
+| When your turn ends | Pipecat's defaults: its Smart Turn model says you are done, or 3 s of silence | [`voice.py:269`](../backend/src/personal_assistant/voice.py#L269) | Code only | Code of Pipecat, `SmartTurnParams` |
 | Clean-up of the microphone's sound | Echo, noise and level: all on | [`sound.ts:24`](../frontend/src/voice/sound.ts#L24) | Code only | Code |
-| A call ends after silence | 10 minutes | [`voice.py:59`](../backend/src/personal_assistant/voice.py#L59) | Code only | Code |
+| A call ends after silence | 10 minutes | [`voice.py:62`](../backend/src/personal_assistant/voice.py#L62) | Code only | Code |
 | Trying again after a lost connection | 5 times: after 0.5, 1, 2, 4 and 8 s | [`conversation.ts:59`](../frontend/src/voice/conversation.ts#L59) | Code only | Code |
-| Processor threads for speech | 4 | [`speech.py:33`](../backend/src/personal_assistant/speech.py#L33) | Code only | Code |
+| Processor threads for speech | 4 | [`speech.py:34`](../backend/src/personal_assistant/speech.py#L34) | Code only | Code |
 
 ### Tools
 

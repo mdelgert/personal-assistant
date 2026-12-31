@@ -1,7 +1,7 @@
 import type { SpeechSynthesisAdapter } from "@assistant-ui/react";
 import { checkedFetch, read } from "../api";
-import type { ReadAloud, VoiceState } from "../api-types";
-import { preferences } from "../preferences";
+import type { ReadAloud, Tuning, VoiceState } from "../api-types";
+import { tuning } from "../preferences";
 
 const voices = () => (typeof speechSynthesis === "undefined" ? [] : speechSynthesis.getVoices());
 
@@ -97,8 +97,8 @@ async function* files(stream: ReadableStream<Uint8Array>) {
   }
 }
 
-/** The app's own voice, the one from Settings. It starts with the first sentence that is ready. */
-function serverSpeech(text: string) {
+/** The app's own voice. It starts with the first sentence that is ready. */
+export function serverSpeech(text: string, how: Partial<Tuning>) {
   // Made at the press of the button, or the browser would keep it silent.
   const context = new AudioContext();
   const request = new AbortController();
@@ -107,8 +107,7 @@ function serverSpeech(text: string) {
     void context.close();
   });
   const play = async () => {
-    const { voice } = preferences();
-    const body: ReadAloud = { text, ...(voice && { voice }) };
+    const body: ReadAloud = { ...how, text };
     const response = await checkedFetch("/api/voice/read", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -161,5 +160,5 @@ function browserSpeech(text: string) {
 }
 
 export const speech: SpeechSynthesisAdapter = {
-  speak: (text) => (server?.speaks ? serverSpeech(text) : browserSpeech(text)),
+  speak: (text) => (server?.speaks ? serverSpeech(text, tuning()) : browserSpeech(text)),
 };
