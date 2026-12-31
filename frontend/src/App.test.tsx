@@ -1,6 +1,9 @@
-import { render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
+
+// An open page keeps asking the server for its version.
+afterEach(cleanup);
 
 function answer(status: number, detail = "") {
   vi.stubGlobal(
