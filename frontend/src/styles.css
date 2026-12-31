@@ -10,6 +10,8 @@
   &:where([data-state="closed"], [data-closed]:not([data-closed="false"]))
 );
 @custom-variant dark (&:is(.dark *));
+/* Narrow, or a phone on its side. */
+@custom-variant phone (@media (width < 40rem) or (height < 30rem));
 @custom-variant data-horizontal (&[data-orientation="horizontal"]);
 @custom-variant data-vertical (&[data-orientation="vertical"]);
 
@@ -159,5 +161,43 @@
     *:hover {
       scrollbar-color: color-mix(in srgb, var(--muted-foreground) 35%, transparent) transparent;
     }
+  }
+}
+
+/* In a layer, so what asks for more width gets it. */
+@layer components {
+  @variant phone {
+    [data-settings] :is(button, a) {
+      min-width: 2.75rem;
+    }
+  }
+}
+
+/* Room for a finger in Settings on a phone. Not in a layer, so it wins over the components' own sizes. */
+@variant phone {
+  [data-settings] {
+    & :is(button, a, textarea, input:not([type="checkbox"]), [data-slot="input-group"]) {
+      min-height: 2.75rem;
+    }
+    & a {
+      display: inline-flex;
+      align-items: center;
+    }
+    & :is([data-slot="combobox-chips"], [data-slot="combobox-chip"]) {
+      height: auto;
+      min-height: 2.75rem;
+    }
+    & [data-slot="switch"]::after {
+      /* Less to the right, where it can be at the edge of the section. */
+      inset: -1rem -0.25rem -1rem -1.25rem;
+    }
+    /* Smaller text makes an iPhone zoom in on the field. */
+    & :is(input, textarea) {
+      font-size: 1rem;
+    }
+  }
+  [data-slot="select-item"],
+  [data-slot="combobox-item"] {
+    min-height: 2.75rem;
   }
 }
