@@ -42,7 +42,7 @@ The gear in the message box opens Settings too. It has these sections:
 
 - **Models**: the model for new chats, and model services.
 - **Instructions**: all the assistant is told in every chat. Edit it, or restore the default.
-- **Starters**: up to 8 buttons on an empty chat, each with a name and the prompt it sends.
+- **Starters**: up to 12 buttons on an empty chat, each with a name and the prompt it sends.
 - **Voice**: its voice, and **Start in voice mode**: new chats and page loads start a voice chat.
 - **MCP connectors**: [MCP servers](MCP.md), and what each tool may do.
 - **About**: the version, the API's documentation and the licenses.

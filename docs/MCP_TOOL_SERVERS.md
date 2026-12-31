@@ -39,30 +39,40 @@ token empty and the trust box off:
 Every call waits for you: you hear "I need your approval for that. Please answer on the screen." Press **Allow
 once**. One request can take several calls, so expect to press it more than once, mostly for `files`.
 
+The rows marked * are also buttons on an empty chat, while a server with that name is connected. If you have
+starters of your own, they stay as they are: **Restore default** under **Settings**, **Starters** replaces them.
+
 | Server | Say | Calls | You should hear |
 |---|---|---|---|
-| `search` | "Search the web for the Omarchy Linux distribution and tell me what it is." | `search` | A Linux distribution by DHH, based on Arch |
+| `search` * | "Search the web for the Omarchy Linux distribution and tell me what it is." | `search` | A Linux distribution by DHH, based on Arch |
 | `search` | "Read omarchy.org and tell me in one sentence what it is." | `fetch_content` | One sentence about Omarchy |
 | `files` | "Find the folder you are allowed to use, and tell me which files are in it." | `list_allowed_directories`, `list_directory` | budget.csv, shopping.txt and trip.md |
-| `files` | "Find the file about my trip, and tell me when we leave." | 3 or 4 calls. One may fail first, on a folder it guessed | Friday at 3 PM |
+| `files` * | "Read the file trip.md, and tell me when we leave." | `read_text_file` | Friday at 3 PM |
+| `files` | "Find the file about my trip, and tell me when we leave." | 2 to 6 calls, and now and then it gets lost. Some fail, on a folder it guessed | Friday at 3 PM |
 | `files` | "Create a file called ideas.txt that says learn to juggle." | `write_file` | That it was created |
 | `files` | "Delete the file ideas.txt." | `delete_file`. Then the server asks a question of its own on the screen: tick **confirm** and press **Answer** | That it was deleted. If you decline, that it wasn't |
-| `time` | "Get the current time in Tokyo." | `get_current_time` | The time in Tokyo |
+| `time` * | "Get the current time in Tokyo." | `get_current_time` | The time in Tokyo |
 | `time` | "If it is 3 PM in Denver, what time is it in London?" | `convert_time` | 10 PM. For a few weeks in spring and autumn, 9 PM |
-| `memory` | "Remember that my car is a blue Volvo." | `create_entities` | That it was saved |
+| `memory` * | "Remember that my car is a blue Volvo." | `create_entities` | That it was saved |
 | `memory` | In a new chat: "Read everything in your memory, and tell me what car I have." | `read_graph` | A blue Volvo |
 | `memory` | "Delete my car from your memory." | `search_nodes`, `delete_entities` | That it was deleted |
+| `search` and `files` * | "Search the web for the Omarchy Linux distribution, and save one sentence about it in a file called omarchy.txt." | `search`, `write_file` | That it was saved |
 
 Also worth trying: press **Deny**, turn a server off with its switch, and set a server's read-only tools to
 **Always allow** so that only changes ask. Keep `fetch_content` asking.
 
 ### What was tested
 
-On 2026-12-30, with the app's own connection code and `qwen3.5:4b`: these requests worked each time, 2 to 4
-times each, though the trip question sometimes tried a wrong folder first. One of five Tokyo answers gave a wrong date before correcting itself. A looser "What files are in my demo folder?" went
-round in circles, so the wording matters. One request for each server also worked with all four on, 33 tools
-in all. The server's question before deleting was answered by a test program. The app's screens, approvals
-and voice were not tested.
+On 2026-12-30, with `qwen3.5:4b` and all four servers on, each starter was pressed once in the app itself, with
+**Allow once** for every call. All five worked, with one or two calls each. The one for `files` was then
+replaced by a more direct one.
+
+The other requests were tried 2 to 4 times each through the app's connection code, without its screens, and
+worked each time. Reading trip.md took one call, ten times out of ten. Finding the trip file took
+2 to 6, and once on staging it gave no answer after ten: naming the file helps a small model. One of five Tokyo answers gave a
+wrong date before correcting itself. Searching and saving worked eight times out of eight. A looser "What files
+are in my demo folder?" went round in circles, so the wording matters. The server's question before deleting
+was answered by a test program. Voice was not tested.
 
 ### How it is made
 

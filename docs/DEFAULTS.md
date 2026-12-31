@@ -49,7 +49,7 @@ default would stop later improvements from arriving.
 
 | Setting | Default | Where | Change it in | Kept in |
 |---|---|---|---|---|
-| Starters on an empty chat | Five: road trip, dinner party, Monty Hall, table, code. At most 8 | [`starter_routes.py:20`](../backend/src/personal_assistant/starter_routes.py#L20) | Settings, Starters | SQLite, `preferences`. Never saved while they are the default |
+| Starters on an empty chat | Five: road trip, dinner party, Monty Hall, table, code. More while servers of the [demo kit](MCP_TOOL_SERVERS.md#demo-kit) are connected. At most 12 | [`starter_routes.py:21`](../backend/src/personal_assistant/starter_routes.py#L21) | Settings, Starters | SQLite, `preferences`. Never saved while they are the default |
 | Default model | `qwen3.5:4b` | [`settings.py:28`](../backend/src/personal_assistant/settings.py#L28) | Settings, Models, or `PA_MODEL` for before you choose | SQLite, `preferences`, or env file |
 | Model of a chat | The default model | [`chats.py:173`](../backend/src/personal_assistant/chats.py#L173) | The menu under the message box | SQLite, with the chat |
 | Thinking before a reply | Off for Ollama | [`agent.py:31`](../backend/src/personal_assistant/agent.py#L31) | Code only | Code |
