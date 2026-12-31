@@ -1,0 +1,52 @@
+# A SQLite MCP server for one environment's own data, without its secrets. Never started by the app. It only reads the
+# app's data, from a filtered copy that is made again every minute. How to use it: docs/MCP_TOOL_SERVERS.md.
+name: mcp-${PA_PROJECT:?the environment, such as personal-assistant-staging}
+x-safe: &safe
+  restart: unless-stopped
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 128
+  mem_limit: 512m
+  logging:
+    options:
+      max-size: 1m
+services:
+  # The only one that sees the app's files. It has no network, and its user can't read the app's key files.
+  copy:
+    <<: *safe
+    build:
+      context: docker/mcp-demo
+      dockerfile: ../mcp-database.Dockerfile
+      target: copier
+    network_mode: none
+    volumes: ["app:/app:ro", "copy:/copy"]
+    command: python /app_data.py /app /copy/app.db
+    healthcheck:
+      # Fails if there was no new copy for five minutes.
+      test: [CMD-SHELL, "[ -n \"$$(find /copy/app.db -mmin -5)\" ]"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+  sqlite:
+    <<: *safe
+    build:
+      context: docker/mcp-demo
+      dockerfile: ../mcp-database.Dockerfile
+    environment: { DATABASE: "sqlite:////copy/app.db" }
+    volumes: ["copy:/copy:ro"]
+    ports: ["127.0.0.1:${PORT:?a free port, such as 8941}:8080"]
+    depends_on: { copy: { condition: service_healthy } }
+    command: --transport http --host 0.0.0.0 --port 8080 --config /config/dbhub.toml
+    healthcheck:
+      test: [CMD, wget, -qO, /dev/null, "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+volumes:
+  app:
+    external: true
+    name: ${PA_PROJECT}_data
+  copy:
