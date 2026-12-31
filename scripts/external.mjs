@@ -111,7 +111,7 @@ if (phase === "first") {
   await button(title).first().click();
   await replies.first().filter({ hasText: /milk/i }).waitFor();
   ok("an old chat opens in the page");
-  await ask("What did I ask you to read? Answer in one sentence.", /shopping/i);
+  await ask("What is the capital of Italy? Answer in one word.", /rome/i);
   if (phase === "restarted") {
     const [waiting] = expected.chats.filter(({ id }) => expected.approvals[id].length > 0);
     await button(waiting.title).first().click();
