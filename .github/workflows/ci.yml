@@ -32,17 +32,11 @@ jobs:
     if: needs.changes.outputs.only_documents == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    permissions:
-      contents: read
-      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Sign in to pull the test container
-        env:
-          TOKEN: ${{ github.token }}
-        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+      - uses: ./.github/actions/test-container
       - run: make check-documents
 
   test:
@@ -54,19 +48,11 @@ jobs:
         target: [check, test-e2e, audit]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    permissions:
-      contents: read
-      packages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Sign in to pull the test container
-        env:
-          TOKEN: ${{ github.token }}
-        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
-      - name: Pull or build the test container
-        run: scripts/test-image.sh
+      - uses: ./.github/actions/test-container
       - name: Run
         env:
           TARGET: ${{ matrix.target }}
