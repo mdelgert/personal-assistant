@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { About } from "../About";
+import { AboutForOwner } from "../About";
 import { InstructionSettings } from "./InstructionSettings";
 import { ModelSettings } from "./ModelSettings";
 import { StarterSettings } from "./StarterSettings";
@@ -26,7 +26,7 @@ const SECTIONS = [
   ["Starters", SparklesIcon, StarterSettings],
   ["Voice", AudioLinesIcon, VoiceSettings],
   ["MCP connectors", PlugIcon, ToolSettings],
-  ["About", InfoIcon, About],
+  ["About", InfoIcon, AboutForOwner],
 ] as const;
 
 type Name = (typeof SECTIONS)[number][0];

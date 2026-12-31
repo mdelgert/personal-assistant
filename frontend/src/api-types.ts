@@ -208,6 +208,10 @@ export type Starters = {
   starters: Array<Starter>;
 };
 
+export type Storage = {
+  database: "SQLite" | "PostgreSQL";
+};
+
 export type Suggestions = {
   suggestions: Array<string>;
 };

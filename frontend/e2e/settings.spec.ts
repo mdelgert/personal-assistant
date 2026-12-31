@@ -276,6 +276,7 @@ test("one screen has every setting, and keeps what is half typed", async ({ page
   await expect(dialog.getByRole("textbox", { name: "Instructions" })).toBeHidden();
   await dialog.getByRole("tab", { name: "About" }).click();
   await expect(dialog.getByText(/^Version/)).toBeVisible();
+  await expect(dialog.getByText(/^Database: (SQLite|PostgreSQL)$/)).toBeVisible();
   // The section from before is gone at once, not a moment later.
   const together = await dialog
     .getByRole("tab", { name: "Voice" })
