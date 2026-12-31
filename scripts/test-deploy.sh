@@ -173,11 +173,14 @@ cp "$env_file" "$folder/sqlite.env"
 echo "DATABASE_URL=postgresql://postgres:test@localhost:8717/postgres?sslrootcert=/database/ca.crt" >>"$env_file"
 expect "without its certificate the app doesn't start" unreachable
 # Docker waits longer after each crash. A start during such a wait is the hardest one.
-crashing() { # several times by now
-  for _ in $(seq 300); do
-    [ "$(docker inspect -f '{{.State.Status}} {{gt .RestartCount 5}}' "$project-app-1")" != "restarting true" ] || return 0
+crashing() { # six times by now, which takes most of a minute on a slow computer
+  local state until=$((SECONDS + 120))
+  while [ $SECONDS -lt $until ]; do
+    state=$(docker inspect -f '{{.State.Status}} {{.RestartCount}}' "$project-app-1")
+    [[ ! $state =~ ^restarting\ ([6-9]|[1-9][0-9])$ ]] || return 0
     sleep 0.1
   done
+  echo "it is $state"
   return 1
 }
 expect "it keeps crashing" crashing
