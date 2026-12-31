@@ -17,6 +17,7 @@ from personal_assistant import connectors
 from personal_assistant.api import create_app
 from personal_assistant.notes_server import notes_server
 from personal_assistant.settings import Settings
+from personal_assistant.starter_routes import DEMO_STARTERS, MOST_STARTERS, STARTERS
 
 from .fake_models import FakeModels
 from .oauth_server import WebServer, running
@@ -266,3 +267,35 @@ def test_a_server_can_be_turned_off_and_on(settings: Settings, web: WebServer) -
 def test_turning_a_server_off_needs_the_owner(visitor: TestClient) -> None:
     assert visitor.put("/api/servers/notes/switch", json={"on": False}).status_code == 401
     assert visitor.post("/api/servers/notes/restore").status_code == 401
+
+
+def test_the_demo_kits_starters_are_there_while_their_servers_are(
+    client: TestClient, web: WebServer
+) -> None:
+    def labels(which: str = "starters") -> list[str]:
+        return [starter["label"] for starter in client.get("/api/starters").json()[which]]
+
+    always = labels()
+    assert len(always) == 5
+    add(client, f"{web.url}/mcp", "files")
+    assert labels() == [*always, "Read my trip file"]
+    add(client, "http://127.0.0.1:9/mcp", "time")
+    add(client, f"{web.url}/mcp", "search")
+    both = [*always, "Search the web", "Read my trip file", "Search and save"]
+    assert labels() == both
+    # Saving the default as it is now isn't a choice of the owner's own, so it still follows.
+    default = client.get("/api/starters").json()["default"]
+    assert client.put("/api/starters", json={"starters": default}).status_code == 200
+    client.put("/api/servers/search/switch", json={"on": False})
+    assert labels() == [*always, "Read my trip file"]
+    # The owner's own are left alone, with or without the servers.
+    client.put("/api/starters", json={"starters": default[:6]})
+    client.delete("/api/servers/files")
+    assert labels() == both[:6]
+    assert labels("default") == always
+
+
+def test_every_default_starter_fits_and_is_in_the_guide() -> None:
+    assert len(STARTERS) + len(DEMO_STARTERS) <= MOST_STARTERS
+    guide = (Path(__file__).parents[2] / "docs/MCP_TOOL_SERVERS.md").read_text()
+    assert [s.prompt for _, s in DEMO_STARTERS if f'"{s.prompt}"' not in guide] == []

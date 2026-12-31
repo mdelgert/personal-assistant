@@ -1,5 +1,5 @@
 import { ArrowDownIcon, ArrowUpIcon, PlusIcon, Trash2Icon } from "lucide-react";
-import { type FormEvent, useCallback, useEffect, useState } from "react";
+import { type FormEvent, useEffect, useEffectEvent, useState } from "react";
 import { TooltipIconButton } from "@/components/assistant-ui/elements/tooltip-icon-button";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -24,13 +24,10 @@ export function StarterSettings() {
   const [rows, setRows] = useState<Row[]>([]);
   const [done, setDone] = useState(false);
   const [error, setError] = useState("");
-  const show = useCallback((now: SavedStarters) => {
+  const show = (now: SavedStarters) => {
     setSaved(now);
     setRows(now.starters.map(asRow));
-  }, []);
-  useEffect(() => {
-    read<SavedStarters>("starters").then(show, (reason: Error) => setError(reason.message));
-  }, [show]);
+  };
   const save = async (starters: Starter[]) => {
     if (starters.some(({ label, prompt }) => !label.trim() || !prompt.trim()))
       return setError("Each starter needs a name and a prompt");
@@ -52,6 +49,17 @@ export function StarterSettings() {
     setRows(next);
   };
   const unchanged = same(rows, saved?.starters);
+  // The default can change while this is open. What is half typed stays.
+  const loaded = useEffectEvent((now: SavedStarters) => (unchanged ? show(now) : setSaved(now)));
+  useEffect(() => {
+    const load = () =>
+      void read<SavedStarters>("starters").then(loaded, (reason: Error) =>
+        setError(reason.message),
+      );
+    load();
+    window.addEventListener(STARTERS_CHANGED, load);
+    return () => window.removeEventListener(STARTERS_CHANGED, load);
+  }, []);
   const full = rows.length >= (saved?.most ?? 0);
   return (
     <form
