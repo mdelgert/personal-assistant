@@ -46,7 +46,8 @@ Open http://localhost:8710. There is no password, so anyone who can use that com
 chats and approve tool calls. Other computers can't reach the app.
 
 Voice also needs its speech models, which the installer downloads. Options, updating and removing are
-under [Docker](docs/DOCKER.md). Tested on Linux. On [Windows](docs/WINDOWS.md) and with Docker
+under [Docker](docs/DOCKER.md). [Which model for which graphics card](docs/LOCAL_MODELS.md) helps you choose a
+larger one. Tested on Linux. On [Windows](docs/WINDOWS.md) and with Docker
 Desktop it is not tested yet.
 
 <table>

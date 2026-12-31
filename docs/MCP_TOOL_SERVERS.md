@@ -10,7 +10,7 @@ work is in [MCP tools](MCP.md). Facts, stars and dates were checked on 2026-12-3
 - **A new session for every call.** The app connects, makes one call and disconnects
   ([`connectors.py`](../backend/src/personal_assistant/connectors.py), `call_tool`). A server that keeps
   something open between calls, such as a browser page, loses it.
-- **Few tools and short answers**, for small local models.
+- **Few tools and short answers**, for small local models: see [which model for which graphics card](LOCAL_MODELS.md).
 
 ## Demo kit
 
@@ -74,7 +74,8 @@ way, and can use the network the same way.
 
   Listening beyond `127.0.0.1` without a firewall would open Ollama to your whole network.
 - **The model** is `qwen3.5:4b`, which this app has loaded anyway. For another one that you have pulled, start the
-  kit with `AGENT_MODEL=gemma4:12b` in front.
+  kit with `AGENT_MODEL=qwen3.5:9b` in front. [Local models](LOCAL_MODELS.md) says which one suits your graphics card,
+  and how much context the agents need.
 - **100 seconds** a task, one task at a time, and the last 16,000 bytes of the answer. The app itself gives up after
   120 seconds. When a task ends, everything it started is stopped.
 - An agent remembers nothing from one task to the next. Its files stay until the container restarts. It has Node and
@@ -105,7 +106,7 @@ starters of your own, they stay as they are: **Restore default** under **Setting
 | `memory` | In a new chat: "Read everything in your memory, and tell me what car I have." | `read_graph` | A blue Volvo |
 | `memory` | "Delete my car from your memory." | `search_nodes`, `delete_entities` | That it was deleted |
 | `search` and `files` * | "Search the web for the Omarchy Linux distribution, and save one sentence about it in a file called omarchy.txt." | `search`, `write_file` | That it was saved |
-| `shell` * | "Run ip addr and tell me this container's IP. Then ping 1.1.1.1 three times." | `shell_execute`, usually twice | An address such as 172.24.0.2, and that no pings were lost |
+| `shell` * | "Run ip addr and ping -c 3 1.1.1.1. Then tell me this container's IP, and if any pings were lost." | `shell_execute`, usually twice | An address such as 172.24.0.2, and that no pings were lost |
 | `shell` | "Get the headers of https://example.com with curl." | `shell_execute` | Status 200 |
 | `shell` | "Run dig example.com and tell me its address." | `shell_execute` | One or two addresses |
 | `agents` * | "Ask OpenCode to write a program that adds up the numbers from 1 to 1000, run it, and tell me the result." | `ask_opencode`, sometimes twice | 500,500 |
@@ -129,10 +130,11 @@ was answered by a test program. Voice was not tested.
 
 `shell` came later the same day and was tried the same way, with all five servers on. Its starter ran both commands
 ten times out of ten, in two to four calls, but three of the answers left out the address: ask again, or read it in
-the call. With `curl` it was right four times out of four. "Look up the address of example.com with dig" made the
-small model use the wrong option, as did one of three tries of the wording above. Also checked: a `ping` without end
-was stopped after 30 seconds, endless output at the limit, writing to the system failed, and the other demo servers
-could not be reached from it.
+the call. The text was changed twice for that, because the wording matters: the one above got both right 14 times out
+of 14 with `agents` connected too, against 11 of 14 before. With `curl` it was right four times out of four. "Look up
+the address of example.com with dig" made the small model use the wrong option, as did one of three tries of the
+wording above. Also checked: a `ping` without end was stopped after 30 seconds, endless output at the limit, writing
+to the system failed, and the other demo servers could not be reached from it.
 
 `agents` was tried with the same model on both sides: this app's, and the agents' own. The starter for OpenCode was
 right seven times out of seven, and the one for Pi six out of seven (once the sum came out as 65), in 4 to 13 seconds. A looser one, FizzBuzz up to 100, was read out wrong twice out of three.
