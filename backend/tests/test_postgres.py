@@ -1,20 +1,28 @@
 """What only an external database can do wrong. `make test-postgres` runs these with a real one."""
 
 import asyncio
+import socket
+import ssl
+import time
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from pathlib import Path
+from threading import Thread
 
 import pytest
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
+from pg8000 import dbapi  # pyright: ignore[reportMissingTypeStubs]
 from pydantic_ai.conversation import Conversation
 from pydantic_ai.messages import ModelRequest, UserPromptPart
 from sqlalchemy import insert, make_url, text
 from sqlalchemy.exc import DBAPIError
 
+from personal_assistant import database as database_module
 from personal_assistant.backup import main
 from personal_assistant.chats import OWNER, open_store
 from personal_assistant.database import FIRST, Database
+from personal_assistant.postgres import may_still_start
 from personal_assistant.preferences import Preferences
 from personal_assistant.settings import Settings
 from personal_assistant.tables import metadata, tools
@@ -58,11 +66,59 @@ def test_a_wrong_address_stops_the_app_without_repeating_it(address: str) -> Non
     assert SECRET not in str(stopped.value)
 
 
-def test_a_database_that_is_down_stops_the_app_without_the_password() -> None:
+def test_a_database_that_is_down_stops_the_app_without_the_password(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(database_module, "STARTS_IN", 0)
     with pytest.raises(SystemExit) as stopped:
         Database(f"postgresql://me:{SECRET}@127.0.0.1:9/name").migrate()
     assert "can't be used" in str(stopped.value)
     assert SECRET not in str(stopped.value)
+
+
+@only_postgres
+def test_a_database_that_starts_later_is_waited_for(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Nothing listens at its port until the app has tried twice."""
+    real = make_url(database_url)
+    door = socket.create_server(("127.0.0.1", 0))
+    port = door.getsockname()[1]
+    door.close()
+    tries: list[float] = []
+
+    def pass_on(source: socket.socket, target: socket.socket) -> None:
+        with suppress(OSError):
+            while data := source.recv(65536):
+                target.sendall(data)
+
+    def open_the_door() -> None:
+        listening = socket.create_server(("127.0.0.1", port))
+        with suppress(OSError):
+            while True:
+                visitor, _ = listening.accept()
+                server = socket.create_connection((real.host or "", real.port or 5432))
+                for pair in ((visitor, server), (server, visitor)):
+                    Thread(target=pass_on, args=pair, daemon=True).start()
+
+    def pause(seconds: float) -> None:
+        tries.append(seconds)
+        if len(tries) == 2:
+            Thread(target=open_the_door, daemon=True).start()
+        time.sleep(0.2)
+
+    monkeypatch.setattr(database_module, "pause", pause)
+    late = Database(real.set(port=port).render_as_string(hide_password=False))
+    late.migrate()
+    assert len(tries) >= 2 and version(late) == FIRST
+
+
+@pytest.mark.parametrize("code", ["28P01", "3D000", "42501"])
+def test_only_a_database_that_may_still_start_is_waited_for(code: str) -> None:
+    assert not may_still_start(dbapi.DatabaseError({"C": code}))
+    assert may_still_start(dbapi.DatabaseError({"C": "57P03"}))
+    assert may_still_start(ConnectionRefusedError())
+    assert not may_still_start(ssl.SSLCertVerificationError())
 
 
 def test_settings_do_not_show_the_address() -> None:

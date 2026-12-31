@@ -7,6 +7,7 @@ files there are from before that. They only bring an older database up to the fi
 """
 
 import sqlite3
+import time
 from collections.abc import Generator
 from contextlib import closing, contextmanager
 from pathlib import Path
@@ -30,12 +31,15 @@ from sqlalchemy import (
 from sqlalchemy.dialects import postgresql, sqlite
 from sqlalchemy.exc import DBAPIError
 
-from personal_assistant.postgres import postgres_engine
+from personal_assistant.postgres import may_still_start, postgres_engine
 from personal_assistant.settings import Settings
 
 MIGRATIONS = Path(__file__).parent / "migrations"
 FIRST = "0010"
 """The tables as the numbered SQL left them."""
+STARTS_IN = 60
+"""Seconds that PostgreSQL may take to answer when the app starts, such as after a power cut."""
+pause = time.sleep
 LOCK = 8710
 """Any number, as long as it is always the same."""
 
@@ -110,12 +114,27 @@ class Database:
     def close(self) -> None:
         self.engine.dispose()
 
+    def wait_until_up(self) -> None:
+        """A database that only starts more slowly than the app is no reason to give up."""
+        until = time.monotonic() + STARTS_IN
+        while True:
+            try:
+                with self.engine.connect():
+                    return
+            except (DBAPIError, OSError) as error:
+                reason = error.orig if isinstance(error, DBAPIError) else error
+                if reason and may_still_start(reason) and time.monotonic() < until:
+                    pause(1)
+                    continue
+                raise SystemExit(f"The database in DATABASE_URL can't be used: {reason}") from None
+
     def migrate(self, folder: Path = MIGRATIONS) -> None:
         """Bring the tables up to date, all in one transaction, after a backup if it is SQLite."""
         has_older_tables = bool(self.path) and prepare_sqlite(self.path)
-        config = Config()
-        config.set_main_option("script_location", str(folder).replace("%", "%%"))
-        known = [each.revision for each in ScriptDirectory.from_config(config).walk_revisions()]
+        if not self.path:
+            self.wait_until_up()
+        config = alembic(folder)
+        known = versions(config)
         try:
             with self.engine.execution_options(begin="BEGIN IMMEDIATE").begin() as connection:
                 if not self.path:
@@ -136,6 +155,35 @@ class Database:
                 raise
             reason = error.orig if isinstance(error, DBAPIError) else error
             raise SystemExit(f"The database in DATABASE_URL can't be used: {reason}") from None
+
+
+def alembic(folder: Path = MIGRATIONS) -> Config:
+    config = Config()
+    config.set_main_option("script_location", str(folder).replace("%", "%%"))
+    return config
+
+
+def versions(config: Config) -> list[str]:
+    """Newest first."""
+    return [each.revision for each in ScriptDirectory.from_config(config).walk_revisions()]
+
+
+def upgrade(connection: Connection) -> None:
+    """In a transaction that is already open."""
+    config = alembic()
+    config.attributes["connection"] = connection
+    command.upgrade(config, "head")
+
+
+def version_problem(connection: Connection, *, must_be_newest: bool) -> str:
+    """Why this version of the app shouldn't copy to or from it, or nothing."""
+    known = versions(alembic())
+    now = MigrationContext.configure(connection).get_current_revision()
+    if now and now not in known:
+        return "was used by a newer version of the app"
+    if must_be_newest and now != known[0]:
+        return "isn't up to date. Start this version of the app with it first"
+    return ""
 
 
 def database_for(settings: Settings) -> Database:

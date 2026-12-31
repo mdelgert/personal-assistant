@@ -159,8 +159,17 @@ export type Question = {
 export type Rating = "positive" | "negative";
 
 export type ReadAloud = {
-  text: string;
   voice?: string;
+  second?: string;
+  share?: number;
+  speed?: number;
+  noise_suppression?: boolean;
+  echo_cancellation?: boolean;
+  auto_gain?: boolean;
+  sensitivity?: number;
+  shortest?: number;
+  pause?: number;
+  text: string;
 };
 
 export type SavedInstructions = {
@@ -234,6 +243,19 @@ export type ToolInfo = {
   fingerprint: string;
 };
 
+export type Tuning = {
+  voice?: string;
+  second?: string;
+  share?: number;
+  speed?: number;
+  noise_suppression?: boolean;
+  echo_cancellation?: boolean;
+  auto_gain?: boolean;
+  sensitivity?: number;
+  shortest?: number;
+  pause?: number;
+};
+
 export type VoiceChoice = {
   id: string;
   name: string;
@@ -244,6 +266,7 @@ export type VoiceState = {
   available: boolean;
   speaks: boolean;
   voices: Array<VoiceChoice>;
-  default: string;
+  defaults: Tuning;
+  sample: string;
   listening: Listening;
 };

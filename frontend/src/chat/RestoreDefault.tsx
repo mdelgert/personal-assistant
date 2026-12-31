@@ -13,6 +13,8 @@ import { Button } from "@/components/ui/button";
 
 /** Asks first, because the owner's own version is lost. */
 export function RestoreDefault(props: {
+  /** Restore default, unless given. */
+  label?: string;
   title: string;
   lost: string;
   disabled: boolean;
@@ -27,7 +29,7 @@ export function RestoreDefault(props: {
         disabled={props.disabled}
         onClick={() => setAsking(true)}
       >
-        Restore default
+        {props.label ?? "Restore default"}
       </Button>
       <AlertDialog open={asking} onOpenChange={setAsking}>
         <AlertDialogContent>

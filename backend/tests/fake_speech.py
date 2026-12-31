@@ -2,6 +2,8 @@
 
 import time
 
+from personal_assistant.tuning import Tuning
+
 
 class FakeSpeech:
     says_at = 44100
@@ -9,7 +11,7 @@ class FakeSpeech:
     def __init__(self) -> None:
         self.word = "words"
         self.spoken: list[str] = []
-        self.voice = ""
+        self.tuning = Tuning()
         self.slowness = 0.0
 
     def hear(self, sound: bytes) -> str:
@@ -21,8 +23,8 @@ class FakeSpeech:
     def close(self) -> None:
         pass
 
-    def say(self, text: str, voice: str) -> bytes:
+    def say(self, text: str, tuning: Tuning) -> bytes:
         """A steady, audible tone, a second for each sentence."""
         self.spoken.append(text)
-        self.voice = voice
+        self.tuning = tuning
         return (b"\x00\x10" * 50 + b"\x00\xf0" * 50) * (self.says_at // 100)
