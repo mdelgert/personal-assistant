@@ -52,18 +52,42 @@ sign_in() {
     -H 'Content-Type: application/json' -d '{"password":"deploy test password"}'
 }
 still_signed_in() { curl -sf -o /dev/null -b "$folder/cookies" localhost:$port/api/session; }
+api() { curl -sf -b "$folder/cookies" -H 'Content-Type: application/json' "localhost:$port/api/$1" "${@:2}"; }
+ask_first() { # Every tool on Always ask, as its owner would set it
+  local choices
+  for _ in $(seq 20); do # Until the app has asked its servers for their tools.
+    choices=$(api tools | python3 -c 'import json, sys
+print(json.dumps([{**{k: t[k] for k in ("server", "name", "fingerprint")}, "was": t["setting"], "setting": "always_ask"}
+                  for t in json.load(sys.stdin)]))')
+    [ "$choices" = "[]" ] || break
+    sleep 0.5
+  done
+  api tools -X PUT -d "$choices" && still_ask_first
+}
+still_ask_first() {
+  local found
+  for _ in $(seq 20); do
+    found=$(api tools | python3 -c 'import json, sys; print(*{t["setting"] for t in json.load(sys.stdin)})')
+    [ -z "$found" ] || break
+    sleep 0.5
+  done
+  [ "$found" = always_ask ] || { echo "its tools are on: $found"; return 1; }
+}
 
 expect "the first version starts" scripts/deploy.sh test good
 expect "sign-in works" sign_in
+expect "its tools can be set to always ask" ask_first
 expect "it shows the version in the image" shows "$(docker run --rm --network none "$base" printenv PA_VERSION)"
 expect "a new version replaces it" scripts/deploy.sh test better
 expect "the data is still there" still_signed_in
+expect "its tools still ask" still_ask_first
 expect "it stays if nothing newer is published" scripts/deploy.sh test missing
 expect "it runs the same version" runs better
 for bad in crashes wrong-commit open exposed; do
   expect "$bad is refused" refused "$bad"
   expect "the previous version is back" runs better
   expect "so is its data" still_signed_in
+  expect "and its tools still ask" still_ask_first
 done
 skipped() { grep -q "isn't tried again" <<<"$(scripts/deploy.sh test "$1")"; }
 expect "a failed version isn't tried again" skipped crashes

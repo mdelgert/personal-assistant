@@ -329,3 +329,26 @@ test("a server's question is answered in the chat", async ({ page }) => {
   await button(page, "Stop generating").click();
   await expect(question).toBeHidden();
 });
+
+test("a whole server's setting is what was picked, also after a reload", async ({ page }) => {
+  const all = page.getByLabel("Setting for all tools in notes");
+  await settings(page, "MCP connectors");
+  for (const setting of ["Needs approval", "Blocked", "Always ask"]) {
+    await pick(page, "Setting for all tools in notes", setting);
+    await expect(all).toContainText(setting);
+    await page.reload();
+    await settings(page, "MCP connectors");
+    await expect(all).toContainText(setting);
+  }
+  // Looking at it, and closing the menu, changes nothing.
+  const changes: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() !== "GET") changes.push(request.url());
+  });
+  await show(page, "notes");
+  await all.click();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toHaveCount(0);
+  await expect(all).toContainText("Always ask");
+  expect(changes).toEqual([]);
+});
