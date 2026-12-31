@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from personal_assistant import pipecat_setup  # isort: skip
 
+import numpy as np
 from anyio import ClosedResourceError, EndOfStream
 from fastapi.testclient import TestClient
 from pipecat.frames.protobufs import frames_pb2
@@ -112,9 +113,11 @@ class Caller:
                 if message["type"] == "server-message" and data["type"] == "said":
                     self.said.append(data["text"])
 
-    def say(self, name: str) -> None:
+    def say(self, name: str, quieter: float = 0) -> None:
+        """`quieter` is in decibels."""
+        sound = np.frombuffer(recording(name), "<i2") * 10 ** (-quieter / 20)
         with self.lock:
-            self.waiting += recording(name)
+            self.waiting += sound.astype("<i2").tobytes()
 
     def wait(self, for_what: Callable[[], object], seconds: float = 15) -> None:
         until = time.monotonic() + seconds

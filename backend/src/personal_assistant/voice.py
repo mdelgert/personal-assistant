@@ -20,6 +20,7 @@ from personal_assistant import pipecat_setup  # isort: skip
 from anyio.to_thread import run_sync
 from fastapi import WebSocket
 from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.audio.vad.vad_analyzer import VADParams
 from pipecat.frames.frames import (
     ErrorFrame,
     Frame,
@@ -30,6 +31,7 @@ from pipecat.frames.frames import (
     TTSSpeakFrame,
     UserStartedSpeakingFrame,
     UserStoppedSpeakingFrame,
+    VADParamsUpdateFrame,
 )
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker
@@ -65,6 +67,16 @@ IDLE_SECONDS = 600
 ASK_ON_SCREEN = "I need your approval for that. Please answer on the screen."
 ANSWER_ON_SCREEN = "There is a question for you. Please answer on the screen."
 WENT_WRONG = "Sorry, something went wrong. The details are on the screen."
+
+
+def detection(tuning: Tuning) -> VADParams:
+    """When sound counts as speech. Written out, so that an update of Pipecat can't change it."""
+    return VADParams(
+        confidence=0.7,
+        min_volume=tuning.quietest,
+        start_secs=tuning.shortest,
+        stop_secs=tuning.pause,
+    )
 
 
 class Ears(SegmentedSTTService):
@@ -142,9 +154,12 @@ class Conversation(FrameProcessor):
                 self.speaking = None
                 await self.broadcast_interruption()
             case RTVIClientMessageFrame(type="tuning"):
-                # The owner saved it in Settings. It counts from the next sentence.
+                # The owner saved it in Settings. The voice counts from the next sentence.
                 with suppress(ValidationError):
-                    self.tuning = Tuning.model_validate(frame.data)
+                    before, self.tuning = self.tuning, Tuning.model_validate(frame.data)
+                    if detection(before) != (now := detection(self.tuning)):
+                        # It also forgets that someone is speaking, so only if something changed.
+                        await self.push_frame(VADParamsUpdateFrame(now), FrameDirection.UPSTREAM)
             case UserStoppedSpeakingFrame():
                 self.listening = False
                 await self.pass_on()
@@ -264,7 +279,7 @@ class VoiceSession:
         pipeline = Pipeline(
             [
                 transport.input(),
-                VADProcessor(vad_analyzer=SileroVADAnalyzer()),
+                VADProcessor(vad_analyzer=SileroVADAnalyzer(params=detection(tuning))),
                 Ears(speech),
                 UserTurnProcessor(),
                 self.conversation,

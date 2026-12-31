@@ -46,6 +46,7 @@ The gear in the message box opens Settings too. It has these sections:
 - **Voice**: its voice, a second voice to blend in, the speed, and **Start in voice mode**: new chats and page loads
   start a voice chat. **Preview** speaks with what is on the screen; nothing else changes until **Save**.
   **Restore defaults** resets this section only.
+  If it hears [other people or noise](VOICE.md#background-noise), lower **Sensitivity**.
 - **MCP connectors**: [MCP servers](MCP.md), and what each tool may do.
 - **About**: the version, the API's documentation and the licenses.
 
