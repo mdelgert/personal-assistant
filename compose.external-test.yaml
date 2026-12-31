@@ -1,0 +1,84 @@
+# A published app image with PostgreSQL, thrown away afterwards. Start it with scripts/test-external.sh.
+# It uses this computer's network, like the real environments, but only listens on its loopback address.
+name: personal-assistant-external-test
+x-database: &database
+  image: ${POSTGRES:?use scripts/test-external.sh}
+  network_mode: host
+  entrypoint: [bash, /start.sh]
+  healthcheck:
+    # Over the network, which the image opens only once it is really ready.
+    test: [CMD, pg_isready, -q, -h, localhost]
+    interval: 1s
+    retries: 60
+x-app: &app
+  image: ${IMAGE:?}
+  network_mode: host
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+# The browser tests need answers that are always the same, so these have made-up models. All else is the image's.
+x-browser: &browser
+  <<: *app
+  profiles: [browser]
+  command: [uvicorn, --factory, "tests.browser_app:app"]
+  tmpfs: ["/tmp", "/data:uid=10001"]
+  volumes:
+    - ./backend/tests:/browser/tests:ro
+    - ${WORK:?}/tls/ca.crt:/database/ca.crt:ro
+services:
+  database:
+    <<: *database
+    environment: { POSTGRES_PASSWORD: test, PGPORT: "8741" }
+    volumes:
+      - ./docker/postgres-tls.sh:/start.sh:ro
+      - ${WORK:?}/tls:/tls:ro
+      - database:/var/lib/postgresql
+  # Where the backup is restored.
+  restored:
+    <<: *database
+    profiles: [restored]
+    environment: { POSTGRES_PASSWORD: test, PGPORT: "8742" }
+    volumes:
+      - ./docker/postgres-tls.sh:/start.sh:ro
+      - ${WORK:?}/tls:/tls:ro
+      - restored:/var/lib/postgresql
+  app:
+    <<: *app
+    environment:
+      DATABASE_URL: postgresql://postgres:test@localhost:${DATABASE_PORT:-8741}/assistant?sslrootcert=/database/ca.crt
+      PA_PASSWORD_HASH: ${PASSWORD_HASH:?}
+      PA_ENVIRONMENT: staging
+      PA_MODEL: ${MODEL:-}
+      UVICORN_PORT: "8740"
+    volumes:
+      - data:/data
+      - ${WORK:?}/tls/ca.crt:/database/ca.crt:ro
+  browser-1:
+    <<: *browser
+    environment: &browser-settings
+      DATABASE_URL: postgresql://postgres:test@localhost:8741/browser_1?sslrootcert=/database/ca.crt
+      PA_PASSWORD_HASH: ${BROWSER_PASSWORD_HASH:?}
+      PYTHONPATH: /app/src:/browser
+      # What a browser test expects to read in About. The other app shows the image's own.
+      PA_VERSION: dev
+      PA_COMMIT: unknown
+      UVICORN_PORT: "8730"
+  browser-2:
+    <<: *browser
+    environment:
+      <<: *browser-settings
+      DATABASE_URL: postgresql://postgres:test@localhost:8741/browser_2?sslrootcert=/database/ca.crt
+      PA_PASSWORD_HASH: ""
+      UVICORN_PORT: "8733"
+  browser-3:
+    <<: *browser
+    environment:
+      <<: *browser-settings
+      DATABASE_URL: postgresql://postgres:test@localhost:8741/browser_3?sslrootcert=/database/ca.crt
+      PA_PASSWORD_HASH: ""
+      UVICORN_PORT: "8734"
+volumes:
+  database:
+  restored:
+  data:
