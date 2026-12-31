@@ -24,7 +24,7 @@ from personal_assistant.voice_names import DEFAULT_VOICE, KINDS, SAMPLE, VOICES
 
 if TYPE_CHECKING:
     from personal_assistant.speech import Speech
-    from personal_assistant.voice import VoiceSession
+    from personal_assistant.voice import Session
 
 log = logging.getLogger("uvicorn.error")
 
@@ -127,7 +127,7 @@ class Voices:
         self.speech: Speech | None = None
         self.loading = asyncio.Lock()
         self.starting = asyncio.Lock()
-        self.session: VoiceSession | None = None
+        self.session: Session | None = None
         self.id = ""
         """Which conversation the session is, as its page named it."""
         self.ended = ""
@@ -249,7 +249,9 @@ class Voices:
             ),
         )
 
-    async def talk(self, socket: WebSocket, voice_id: str, tuning: Tuning) -> None:
+    async def talk(
+        self, socket: WebSocket, voice_id: str, tuning: Tuning, testing: bool = False
+    ) -> None:
         async with self.starting:
             # There is one owner, so a new conversation ends the one left open elsewhere. That comes
             # first, because the next one may need another model.
@@ -258,15 +260,19 @@ class Voices:
                 self.ended = self.id
                 await self.stop()
             speech = await self.ready()
-            from personal_assistant.voice import VoiceSession
+            from personal_assistant.voice import MicrophoneTest, VoiceSession
 
-            self.session = session = VoiceSession(socket, speech, tuning, self.replies)
+            if testing:
+                session = MicrophoneTest(socket, speech, tuning)
+            else:
+                session = VoiceSession(socket, speech, tuning, self.replies)
+                self.replies.voices[voice_id] = session.conversation
+            self.session = session
         self.id = voice_id
-        self.replies.voices[voice_id] = session.conversation
         try:
             await session.run()
         finally:
-            del self.replies.voices[voice_id]
+            self.replies.voices.pop(voice_id, None)
             if session.was_silent:
                 self.ended = voice_id
             if self.session is session:
@@ -360,5 +366,16 @@ def voice_routes(voices: Voices) -> APIRouter:
             return
         await socket.accept()
         await voices.talk(socket, opening.id, opening)
+
+    @router.websocket("/voice/test")
+    async def test(  # pyright: ignore[reportUnusedFunction]
+        socket: WebSocket, opening: Annotated[Opening, Query()]
+    ) -> None:
+        """Tells the page what the microphone picks up. It ends a voice session, like a new one."""
+        if not voices.available:
+            await socket.close(1008)
+            return
+        await socket.accept()
+        await voices.talk(socket, opening.id, opening, testing=True)
 
     return router

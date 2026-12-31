@@ -320,6 +320,41 @@ def test_quiet_voices_are_ignored_unless_it_is_more_sensitive(client: TestClient
         assert silent(caller)
 
 
+def test_the_microphone_test_shows_what_counts_as_speech(
+    client: TestClient, speech: FakeSpeech
+) -> None:
+    connecting, voice = call(client, url=f"{SOCKET_URL}/test")
+    with connecting.connection:
+        caller = Caller(client, connecting, voice)
+        caller.say("question", quieter=25)
+        caller.say("question", quieter=100)
+        caller.wait(lambda: not caller.waiting)
+        assert not caller.told("speech") and not caller.told("heard")
+        faint = max(told["level"] for told in caller.told("level"))
+        caller.message("client-message", {"t": "tuning", "d": {"sensitivity": 90}})
+        caller.say("question", quieter=25)
+        caller.wait(lambda: caller.told("heard"))
+        assert [told["on"] for told in caller.told("speech")] == [True, False]
+        assert caller.told("level")[-1]["limit"] == 0.45 < faint < 0.7
+        # A noise that counted as speech, but holds no words.
+        speech.word = ""
+        caller.say("question")
+        caller.wait(lambda: len(caller.told("heard")) > 1)
+        assert [told["text"] for told in caller.told("heard")] == ["words", ""]
+        assert not caller.said and not caller.sound
+        caller.close()
+    assert client.get("/api/chats").json() == []
+
+
+def test_a_stranger_cannot_test_the_microphone(client: TestClient) -> None:
+    client.cookies.clear()
+    with (
+        pytest.raises(WebSocketDisconnect),
+        client.websocket_connect(f"{SOCKET_URL}/test?id=a", headers={"origin": BASE_URL}),
+    ):
+        pass
+
+
 def test_what_counts_as_speech_is_written_out() -> None:
     assert detection(Tuning()).model_dump() == {
         "confidence": 0.7,

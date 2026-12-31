@@ -44,7 +44,7 @@ default would stop later improvements from arriving.
 | Follow-up suggestions, the prompt | Suggest what the owner may send next | [`suggestions.py:12`](../backend/src/personal_assistant/suggestions.py#L12) | Code only | Code |
 | Follow-up suggestions, how many | 3, each up to 80 characters, within 20 s | [`suggestions.py:20`](../backend/src/personal_assistant/suggestions.py#L20) | Code only | Code |
 | Safety check for Auto, the prompt | Allow only what was clearly asked for and is easy to undo. Not in use: Auto isn't available | [`checker.py:11`](../backend/src/personal_assistant/checker.py#L11) | Code only | Code |
-| Spoken notices | "I need your approval for that. Please answer on the screen." and two more | [`voice.py:67`](../backend/src/personal_assistant/voice.py#L67) | Code only | Code |
+| Spoken notices | "I need your approval for that. Please answer on the screen." and two more | [`voice.py:72`](../backend/src/personal_assistant/voice.py#L72) | Code only | Code |
 
 ### Chat
 
@@ -83,11 +83,11 @@ first unless you set its tool to Always allow.
 | Who listens | Whisper large-v3-turbo with a GPU and its files, otherwise Parakeet | [`voice_routes.py:32`](../backend/src/personal_assistant/voice_routes.py#L32) | Settings, Voice, or `PA_LISTENER` for before you choose | SQLite, `preferences`, or env file |
 | GPU or CPU | GPU, if the model and the computer can | [`voice_routes.py:165`](../backend/src/personal_assistant/voice_routes.py#L165) | Settings, Voice | SQLite, `preferences` |
 | When sound counts as speech | Sensitivity 40%, which is volume 0.7 for Pipecat, for at least 0.3 s, until 0.5 s of silence. Pipecat's own are 0.6, 0.2 s and 0.2 s | [`tuning.py:31`](../backend/src/personal_assistant/tuning.py#L31) | Settings, Voice | This browser, `localStorage` |
-| How sure it must be that it is speech | 0.7 | [`voice.py:72`](../backend/src/personal_assistant/voice.py#L72) | Code only | Code |
-| When your turn ends | Pipecat's defaults: its Smart Turn model says you are done, or 3 s of silence | [`voice.py:284`](../backend/src/personal_assistant/voice.py#L284) | Code only | Code of Pipecat, `SmartTurnParams` |
+| How sure it must be that it is speech | 0.7 | [`voice.py:77`](../backend/src/personal_assistant/voice.py#L77) | Code only | Code |
+| When your turn ends | Pipecat's defaults: its Smart Turn model says you are done, or 3 s of silence | [`voice.py:384`](../backend/src/personal_assistant/voice.py#L384) | Code only | Code of Pipecat, `SmartTurnParams` |
 | Clean-up of the microphone's sound | Echo, noise and level: all on | [`tuning.py:26`](../backend/src/personal_assistant/tuning.py#L26) | Settings, Voice | This browser, `localStorage` |
-| A call ends after silence | 10 minutes | [`voice.py:64`](../backend/src/personal_assistant/voice.py#L64) | Code only | Code |
-| Trying again after a lost connection | 5 times: after 0.5, 1, 2, 4 and 8 s | [`conversation.ts:59`](../frontend/src/voice/conversation.ts#L59) | Code only | Code |
+| A call ends after silence | 10 minutes | [`voice.py:69`](../backend/src/personal_assistant/voice.py#L69) | Code only | Code |
+| Trying again after a lost connection | 5 times: after 0.5, 1, 2, 4 and 8 s | [`conversation.ts:47`](../frontend/src/voice/conversation.ts#L47) | Code only | Code |
 | Processor threads for speech | 4 | [`speech.py:34`](../backend/src/personal_assistant/speech.py#L34) | Code only | Code |
 
 ### Tools
