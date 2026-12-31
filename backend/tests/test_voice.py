@@ -15,6 +15,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import Any, cast
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from pydantic_ai.messages import ModelMessage, ModelResponse, TextPart, ToolCallPart
@@ -28,7 +29,9 @@ from personal_assistant.api import create_app
 from personal_assistant.chats import keep_heard
 from personal_assistant.connectors import Server
 from personal_assistant.settings import Settings
-from personal_assistant.voice import Speaking, VoiceSession
+from personal_assistant.speech import Kokoro, Pronunciation
+from personal_assistant.tuning import Tuning
+from personal_assistant.voice import Speaking, VoiceSession, detection
 from personal_assistant.voice_names import DEFAULT_VOICE
 
 from .caller import SOCKET_URL, Caller, call
@@ -275,28 +278,116 @@ def test_voice_is_off_without_the_speech_models(settings: Settings, tmp_path: Pa
 
 
 def test_the_chosen_voice_speaks(client: TestClient, speech: FakeSpeech) -> None:
-    preview = client.get("/api/voice/preview/bm_george")
-    assert preview.content.startswith(b"RIFF") and speech.voice == "bm_george"
-    assert client.get("/api/voice/preview/nobody").status_code == 404
-    connecting, voice = call(client, "&voice=bf_emma")
+    connecting, voice = call(client, "&voice=bf_emma&second=af_sky&share=60&speed=1.5")
     with connecting.connection:
         caller = Caller(client, connecting, voice)
         caller.ask("Count")
         caller.wait(lambda: bool(caller.sound))
+        chosen = Tuning(voice="bf_emma", second="af_sky", share=60, speed=1.5)
+        assert speech.tuning.model_dump(include=set(Tuning.model_fields)) == chosen.model_dump()
+        # Saved during the conversation. Something the server doesn't know changes nothing.
+        caller.message("client-message", {"t": "tuning", "d": {"voice": "am_puck"}})
+        caller.message("client-message", {"t": "tuning", "d": {"voice": "nobody"}})
+        caller.wait(lambda: caller.ask("Go on") and speech.tuning == Tuning(voice="am_puck"))
         caller.close()
-    assert speech.voice == "bf_emma"
+    for wrong in ("voice=nobody", "second=nobody", "speed=9", "share=101"):
+        with (
+            pytest.raises(WebSocketDisconnect),
+            client.websocket_connect(f"{SOCKET_URL}?id=a&{wrong}", headers={"origin": BASE_URL}),
+        ):
+            pass
+
+
+def test_quiet_voices_are_ignored_unless_it_is_more_sensitive(client: TestClient) -> None:
+    def silent(caller: Caller) -> bool:
+        caller.say("question", quieter=25)
+        caller.say("question", quieter=100)
+        caller.wait(lambda: not caller.waiting)
+        return not caller.said
+
+    with conversation(client) as caller:
+        assert silent(caller)
+        # Someone at the microphone is still heard, also when they speak softly.
+        caller.say("question", quieter=10)
+        caller.wait(lambda: caller.said)
+        caller.said.clear()
+        # Saved during the conversation.
+        caller.message("client-message", {"t": "tuning", "d": {"sensitivity": 90}})
+        caller.say("question", quieter=25)
+        caller.wait(lambda: caller.said)
+        caller.said.clear()
+        caller.message("client-message", {"t": "tuning", "d": {"sensitivity": 10}})
+        assert silent(caller)
+
+
+def test_the_microphone_test_shows_what_counts_as_speech(
+    client: TestClient, speech: FakeSpeech
+) -> None:
+    connecting, voice = call(client, url=f"{SOCKET_URL}/test")
+    with connecting.connection:
+        caller = Caller(client, connecting, voice)
+        caller.say("question", quieter=25)
+        caller.say("question", quieter=100)
+        caller.wait(lambda: not caller.waiting)
+        assert not caller.told("speech") and not caller.told("heard")
+        faint = max(told["level"] for told in caller.told("level"))
+        caller.message("client-message", {"t": "tuning", "d": {"sensitivity": 90}})
+        caller.say("question", quieter=25)
+        caller.wait(lambda: caller.told("heard"))
+        assert [told["on"] for told in caller.told("speech")] == [True, False]
+        assert caller.told("level")[-1]["limit"] == 0.45 < faint < 0.7
+        # A noise that counted as speech, but holds no words.
+        speech.word = ""
+        caller.say("question")
+        caller.wait(lambda: len(caller.told("heard")) > 1)
+        assert [told["text"] for told in caller.told("heard")] == ["words", ""]
+        assert not caller.said and not caller.sound
+        caller.close()
+    assert client.get("/api/chats").json() == []
+
+
+def test_a_stranger_cannot_test_the_microphone(client: TestClient) -> None:
+    client.cookies.clear()
     with (
         pytest.raises(WebSocketDisconnect),
-        client.websocket_connect(f"{SOCKET_URL}?id=a&voice=nobody", headers={"origin": BASE_URL}),
+        client.websocket_connect(f"{SOCKET_URL}/test?id=a", headers={"origin": BASE_URL}),
     ):
         pass
+
+
+def test_what_counts_as_speech_is_written_out() -> None:
+    assert detection(Tuning()).model_dump() == {
+        "confidence": 0.7,
+        "min_volume": 0.7,
+        "start_secs": 0.3,
+        "stop_secs": 0.5,
+    }
+
+
+def test_kokoro_gets_the_blend_and_the_speed() -> None:
+    asked: list[tuple[Any, float]] = []
+
+    class Model:
+        def get_voice_style(self, name: str) -> Any:
+            return np.full(2, {"bf_emma": 10.0, "af_sky": 20.0}[name])
+
+        def create(self, sounds: str, voice: Any, speed: float, **_: Any) -> Any:
+            asked.append((voice.tolist(), speed))
+            return np.zeros(1), 24000
+
+    kokoro = Kokoro.__new__(Kokoro)
+    kokoro.pronunciation = Pronunciation()
+    kokoro.model = Model()
+    kokoro.say("Hello", Tuning(voice="bf_emma", second="af_sky", share=70, speed=1.5))
+    kokoro.say("Hello", Tuning(voice="bf_emma"))
+    assert asked == [([13, 13], 1.5), ([10, 10], 1)]
 
 
 def test_a_reply_is_read_aloud_by_the_sentence(client: TestClient, speech: FakeSpeech) -> None:
     text = "# Milk\n\nIt costs **3.5** dollars. See [the shop](https://shop.example).\n\n---\n\nBye"
     answer = client.post("/api/voice/read", json={"text": text, "voice": "bf_emma"})
     assert speech.spoken == ["Milk", "It costs 3.5 dollars.", "See the shop.", "Bye"]
-    assert speech.voice == "bf_emma"
+    assert speech.tuning.voice == "bf_emma"
     files = [b"RIFF" + rest for rest in answer.content.split(b"RIFF")[1:]]
     assert len(files) == 4
     for file in files:
@@ -304,8 +395,8 @@ def test_a_reply_is_read_aloud_by_the_sentence(client: TestClient, speech: FakeS
         assert int.from_bytes(file[4:8], "little") + 8 == len(file)
         with wave.open(io.BytesIO(file)) as sound:
             assert (sound.getframerate(), sound.getnframes()) == (speech.says_at, speech.says_at)
-    client.post("/api/voice/read", json={"text": "Hi", "voice": "from_an_older_version"})
-    assert speech.voice == DEFAULT_VOICE
+    client.post("/api/voice/read", json={"text": "Hi", "voice": "old", "second": "old"})
+    assert (speech.tuning.voice, speech.tuning.second) == (DEFAULT_VOICE, "")
 
 
 def test_only_text_that_was_heard_is_kept() -> None:
