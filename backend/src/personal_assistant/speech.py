@@ -20,6 +20,7 @@ import onnxruntime  # pyright: ignore[reportMissingTypeStubs]
 
 from personal_assistant.ears import Ears, Listener
 from personal_assistant.listeners import Choice, Device
+from personal_assistant.tuning import Tuning
 
 assert pipecat_setup  # noqa: S101
 runtime: Any = onnxruntime
@@ -48,7 +49,7 @@ class Mouth(Protocol):
     says_at: int
     """Samples per second that `say` returns."""
 
-    def say(self, text: str, voice: str) -> bytes: ...
+    def say(self, text: str, tuning: Tuning) -> bytes: ...
 
 
 class Speech:
@@ -59,9 +60,9 @@ class Speech:
         # Two sentences at once would only slow each other down.
         self.speaking = threading.Lock()
 
-    def say(self, text: str, voice: str) -> bytes:
+    def say(self, text: str, tuning: Tuning) -> bytes:
         with self.speaking:
-            return self.mouth.say(text, voice)
+            return self.mouth.say(text, tuning)
 
 
 def options() -> Any:
@@ -114,12 +115,17 @@ class Kokoro:
         self.pronunciation = Pronunciation()
         self.model: Any = kokoro.Kokoro.from_session(session, str(folder / "voices-v1.0.bin"))
 
-    def say(self, text: str, voice: str) -> bytes:
-        language = "en-gb" if voice.startswith("b") else "en-us"
+    def say(self, text: str, tuning: Tuning) -> bytes:
+        # Voices from other languages read English too, with an accent.
+        language = "en-gb" if tuning.voice.startswith("b") else "en-us"
         sounds = self.pronunciation.sounds(text, language)
         if not re.search(r"\w", sounds):
             return b""
-        wave, _ = self.model.create(sounds, voice=voice, is_phonemes=True)
+        style = self.model.get_voice_style(tuning.voice)
+        if tuning.second:
+            share = tuning.share / 100
+            style = style * share + self.model.get_voice_style(tuning.second) * (1 - share)
+        wave, _ = self.model.create(sounds, voice=style, speed=tuning.speed, is_phonemes=True)
         return (wave.clip(-1, 1) * 32767).astype("<i2").tobytes()
 
 

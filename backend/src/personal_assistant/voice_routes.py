@@ -6,12 +6,12 @@ import logging
 import wave
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 from anyio.to_thread import run_sync
-from fastapi import APIRouter, HTTPException, Response, WebSocket
+from fastapi import APIRouter, HTTPException, Query, WebSocket
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from personal_assistant.ears import Ears, Listener
 from personal_assistant.gpu import Gpu
@@ -19,7 +19,8 @@ from personal_assistant.listeners import FILES, NAMES, Choice, Device, Library, 
 from personal_assistant.preferences import Preferences
 from personal_assistant.replies import Replies
 from personal_assistant.settings import Settings
-from personal_assistant.voice_names import DEFAULT_VOICE, KINDS, PREVIEW, VOICES
+from personal_assistant.tuning import Tuning
+from personal_assistant.voice_names import DEFAULT_VOICE, KINDS, SAMPLE, VOICES
 
 if TYPE_CHECKING:
     from personal_assistant.speech import Speech
@@ -80,13 +81,27 @@ class VoiceState(BaseModel):
     speaks: bool
     """Whether it can read aloud."""
     voices: list[VoiceChoice]
-    default: str
+    defaults: Tuning
+    sample: str
+    """What Preview says, unless the owner types something else."""
     listening: Listening
 
 
-class ReadAloud(BaseModel):
+class ReadAloud(Tuning):
     text: str = Field(max_length=200_000)
-    voice: str = DEFAULT_VOICE
+
+    @field_validator("voice", "second", mode="before")
+    @classmethod
+    def still_there(cls, voice: str, about: ValidationInfo) -> str:
+        """The page may remember a voice that is gone."""
+        return voice if voice in VOICES else DEFAULT_VOICE if about.field_name == "voice" else ""
+
+
+class Opening(Tuning):
+    """How the page opens a voice session."""
+
+    id: str
+    """Made up by the page, which sends it along with each chat message."""
 
 
 class Voices:
@@ -162,15 +177,24 @@ class Voices:
             self.preferences.set("listener", listener)
             if change.device:
                 self.preferences.set("listening device", change.device)
-            # The old one would only take up room. During a session it goes when the next begins.
-            if not self.session and self.ears.using != choice:
-                self.ears.unload()
+            self.make_room(choice)
 
         if self.find(choice):
             self.library.cancel()
             save()
         else:
             self.library.get(choice, save)
+
+    def forget_choice(self) -> None:
+        self.library.cancel()
+        self.preferences.set("listener", "")
+        self.preferences.set("listening device", "")
+        self.make_room(self.choice)
+
+    def make_room(self, choice: Choice) -> None:
+        """The old one would only take up room. During a session it goes when the next begins."""
+        if not self.session and self.ears.using != choice:
+            self.ears.unload()
 
     @property
     def speaks(self) -> bool:
@@ -225,7 +249,7 @@ class Voices:
             ),
         )
 
-    async def talk(self, socket: WebSocket, voice_id: str, voice: str) -> None:
+    async def talk(self, socket: WebSocket, voice_id: str, tuning: Tuning) -> None:
         async with self.starting:
             # There is one owner, so a new conversation ends the one left open elsewhere. That comes
             # first, because the next one may need another model.
@@ -236,7 +260,7 @@ class Voices:
             speech = await self.ready()
             from personal_assistant.voice import VoiceSession
 
-            self.session = session = VoiceSession(socket, speech, voice, self.replies)
+            self.session = session = VoiceSession(socket, speech, tuning, self.replies)
         self.id = voice_id
         self.replies.voices[voice_id] = session.conversation
         try:
@@ -289,7 +313,8 @@ def voice_routes(voices: Voices) -> APIRouter:
             available=voices.available,
             speaks=voices.speaks,
             voices=choices,
-            default=DEFAULT_VOICE,
+            defaults=Tuning(),
+            sample=SAMPLE,
             listening=voices.listening(),
         )
 
@@ -300,27 +325,23 @@ def voice_routes(voices: Voices) -> APIRouter:
         voices.choose(change)
         return voices.listening()
 
-    @router.get("/voice/preview/{voice}")
-    async def preview(voice: str) -> Response:  # pyright: ignore[reportUnusedFunction]
-        if voice not in VOICES or not voices.speaks:
-            raise HTTPException(404, "There is no such voice")
-        speech = await voices.speaker()
-        sound = await run_sync(speech.say, PREVIEW, voice)
-        return Response(as_wav(sound, speech.says_at), media_type="audio/wav")
+    @router.delete("/voice/listening")
+    def forget() -> Listening:  # pyright: ignore[reportUnusedFunction]
+        """Back to the listener that fits this computer."""
+        voices.forget_choice()
+        return voices.listening()
 
     @router.post("/voice/read", response_class=StreamingResponse)
     async def read_aloud(request: ReadAloud) -> StreamingResponse:  # pyright: ignore[reportUnusedFunction]
         """One WAV file for each sentence, one after another, each sent as soon as it is ready."""
         if not voices.speaks:
             raise HTTPException(404, "Voice needs its speech models")
-        # The page may remember a voice that is gone.
-        voice = request.voice if request.voice in VOICES else DEFAULT_VOICE
         speech = await voices.speaker()
         from personal_assistant.aloud import aloud
 
         async def sentences() -> AsyncIterator[bytes]:
             for sentence in aloud(request.text):
-                if sound := await run_sync(speech.say, sentence, voice):
+                if sound := await run_sync(speech.say, sentence, request):
                     yield as_wav(sound, speech.says_at)
 
         return StreamingResponse(sentences(), media_type="application/octet-stream")
@@ -332,13 +353,12 @@ def voice_routes(voices: Voices) -> APIRouter:
 
     @router.websocket("/voice")
     async def talk(  # pyright: ignore[reportUnusedFunction]
-        socket: WebSocket, id: str, voice: str = DEFAULT_VOICE
+        socket: WebSocket, opening: Annotated[Opening, Query()]
     ) -> None:
-        """`id` is made up by the page, which sends it along with each chat message."""
-        if not voices.available or id in voices.replies.voices or voice not in VOICES:
+        if not voices.available or opening.id in voices.replies.voices:
             await socket.close(1008)
             return
         await socket.accept()
-        await voices.talk(socket, id, voice)
+        await voices.talk(socket, opening.id, opening)
 
     return router
