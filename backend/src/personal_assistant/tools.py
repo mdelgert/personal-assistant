@@ -6,9 +6,11 @@ from collections.abc import Iterable
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict
+from sqlalchemy import delete, select, update
 
-from personal_assistant.database import Database
+from personal_assistant.database import Database, put
 from personal_assistant.permissions import Setting
+from personal_assistant.tables import tools
 
 
 class Hints(BaseModel):
@@ -91,24 +93,22 @@ class Tools:
                     setting = tool.setting
                 if setting == "always_allow" and not reviewed:
                     setting = "needs_approval"
-                connection.execute(
-                    "INSERT OR REPLACE INTO tools VALUES (?, ?, ?, ?, ?, ?)",
-                    (
-                        server,
-                        definition.name,
-                        definition.fingerprint,
-                        definition.model_dump_json(),
-                        setting,
-                        reviewed,
-                    ),
+                put(
+                    connection,
+                    tools,
+                    server=server,
+                    name=definition.name,
+                    fingerprint=definition.fingerprint,
+                    definition=definition.model_dump_json(),
+                    setting=setting,
+                    reviewed=reviewed,
                 )
 
     def all(self) -> list[Tool]:
         with self.database.connect() as connection:
-            rows = connection.execute(
-                "SELECT server, definition, fingerprint, setting, reviewed"
-                " FROM tools ORDER BY server, name"
-            ).fetchall()
+            columns = tools.c.server, tools.c.definition, tools.c.fingerprint
+            query = select(*columns, tools.c.setting, tools.c.reviewed)
+            rows = connection.execute(query.order_by(tools.c.server, tools.c.name)).all()
         return [
             Tool(
                 server=server,
@@ -126,7 +126,7 @@ class Tools:
 
     def forget(self, server: str) -> None:
         with self.database.connect() as connection:
-            connection.execute("DELETE FROM tools WHERE server = ?", (server,))
+            connection.execute(delete(tools).where(tools.c.server == server))
 
     def choose(
         self, server: str, name: str, setting: Setting, *, fingerprint: str, was: Setting
@@ -140,10 +140,14 @@ class Tools:
         with self.database.connect() as connection:
             for choice in choices:
                 changed = connection.execute(
-                    "UPDATE tools SET setting = :setting, reviewed = 1"
-                    " WHERE server = :server AND name = :name AND fingerprint = :fingerprint"
-                    " AND setting = :was",
-                    choice.model_dump(),
+                    update(tools)
+                    .where(
+                        tools.c.server == choice.server,
+                        tools.c.name == choice.name,
+                        tools.c.fingerprint == choice.fingerprint,
+                        tools.c.setting == choice.was,
+                    )
+                    .values(setting=choice.setting, reviewed=True)
                 ).rowcount
                 if not changed:
                     raise SettingChanged

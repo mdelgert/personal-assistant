@@ -22,10 +22,12 @@ from pydantic_ai.providers.openai_compatible import OpenAICompatibleProvider
 from pydantic_ai.providers.openrouter import OpenRouterProvider
 from pydantic_ai.settings import ModelSettings
 from pydantic_ai.tools import RunContext
+from sqlalchemy import Delete, delete, insert, select, update
 
 from personal_assistant.agent import ollama_model
-from personal_assistant.database import Database
+from personal_assistant.database import Database, put
 from personal_assistant.secret_box import SecretBox
+from personal_assistant.tables import provider_notes, providers
 
 type Kind = Literal["openai", "anthropic", "openrouter", "ollama", "compatible"]
 
@@ -80,6 +82,12 @@ def is_safe(url: str) -> bool:
     return parts.scheme == "https" or parts.hostname in {"localhost", "127.0.0.1", "::1"}
 
 
+def notes_of(name: str, note: str | None = None) -> Delete:
+    """Removes all notes about a service, or one."""
+    notes = delete(provider_notes).where(provider_notes.c.name == name)
+    return notes.where(provider_notes.c.note == note) if note else notes
+
+
 class SavedProviders:
     def __init__(self, database: Database, box: SecretBox, ollama_url: str) -> None:
         self.database = database
@@ -89,10 +97,11 @@ class SavedProviders:
 
     def all(self) -> list[Provider]:
         with self.database.connect() as connection:
-            rows = connection.execute(
-                "SELECT name, kind, url, key, models FROM providers ORDER BY name"
-            ).fetchall()
-            notes = set(connection.execute("SELECT name, note FROM provider_notes").fetchall())
+            columns = providers.c.name, providers.c.kind, providers.c.url
+            query = select(*columns, providers.c.key, providers.c.models)
+            rows = connection.execute(query.order_by(providers.c.name)).all()
+            query = select(provider_notes.c.name, provider_notes.c.note)
+            notes = {(name, note) for name, note in connection.execute(query)}
         return [
             Provider(
                 name,
@@ -107,38 +116,42 @@ class SavedProviders:
         ]
 
     def add(self, provider: Provider) -> None:
-        key = self.box.close(provider.key)
-        row = (provider.name, provider.kind, provider.url, key, json.dumps(provider.models))
         with self.database.connect() as connection:
-            connection.execute("DELETE FROM provider_notes WHERE name = ?", (provider.name,))
-            connection.execute("INSERT INTO providers VALUES (?, ?, ?, ?, ?)", row)
+            connection.execute(notes_of(provider.name))
+            connection.execute(
+                insert(providers).values(
+                    name=provider.name,
+                    kind=provider.kind,
+                    url=provider.url,
+                    key=self.box.close(provider.key),
+                    models=json.dumps(provider.models),
+                )
+            )
             if provider.own:
-                connection.execute("INSERT INTO provider_notes VALUES (?, 'own')", (provider.name,))
+                put(connection, provider_notes, name=provider.name, note="own")
 
     def choose(self, name: str, models: Iterable[str], first: bool = False) -> None:
         """`first` is what the app chose itself. It never replaces the owner's choice."""
         with self.database.connect() as connection:
-            query = "DELETE FROM provider_notes WHERE name = ? AND note = 'new'"
-            was_new = connection.execute(query, (name,)).rowcount
+            was_new = connection.execute(notes_of(name, "new")).rowcount
             if was_new or not first:
                 connection.execute(
-                    "UPDATE providers SET models = ? WHERE name = ?",
-                    (json.dumps(list(models)), name),
+                    update(providers)
+                    .where(providers.c.name == name)
+                    .values(models=json.dumps(list(models)))
                 )
 
     def switch(self, name: str, on: bool) -> None:
-        change = (
-            "DELETE FROM provider_notes WHERE name = ? AND note = 'off'"
-            if on
-            else "INSERT OR IGNORE INTO provider_notes VALUES (?, 'off')"
-        )
         with self.database.connect() as connection:
-            connection.execute(change, (name,))
+            if on:
+                connection.execute(notes_of(name, "off"))
+            else:
+                put(connection, provider_notes, name=name, note="off")
 
     def remove(self, name: str) -> None:
         with self.database.connect() as connection:
-            connection.execute("DELETE FROM providers WHERE name = ?", (name,))
-            connection.execute("DELETE FROM provider_notes WHERE name = ?", (name,))
+            connection.execute(delete(providers).where(providers.c.name == name))
+            connection.execute(notes_of(name))
 
 
 async def offered(provider: Provider, client: httpx2.AsyncClient) -> list[str]:

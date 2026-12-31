@@ -1,18 +1,32 @@
 import asyncio
+import re
+import shutil
 import sqlite3
 from contextlib import closing
 from pathlib import Path
 
 import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.runtime.migration import MigrationContext
 from fastapi.testclient import TestClient
 from pydantic_ai.conversation import Conversation
 from pydantic_ai.messages import ModelRequest, ModelResponse, TextPart, UserPromptPart
+from sqlalchemy import insert
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 from personal_assistant.api import create_app
 from personal_assistant.chats import OWNER, check_chats, open_store, title_of
-from personal_assistant.database import MIGRATIONS, Database, copy_database
+from personal_assistant.database import (
+    FIRST,
+    MIGRATIONS,
+    Database,
+    backup_path,
+    copy_database,
+    run_numbered_sql,
+)
 from personal_assistant.preferences import Preferences
 from personal_assistant.settings import Settings
+from personal_assistant.tables import metadata, preferences
 
 from .conftest import BASE_URL, PASSWORD
 
@@ -38,17 +52,108 @@ def query(path: Path, sql: str) -> list[tuple[object, ...]]:
         return connection.execute(sql).fetchall()
 
 
-def test_migrations_run_once_in_order_after_a_backup(tmp_path: Path) -> None:
-    folder, database = tmp_path / "sql", Database(tmp_path / "app.db")
+def test_numbered_sql_runs_once_in_order_after_a_backup(tmp_path: Path) -> None:
+    folder, path = tmp_path / "sql", tmp_path / "app.db"
     write(folder, "0001_a.sql", "CREATE TABLE a (x);\nINSERT INTO a VALUES (1);\n")
-    database.migrate(folder)
-    assert not database.backup_path(1).exists()
+    run_numbered_sql(path, folder)
+    assert not backup_path(path, "1").exists()
     write(folder, "0010_c.sql", "INSERT INTO a SELECT max(x) * 10 FROM a;\n")
     write(folder, "0002_b.sql", "INSERT INTO a VALUES (2);\n")
     for _ in range(2):
+        run_numbered_sql(path, folder)
+    assert query(path, "SELECT x FROM a") == [(1,), (2,), (20,)]
+    assert query(backup_path(path, "1"), "SELECT x FROM a") == [(1,)]
+
+
+def shape(path: Path) -> dict[str, object]:
+    """What the tables look like, without how their SQL was written."""
+    tables = query(path, "SELECT name, sql FROM sqlite_schema WHERE type = 'table'")
+    return {
+        str(name): (
+            query(path, f"SELECT * FROM pragma_table_info('{name}')"),  # noqa: S608
+            str(sql).strip().endswith("STRICT"),
+            sorted(re.findall(r"CHECK ?\((.*?\))\)", " ".join(str(sql).split()))),
+        )
+        for name, sql in tables
+    }
+
+
+def test_a_new_database_gets_what_an_older_one_has(tmp_path: Path) -> None:
+    older, new = Database(tmp_path / "older.db"), Database(tmp_path / "new.db")
+    run_numbered_sql(older.path)
+    before = shape(older.path)
+    for database in (older, new):
+        database.migrate()
+        with database.connect() as connection:
+            assert compare_metadata(MigrationContext.configure(connection), metadata) == []
+    assert shape(older.path) == shape(new.path)
+    assert before.items() <= shape(older.path).items()
+    for table in before:
+        rows = f"SELECT * FROM {table}"  # noqa: S608
+        assert query(older.path, rows) == query(new.path, rows)
+    # Only marked, so there was nothing to back up.
+    assert not (tmp_path / "backups").exists()
+
+
+def test_the_version_before_alembic_can_still_use_a_new_database(tmp_path: Path) -> None:
+    database = Database(tmp_path / "app.db")
+    database.migrate()
+    Preferences(database).set("voice", "kept")
+    # All that version did at its start. It would fail if it tried to make the tables again.
+    run_numbered_sql(database.path)
+    assert query(database.path, "PRAGMA user_version") == [(10,)]
+    assert query(database.path, "SELECT * FROM preferences") == [("voice", "kept")]
+
+
+def with_next_migration(folder: Path, change: str) -> Path:
+    shutil.copytree(MIGRATIONS, folder)
+    (folder / "versions/0011_next.py").write_text(
+        f'from alembic import op\nrevision = "0011"\ndown_revision = "{FIRST}"\n'
+        f"def upgrade():\n    {change}\n"
+    )
+    return folder
+
+
+def test_a_later_migration_runs_once_after_a_backup(tmp_path: Path) -> None:
+    database = Database(tmp_path / "app.db")
+    database.migrate()
+    Preferences(database).set("n", "1")
+    change = "op.execute(\"UPDATE preferences SET value = value || '!'\")"
+    folder = with_next_migration(tmp_path / "next", change)
+    for _ in range(2):
         database.migrate(folder)
-    assert query(database.path, "SELECT x FROM a") == [(1,), (2,), (20,)]
-    assert query(database.backup_path(1), "SELECT x FROM a") == [(1,)]
+    assert query(database.path, "SELECT value FROM preferences") == [("1!",)]
+    assert query(backup_path(database.path, FIRST), "SELECT value FROM preferences") == [("1",)]
+
+
+def test_going_back_leaves_a_newer_database_alone(tmp_path: Path) -> None:
+    database = Database(tmp_path / "app.db")
+    change = 'op.execute("CREATE TABLE later (x)")'
+    database.migrate(with_next_migration(tmp_path / "next", change))
+    before = shape(database.path)
+    database.migrate()
+    Preferences(database).set("voice", "works")
+    assert shape(database.path) == before
+
+
+def test_a_later_migration_that_fails_changes_nothing(tmp_path: Path) -> None:
+    database = Database(tmp_path / "app.db")
+    database.migrate()
+    before = shape(database.path)
+    change = 'op.execute("CREATE TABLE a (x)"); op.execute("DROP TABLE missing")'
+    with pytest.raises(OperationalError):
+        database.migrate(with_next_migration(tmp_path / "next", change))
+    assert shape(database.path) == before
+    assert query(database.path, "SELECT version_num FROM alembic_version") == [(FIRST,)]
+
+
+def test_an_error_does_not_repeat_what_was_saved(tmp_path: Path) -> None:
+    database = Database(tmp_path / "app.db")
+    database.migrate()
+    with pytest.raises(IntegrityError) as error, database.connect() as connection:
+        for _ in range(2):
+            connection.execute(insert(preferences).values(name="same", value="my secret"))
+    assert "my secret" not in str(error.value)
 
 
 @pytest.mark.parametrize(
@@ -66,12 +171,12 @@ def test_saved_instructions_are_kept_below_the_default(
     for file in sorted(MIGRATIONS.glob("*.sql")):
         if file.name < "0009":
             write(folder, file.name, file.read_text())
-    database.migrate(folder)
-    preferences = Preferences(database)
-    preferences.set("instructions", before)
-    preferences.set("voice", "unchanged")
+    run_numbered_sql(database.path, folder)
+    saved = Preferences(database)
+    saved.set("instructions", before)
+    saved.set("voice", "unchanged")
     database.migrate()
-    assert (preferences.get("instructions"), preferences.get("voice")) == (after, "unchanged")
+    assert (saved.get("instructions"), saved.get("voice")) == (after, "unchanged")
 
 
 def test_the_default_is_never_saved_so_a_newer_one_is_used(
@@ -85,26 +190,26 @@ def test_the_default_is_never_saved_so_a_newer_one_is_used(
     assert client.get("/api/instructions").json()["text"] == "Newer."
 
 
-def test_failed_migration_changes_nothing(tmp_path: Path) -> None:
-    folder, database = tmp_path / "sql", Database(tmp_path / "app.db")
+def test_numbered_sql_that_fails_changes_nothing(tmp_path: Path) -> None:
+    folder, path = tmp_path / "sql", tmp_path / "app.db"
     write(folder, "0001_a.sql", "CREATE TABLE a (x);\n")
-    database.migrate(folder)
+    run_numbered_sql(path, folder)
     write(folder, "0002_b.sql", "INSERT INTO a VALUES (2);\nDROP TABLE missing;\n")
     with pytest.raises(sqlite3.OperationalError):
-        database.migrate(folder)
-    assert query(database.path, "SELECT x FROM a") == []
-    assert query(database.path, "PRAGMA user_version") == [(1,)]
+        run_numbered_sql(path, folder)
+    assert query(path, "SELECT x FROM a") == []
+    assert query(path, "PRAGMA user_version") == [(1,)]
 
 
 def test_failed_backup_stops_the_migration(tmp_path: Path) -> None:
-    folder, database = tmp_path / "sql", Database(tmp_path / "app.db")
+    folder, path = tmp_path / "sql", tmp_path / "app.db"
     write(folder, "0001_a.sql", "CREATE TABLE a (x);\n")
-    database.migrate(folder)
+    run_numbered_sql(path, folder)
     write(folder, "0002_b.sql", "INSERT INTO a VALUES (2);\n")
     (tmp_path / "backups").write_text("a file where the folder should go")
     with pytest.raises(FileExistsError):
-        database.migrate(folder)
-    assert query(database.path, "SELECT x FROM a") == []
+        run_numbered_sql(path, folder)
+    assert query(path, "SELECT x FROM a") == []
 
 
 def test_copy_includes_writes_still_in_the_wal(tmp_path: Path) -> None:
