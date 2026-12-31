@@ -31,9 +31,13 @@ token empty and the trust box off:
 | Name | Address | What it is | Tools |
 |---|---|---|---|
 | `search` | `http://127.0.0.1:8932/mcp` | [DuckDuckGo search](https://github.com/nickclyde/duckduckgo-mcp-server), which also reads web pages | 3 |
-| `files` | `http://127.0.0.1:8933/mcp` | [Files](https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem) in a demo folder inside its container, with a shopping list, a trip and a budget. It can't see your own files | 18 |
+| `files` | `http://127.0.0.1:8933/mcp` | [Files](https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem) inside its container, and none of your own. Its `/demo` folder has a shopping list, a trip and a budget | 18 |
 | `time` | `http://127.0.0.1:8934/mcp` | [Time](https://github.com/modelcontextprotocol/servers/tree/main/src/time) in other places | 3 |
 | `memory` | `http://127.0.0.1:8935/mcp` | [Memory](https://github.com/modelcontextprotocol/servers/tree/main/src/memory): facts it keeps between chats | 9 |
+
+`files` can look through its whole container, such as `/etc` and `/usr`, but nothing of this computer is in there. It
+can write only in `/demo`, which is kept, and `/tmp`, which is emptied when it restarts. The rest is read-only, and
+`/root` is closed to it.
 
 ### What to say or type
 
@@ -49,6 +53,8 @@ starters of your own, they stay as they are: **Restore default** under **Setting
 | `search` | "Read omarchy.org and tell me in one sentence what it is." | `fetch_content` | One sentence about Omarchy |
 | `files` | "Find the folder you are allowed to use, and tell me which files are in it." | `list_allowed_directories`, `list_directory` | budget.csv, shopping.txt and trip.md |
 | `files` * | "Read the file trip.md, and tell me when we leave." | `read_text_file` | Friday at 3 PM |
+| `files` | "List the folder / and tell me what is in it." | `list_directory`, sometimes `list_allowed_directories` first | The folders of a Linux system |
+| `files` | "Read /etc/os-release and tell me which system it is." | `read_text_file` | Debian 13 |
 | `files` | "Find the file about my trip, and tell me when we leave." | 2 to 6 calls, and now and then it gets lost. Some fail, on a folder it guessed | Friday at 3 PM |
 | `files` | "Create a file called ideas.txt that says learn to juggle." | `write_file` | That it was created |
 | `files` | "Delete the file ideas.txt." | `delete_file`. Then the server asks a question of its own on the screen: tick **confirm** and press **Answer** | That it was deleted. If you decline, that it wasn't |
