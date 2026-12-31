@@ -95,7 +95,7 @@ test("the whole instructions can be edited, and the default restored", async ({ 
   const box = form.getByRole("textbox");
   const save = form.getByRole("button", { name: /^Saved?$/ });
   const restore = form.getByRole("button", { name: "Restore default" });
-  await expect(box).toHaveValue(/helpful[\s\S]*never invent/);
+  await expect(box).toHaveValue(/helpful[\s\S]*Never make up/);
   const standard = await box.inputValue();
   await expect(restore).toBeDisabled();
   await expect(save).toBeDisabled();

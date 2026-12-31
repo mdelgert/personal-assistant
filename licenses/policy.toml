@@ -25,19 +25,12 @@ allowed = [
 "@fontsource-variable/public-sans" = { license = "OFL-1.1", reason = "Unmodified font, shipped with its license" }
 # The FSF calls Python 1.6's own license incompatible with the GPL. The code in question is Python's
 # `re` module, which Python has since published under terms that are compatible.
-# Only in the image with the tag gpu. Their makers let them be passed on unmodified, on conditions that
-# licenses/gpu/about.txt meets. Whether they and GPL code in one process are one work is an open question.
-"ctranslate2" = { license = "LicenseRef-Intel-Simplified AND LicenseRef-NVIDIA-Proprietary", reason = "Holds Intel MKL and NVIDIA's CUDA runtime" }
-"nvidia-cublas-cu12" = { license = "LicenseRef-NVIDIA-Proprietary", reason = "NVIDIA's EULA, Attachment A" }
-"nvidia-cuda-nvrtc-cu12" = { license = "LicenseRef-NVIDIA-Proprietary", reason = "NVIDIA's EULA, Attachment A" }
-"nvidia-cudnn-cu12" = { license = "LicenseRef-NVIDIA-Proprietary", reason = "cuDNN supplement, section 2" }
 "regex" = { license = "CNRI-Python", reason = "Old code from Python's re module" }
 
 # Packages whose own metadata is vague. Someone read the license file.
 [reviewed]
-"av" = "BSD-3-Clause AND GPL-3.0-or-later" # inside is FFmpeg 9.1 with x264 and x265
+# Its own metadata says MIT. No published image may hold it: see docker/gpu.Dockerfile.
 "ctranslate2" = "MIT AND Apache-2.0 AND LicenseRef-Intel-Simplified AND LicenseRef-NVIDIA-Proprietary"
-"nvidia-cuda-nvrtc-cu12" = "LicenseRef-NVIDIA-Proprietary"
 "docopt" = "MIT"
 "espeakng-loader" = "MIT AND GPL-3.0-or-later" # its repository says MIT; inside is eSpeak NG 1.52.0
 "kokoro-onnx" = "MIT"
@@ -50,28 +43,16 @@ allowed = [
 "@ai-sdk/provider-utils" = "Apache-2.0.txt"
 "@pipecat-ai/client-js" = "pipecat-client.txt"
 "@pipecat-ai/client-react" = "pipecat-client.txt"
-"ctranslate2" = "gpu/ctranslate2.txt"
 "espeakng-loader" = "espeakng-loader.txt"
 "fastmcp-slim" = "Apache-2.0.txt"
 "loguru" = "loguru.txt"
 "sentencex" = "sentencex.txt"
-"tokenizers" = "gpu/tokenizers.txt"
 "use-composed-ref" = "use-composed-ref.txt"
 
 # Texts for programs inside a package that its own license file doesn't cover.
 [inside]
-"av" = [
-    "gpu/about.txt", "../LICENSE", "gpu/ffmpeg-LICENSE.md", "gpu/GPL-2.0.txt", "gpu/LGPL-3.0.txt", "LGPL-2.1.txt",
-    "gpu/dav1d.txt", "gpu/freetype.txt", "gpu/harfbuzz.txt", "gpu/libass.txt", "gpu/libunibreak.txt",
-    "gpu/libvmaf.txt", "gpu/libvpl.txt", "gpu/libvpx.txt", "gpu/libvpx-PATENTS.txt", "gpu/libwebp.txt",
-    "gpu/libwebp-PATENTS.txt", "gpu/svt-av1.txt", "gpu/svt-av1-PATENTS.txt", "lame.txt", "opus.txt",
-]
-"ctranslate2" = [
-    "gpu/about.txt", "gpu/intel-mkl.txt", "gpu/onednn.txt", "gpu/onednn-THIRD-PARTY-PROGRAMS.txt",
-    "gpu/cpu_features.txt", "gpu/spdlog.txt", "gpu/GCC-exception-3.1.txt",
-]
-"faster-whisper" = ["gpu/silero-vad.txt"]
 "espeakng-loader" = ["../LICENSE"]
+"pipecat-ai" = ["silero-vad.txt"] # the model that hears when someone speaks
 "soundfile" = ["LGPL-2.1.txt", "lame.txt", "flac.txt", "ogg.txt", "vorbis.txt", "opus.txt"]
 
 # Asked every week by .github/workflows/watch.yml: does the publisher still name this license?

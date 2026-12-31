@@ -44,6 +44,7 @@ assert "<div id=\"root\">" in get("/"), "the page is missing"
 assert "GNU GENERAL PUBLIC LICENSE" in open("/app/LICENSE").read()
 notices = get("/third-party-notices.txt")
 assert "Its source: https://" in notices, "no way to the source"
+assert "Silero Team" in notices, "no license for the model that hears speech"
 assert "\nfastapi 0." in notices and "\nreact 19." in notices, "incomplete notices"
 names = {p["name"] for p in json.load(open("/app/sbom.spdx.json"))["packages"]}
 assert {"fastapi", "react", "libc6"} <= names, "incomplete SBOM"
