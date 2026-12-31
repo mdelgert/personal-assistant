@@ -198,7 +198,7 @@ def test_a_model_that_cant_see_is_refused(client: TestClient) -> None:
     refused = ask(client, "a", file_part(picture()), model="blind")
     assert (refused.status_code, refused.json()["detail"]) == (
         422,
-        "blind can't see images. Choose another model",
+        "ollama/blind can't see images. Choose another model",
     )
     assert "I see 0" in ask(client, "b", model="blind").text
     # Later messages send the picture again.

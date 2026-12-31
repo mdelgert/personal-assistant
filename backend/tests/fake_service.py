@@ -97,6 +97,9 @@ class Service:
         # OpenRouter shows its models to anyone.
         if sent.removeprefix("Bearer ") != KEY and path != "/api/v1/models":
             return httpx2.Response(401, json={"error": {"message": f"Bad key {sent}"}})
+        if path in {"/api/tags", "/api/ps"}:
+            # A proxy can show only the part of Ollama that works like OpenAI.
+            return httpx2.Response(404)
         if path.endswith("/key"):
             return httpx2.Response(200, json={"data": {}})
         if path.endswith("/models"):

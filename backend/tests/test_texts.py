@@ -92,4 +92,4 @@ def test_a_file_that_the_model_would_only_see_the_end_of_is_refused(client: Test
     [model] = client.get("/api/models").json()
     assert ask(client, text_file(b"a" * (4 * model["context"] - 200))).status_code == 200
     refused = ask(client, text_file(b"a" * (4 * model["context"])))
-    assert refused.json()["detail"] == "This is too long for blind"
+    assert refused.json()["detail"] == "This is too long for ollama/blind"

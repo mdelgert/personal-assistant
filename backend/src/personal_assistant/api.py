@@ -21,7 +21,7 @@ from personal_assistant.connectors import Connectors, Server, notes, stop
 from personal_assistant.database import Database
 from personal_assistant.docs_routes import docs_routes
 from personal_assistant.instruction_routes import instruction_routes
-from personal_assistant.models import AllModels, Models, OllamaModels
+from personal_assistant.models import AllModels, Models
 from personal_assistant.permissions import LockFile
 from personal_assistant.preferences import Preferences
 from personal_assistant.provider_routes import provider_routes
@@ -122,10 +122,11 @@ def create_app(
     preferences = Preferences(database)
     box = SecretBox(settings.data_dir)
     every_model = AllModels(
-        models or OllamaModels(settings.model, settings.ollama_url, transport),
-        SavedProviders(database, box),
+        SavedProviders(database, box, settings.ollama_url),
         preferences,
+        settings.model,
         transport,
+        models,
     )
     approvals = Approvals(database)
     chats = Chats(open_store(settings.data_dir), database, approvals)

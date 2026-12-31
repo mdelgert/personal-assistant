@@ -1,5 +1,6 @@
 """Settings for models: the services, which of their models to show, and the default."""
 
+from contextlib import suppress
 from typing import Annotated
 
 from fastapi import APIRouter, HTTPException
@@ -12,7 +13,6 @@ from personal_assistant.providers import (
     Provider,
     ProviderProblem,
     is_address,
-    offered,
 )
 
 type ModelName = Annotated[str, StringConstraints(min_length=1, max_length=300)]
@@ -31,11 +31,17 @@ class ProviderInfo(BaseModel):
     url: str
     has_key: bool
     models: list[str]
+    enabled: bool
+    """If off, its models are not offered, but it keeps its settings."""
 
 
 class ChosenModels(BaseModel):
     models: list[ModelName]
     """Those to show in the menu."""
+
+
+class ProviderChange(BaseModel):
+    enabled: bool
 
 
 class DefaultModel(BaseModel):
@@ -48,7 +54,8 @@ def info(provider: Provider) -> ProviderInfo:
         kind=provider.kind,
         url=provider.url,
         has_key=bool(provider.key),
-        models=list(provider.models),
+        models=list(provider.models or ()),
+        enabled=provider.enabled,
     )
 
 
@@ -64,20 +71,26 @@ def provider_routes(models: AllModels) -> APIRouter:
 
     async def ask(provider: Provider) -> list[str]:
         try:
-            return await offered(provider, models.client)
+            return await models.offered(provider)
         except ProviderProblem as problem:
             raise HTTPException(422, str(problem)) from None
 
     @router.get("/providers")
-    def list_providers() -> list[ProviderInfo]:  # pyright: ignore[reportUnusedFunction]
+    async def list_providers() -> list[ProviderInfo]:  # pyright: ignore[reportUnusedFunction]
+        if any(each.models is None for each in saved.all()):
+            # The first time, this chooses all that Ollama has.
+            with suppress(ModelsUnavailable):
+                await models.available()
         return [info(each) for each in saved.all()]
 
     @router.post("/providers", status_code=201)
     async def add(new: NewProvider) -> ProviderInfo:  # pyright: ignore[reportUnusedFunction]
         """It is saved only if the service answers and accepts the key."""
         url = ADDRESSES.get(new.kind) or new.url.rstrip("/")
-        if new.kind == "ollama" and not url.endswith("/v1"):
-            url += "/v1"
+        if new.kind == "ollama":
+            url = url or saved.ollama_url
+            url = url if url.endswith("/v1") else f"{url}/v1"
+        own = new.kind == "ollama" and url == saved.ollama_url
         if not is_address(url):
             raise HTTPException(
                 422,
@@ -87,7 +100,7 @@ def provider_routes(models: AllModels) -> APIRouter:
             raise HTTPException(422, "This service needs a key")
         if any(each.name == new.name for each in saved.all()):
             raise HTTPException(409, "There is already a service with this name")
-        provider = Provider(new.name, new.kind, url, new.key)
+        provider = Provider(new.name, new.kind, url, new.key, own=own)
         await ask(provider)
         saved.add(provider)
         return info(provider)
@@ -97,19 +110,28 @@ def provider_routes(models: AllModels) -> APIRouter:
         return await ask(added(name))
 
     @router.put("/providers/{name}/models")
-    def choose(  # pyright: ignore[reportUnusedFunction]
+    async def choose(  # pyright: ignore[reportUnusedFunction]
         name: str, chosen: ChosenModels
     ) -> ProviderInfo:
         added(name)
         saved.choose(name, chosen.models)
+        await models.keep_default()
+        return info(added(name))
+
+    @router.patch("/providers/{name}")
+    async def change(  # pyright: ignore[reportUnusedFunction]
+        name: str, body: ProviderChange
+    ) -> ProviderInfo:
+        added(name)
+        saved.switch(name, body.enabled)
+        await models.keep_default()
         return info(added(name))
 
     @router.delete("/providers/{name}", status_code=204)
-    def remove(name: str) -> None:  # pyright: ignore[reportUnusedFunction]
+    async def remove(name: str) -> None:  # pyright: ignore[reportUnusedFunction]
         added(name)
         saved.remove(name)
-        if models.preferences.get("model").startswith(f"{name}/"):
-            models.preferences.set("model", "")
+        await models.keep_default()
 
     @router.put("/default-model", status_code=204)
     async def choose_default(  # pyright: ignore[reportUnusedFunction]

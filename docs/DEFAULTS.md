@@ -102,7 +102,7 @@ first unless you set its tool to Always allow.
 
 | Setting | Default | Where | Change it in | Kept in |
 |---|---|---|---|---|
-| Ollama's address | `http://127.0.0.1:11434/v1` | [`settings.py:29`](../backend/src/personal_assistant/settings.py#L29) | `PA_OLLAMA_URL` | Env file |
+| Ollama's address | `http://127.0.0.1:11434/v1` | [`settings.py:29`](../backend/src/personal_assistant/settings.py#L29) | `PA_OLLAMA_URL`. For another one, Settings, Models | Env file |
 | Port, production and by hand | 8710 | [`Dockerfile:55`](../Dockerfile#L55) | `UVICORN_PORT`, or `--port` of the installer | Image, or the container's options |
 | Ports of both environments | 8710 production, 8711 staging | [`environment.sh:5`](../scripts/environment.sh#L5) | Code only | Code |
 | Address it listens on | `127.0.0.1` | [`settings.py:15`](../backend/src/personal_assistant/settings.py#L15) | `UVICORN_HOST` | Env file, or the container's options. See [Remote access](REMOTE_ACCESS.md) |

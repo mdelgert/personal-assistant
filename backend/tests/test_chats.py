@@ -25,6 +25,7 @@ from pydantic_ai.models.function import AgentInfo, FunctionModel
 from personal_assistant.api import create_app
 from personal_assistant.chats import browser_messages
 from personal_assistant.models import ModelInfo, ModelsUnavailable, OllamaModels
+from personal_assistant.providers import Provider
 from personal_assistant.settings import Settings
 
 from .fake_models import FakeModels
@@ -70,7 +71,7 @@ def test_chat_is_renamed_pinned_and_archived_separately(client: TestClient) -> N
     client.patch("/api/chats/chat-1", json={"archived": True})
     # A later reply changes none of it.
     ask(client, "two")
-    expected = {"title": "Lunch", "pinned": True, "archived": True, "model": "first"}
+    expected = {"title": "Lunch", "pinned": True, "archived": True, "model": "ollama/first"}
     assert only_chat(client).items() >= expected.items()
     assert client.patch("/api/chats/chat-1", json={"title": " "}).status_code == 422
 
@@ -111,10 +112,14 @@ def test_unknown_chat(client: TestClient, method: str, path: str, sent: object) 
 
 
 def test_a_chat_keeps_the_model_it_was_given(client: TestClient) -> None:
-    assert [m["name"] for m in client.get("/api/models").json()] == ["first", "second"]
+    assert [m["name"] for m in client.get("/api/models").json()] == [
+        "ollama/first",
+        "ollama/second",
+    ]
     assert reply_in(ask(client)) == "from first"
+    # A page from before Ollama was a service still asks for the short name.
     assert reply_in(ask(client, "two", model="second")) == "from second"
-    assert only_chat(client)["model"] == "second"
+    assert only_chat(client)["model"] == "ollama/second"
     assert reply_in(ask(client, "three")) == "from second"
     refused = client.post("/api/chat", json={**body(user("four")), "model": "gpt-cloud"})
     assert refused.status_code == 422
@@ -223,6 +228,11 @@ INSTALLED = {
 }
 
 
+def ollama(transport: httpx2.MockTransport) -> OllamaModels:
+    service = Provider("ollama", "ollama", "http://ollama/v1")
+    return OllamaModels(service, httpx2.AsyncClient(transport=transport))
+
+
 def test_ollama_models_are_listed_with_the_context_in_use() -> None:
     running = [[{"name": "a", "context_length": 100}], []]
 
@@ -232,7 +242,7 @@ def test_ollama_models_are_listed_with_the_context_in_use() -> None:
             return httpx2.Response(200, json=INSTALLED)
         return httpx2.Response(200, json={"models": running.pop(0)})
 
-    models = OllamaModels("z", "http://ollama/v1", httpx2.MockTransport(answer))
+    models = ollama(httpx2.MockTransport(answer))
     expected = [ModelInfo(name="z", context=9000), ModelInfo(name="a", context=100)]
     # Ollama unloads a model after a few minutes. Its context is still known.
     for _ in range(2):
@@ -242,7 +252,7 @@ def test_ollama_models_are_listed_with_the_context_in_use() -> None:
 @pytest.mark.parametrize("answer", [httpx2.Response(500), httpx2.Response(200, json={})])
 def test_ollama_that_fails_is_reported(answer: httpx2.Response, settings: Settings) -> None:
     transport = httpx2.MockTransport(lambda _: answer)
-    models = OllamaModels("a", "http://ollama/v1", transport)
+    models = ollama(transport)
     with pytest.raises(ModelsUnavailable):
         asyncio.run(models.available())
     client = client_for(create_app(settings, models))
