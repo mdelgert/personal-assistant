@@ -23,8 +23,9 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
 - **Text files** can be attached with **+**: Markdown, plain text, data and source files, for any model.
 - **Settings** is one screen with sections: Models, Instructions, Starters, Voice, MCP connectors and About.
   A gear in the message box opens it too.
+- **Settings** has its sections in a list on the left. On a phone it fills the screen: the list comes first, a tap opens
+  a section, and the buttons are bigger.
 - **After an update**, a page that was still open says so and offers to reload.
-- **Settings on a phone** fills the screen, with a menu for its sections and bigger buttons.
 - **MCP connectors** is the new name of the Tools screen. Each server has its own box, can be turned off or
   deleted, built-in ones too, and has one setting for all its tools or for a group.
 - **MCP connectors** shows each server closed at first, with its switch and the setting for all its tools. Open it for
@@ -37,6 +38,9 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
 - **Read aloud** uses the app's own voice, the one chosen in Settings. It no longer needs a voice in the browser.
 - **Voice controls:** Stop speaking and Esc, a keyboard shortcut, one switch to start chats with
   voice, and a lost connection comes back by itself.
+- **Ollama** is now a service like the others in Settings, Models: choose which of its models to show, or remove it.
+  Every service has a switch. Your Ollama models, chats and default stay as they were. A model you pull from now on
+  has to be chosen there.
 - **Model services:** add OpenAI, Anthropic, OpenRouter, another Ollama or a similar service in
   Settings, with its key encrypted. The `PA_CLOUD_` settings are gone.
 - **Model services** can have a plain `http://` address, for example an Ollama on your network. The page

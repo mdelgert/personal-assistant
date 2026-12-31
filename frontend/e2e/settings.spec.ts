@@ -53,20 +53,21 @@ test("a service without encryption can be added, with a warning", async ({ page 
   await account(page, "Settings");
   const settings = page.getByRole("region", { name: "Models" });
   await settings.getByLabel("Kind of service").click();
-  const option = page.getByRole("option", { name: "Ollama on another computer" });
+  const option = page.getByRole("option", { name: "Ollama" });
   // The whole name can be read.
   const menu = page.getByRole("listbox");
   expect(await menu.evaluate((list) => list.scrollWidth <= list.clientWidth)).toBe(true);
   await expect(option).toBeInViewport({ ratio: 1 });
   await option.click();
   const address = settings.getByLabel("Service address");
-  await expect(address).toHaveAttribute("placeholder", /^http:\/\/<host>:11434\/v1/);
+  await expect(address).toHaveAttribute("placeholder", /http:\/\/<host>:11434\/v1/);
   const warning = settings.getByRole("status");
   for (const safe of ["https://box.example/v1", "http://localhost:11434/v1"]) {
     await address.fill(safe);
     await expect(warning).toHaveCount(0);
   }
   // What is wrong is said at the address, until it is edited.
+  await settings.getByLabel("Service name").fill("box");
   await address.fill("https://down.example/v1");
   await settings.getByRole("button", { name: "Add" }).click();
   const problem = settings.getByRole("alert");
@@ -83,9 +84,74 @@ test("a service without encryption can be added, with a warning", async ({ page 
   await settings.getByLabel("Key").fill("secret-service-key");
   await expect(warning).toContainText("Your key will be sent unencrypted too.");
   await settings.getByRole("button", { name: "Add" }).click();
-  await expect(settings.getByRole("group", { name: "ollama" })).toBeVisible();
+  await expect(settings.getByRole("group", { name: "box" })).toBeVisible();
+  await settings.getByRole("button", { name: "Remove box" }).click();
+  await expect(settings.getByRole("group", { name: "box" })).toHaveCount(0);
+});
+
+test("Ollama's models are chosen, and it can be turned off, removed and added", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await account(page, "Settings");
+  const settings = page.getByRole("region", { name: "Models" });
+  const ollama = settings.getByRole("group", { name: "ollama" });
+  const forNewChats = settings.getByLabel("Model for new chats");
+  const offers = async (names: string[]) => {
+    await forNewChats.click();
+    await expect(page.getByRole("option")).toHaveText(names);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("option")).toHaveCount(0);
+  };
+  await expect(ollama).toContainText("first-model");
+  await expect(ollama).toContainText("second-model");
+  await expect(ollama).toContainText("Ollama · http://127.0.0.1:11434/v1");
+  await offers(["ollama/first-model", "ollama/second-model"]);
+
+  // Take out the default. The page says what is used instead.
+  await ollama.getByRole("button", { name: "Remove first-model" }).click();
+  await expect(settings.getByRole("status")).toHaveText(
+    "ollama/first-model is no longer offered. New chats now use ollama/second-model.",
+  );
+  await offers(["ollama/second-model"]);
+  await settings.getByLabel("Models from ollama").click();
+  await page.getByRole("option", { name: "first-model" }).click();
+  await page.keyboard.press("Escape");
+  await expect(ollama).toContainText("first-model");
+
+  // Off, it keeps its models but offers none.
+  const use = settings.getByRole("switch", { name: "Use ollama" });
+  await use.click();
+  await expect(settings.getByRole("status")).toContainText("there is no other model to use");
+  await expect(use).not.toBeChecked();
+  await expect(ollama).toContainText("second-model");
+  await page.reload();
+  await expect(messageBox(page)).toBeVisible();
+  await expect(page.getByRole("combobox").first()).not.toContainText("ollama/");
+  await account(page, "Settings");
+  await expect(use).not.toBeChecked();
+  await use.click();
+  await expect(forNewChats).toContainText("ollama/second-model");
+
   await settings.getByRole("button", { name: "Remove ollama" }).click();
-  await expect(settings.getByRole("group", { name: "ollama" })).toHaveCount(0);
+  await expect(ollama).toHaveCount(0);
+  await settings.getByLabel("Kind of service").click();
+  await page.getByRole("option", { name: "Ollama" }).click();
+  await settings.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(ollama).toContainText("http://127.0.0.1:11434/v1");
+  for (const model of ["first-model", "second-model"]) {
+    await settings.getByLabel("Models from ollama").click();
+    await page.getByRole("option", { name: model }).click();
+    await page.keyboard.press("Escape");
+    await expect(ollama).toContainText(model);
+  }
+  await forNewChats.click();
+  await page.getByRole("option", { name: "first-model" }).click();
+  await expect(forNewChats).toContainText("ollama/first-model");
+  await expect(settings.getByRole("status")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await send(page, "Hello");
+  await expect(page.getByText("You said: Hello")).toBeVisible();
 });
 
 test("the whole instructions can be edited, and the default restored", async ({ page }) => {
@@ -226,16 +292,15 @@ test("one screen has every setting, and keeps what is half typed", async ({ page
   expect(together).toBe(1);
   // On a phone every section can still be reached.
   await page.setViewportSize({ width: 320, height: 640 });
-  const menu = dialog.getByRole("combobox", { name: "Section" });
-  await menu.click();
-  await page.getByRole("option", { name: "Instructions" }).click();
+  const back = dialog.getByRole("button", { name: "All settings" });
+  await back.click();
+  await dialog.getByRole("tab", { name: "Instructions" }).click();
   await expect(dialog.getByRole("textbox", { name: "Instructions" })).toHaveValue("Half a thou");
-  // The section is below the menu and as wide as the screen allows.
-  const above = await menu.boundingBox();
-  const section = await dialog.getByRole("tabpanel", { name: "Instructions" }).boundingBox();
-  expect(section?.y).toBeGreaterThan((above?.y ?? 0) + (above?.height ?? 0));
-  expect(section?.width).toBeGreaterThan(220);
-  await menu.click();
-  await page.getByRole("option", { name: "About" }).click();
+  // The list made way for the section, which is as wide as the screen allows.
+  await expect(dialog.getByRole("tab")).toHaveCount(0);
+  const section = await dialog.getByRole("tabpanel").boundingBox();
+  expect(section?.width).toBe(320);
+  await back.click();
+  await dialog.getByRole("tab", { name: "About" }).click();
   await expect(dialog.getByText(/^Version/)).toBeInViewport();
 });
