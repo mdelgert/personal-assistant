@@ -10,13 +10,15 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, HTTPException, Request
 from mcp.client.oauth import OAuthError, PreRegistrationRequiredError
 from pydantic import AfterValidator, BaseModel, StringConstraints, model_validator
+from sqlalchemy import delete, insert, select, update
 
 from personal_assistant.connectors import Connectors, Server, web
-from personal_assistant.database import Database
+from personal_assistant.database import Database, put
 from personal_assistant.providers import is_safe
 from personal_assistant.secret_box import SecretBox
 from personal_assistant.security import own_origin, session_token
 from personal_assistant.server_sign_in import SignIns
+from personal_assistant.tables import built_in_servers, servers
 
 NOT_FOUND = "This server isn't in the list"
 SIGN_OUT_SECONDS = 5
@@ -90,10 +92,11 @@ class SavedServers:
 
     def all(self) -> list[Server]:
         with self.database.connect() as connection:
-            rows = connection.execute(
-                "SELECT name, url, trusted, token, enabled FROM servers ORDER BY name"
-            ).fetchall()
-            states = dict(connection.execute("SELECT name, state FROM built_in_servers").fetchall())
+            columns = servers.c.name, servers.c.url, servers.c.trusted, servers.c.token
+            query = select(*columns, servers.c.enabled).order_by(servers.c.name)
+            rows = connection.execute(query).all()
+            query = select(built_in_servers.c.name, built_in_servers.c.state)
+            states = {name: state for name, state in connection.execute(query)}
         built_in = [
             replace(server, enabled=name not in states)
             for name, server in self.built_in.items()
@@ -112,10 +115,14 @@ class SavedServers:
         ]
 
     def add(self, new: NewServer) -> Server:
-        row = (new.name, new.url, new.trusted, self.box.close(new.token))
         with self.database.connect() as connection:
             connection.execute(
-                "INSERT INTO servers (name, url, trusted, token) VALUES (?, ?, ?, ?)", row
+                insert(servers).values(
+                    name=new.name,
+                    url=new.url,
+                    trusted=new.trusted,
+                    token=self.box.close(new.token),
+                )
             )
         auth = self.sign_ins.auth(new.name, new.url)
         return web(new.name, new.url, auth, trusted=new.trusted, token=new.token or None)
@@ -124,19 +131,22 @@ class SavedServers:
         if server.url is None:
             return self.keep_built_in(server.name, None if on else "off")
         with self.database.connect() as connection:
-            connection.execute("UPDATE servers SET enabled = ? WHERE name = ?", (on, server.name))
+            connection.execute(
+                update(servers).where(servers.c.name == server.name).values(enabled=on)
+            )
 
     def remove(self, server: Server) -> None:
         if server.url is None:
             return self.keep_built_in(server.name, "removed")
         with self.database.connect() as connection:
-            connection.execute("DELETE FROM servers WHERE name = ?", (server.name,))
+            connection.execute(delete(servers).where(servers.c.name == server.name))
 
     def keep_built_in(self, name: str, state: Literal["off", "removed"] | None) -> None:
         with self.database.connect() as connection:
-            connection.execute("DELETE FROM built_in_servers WHERE name = ?", (name,))
             if state:
-                connection.execute("INSERT INTO built_in_servers VALUES (?, ?)", (name, state))
+                put(connection, built_in_servers, name=name, state=state)
+            else:
+                connection.execute(delete(built_in_servers).where(built_in_servers.c.name == name))
 
 
 async def sign_out(server: Server) -> None:

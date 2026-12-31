@@ -5,8 +5,10 @@ import time
 from typing import Any
 
 from pydantic import BaseModel
+from sqlalchemy import delete, select, update
 
-from personal_assistant.database import Database
+from personal_assistant.database import Database, put
+from personal_assistant.tables import approvals
 
 APPROVAL_SECONDS = 60 * 60
 
@@ -33,10 +35,11 @@ class Call(BaseModel):
     arguments: dict[str, Any]
 
     @property
-    def key(self) -> tuple[str, ...]:
-        arguments = json.dumps(self.arguments, sort_keys=True)
-        ids = (self.chat_id, self.call_id)
-        return (*ids, self.server, self.tool, self.fingerprint, arguments)
+    def saved(self) -> dict[str, str]:
+        return {
+            **self.model_dump(exclude={"arguments"}),
+            "arguments": json.dumps(self.arguments, sort_keys=True),
+        }
 
 
 class Approvals:
@@ -45,45 +48,39 @@ class Approvals:
 
     def ask(self, call: Call, *, offer_always: bool) -> None:
         with self.database.connect() as connection:
-            connection.execute(
-                "INSERT OR REPLACE INTO approvals VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)",
-                (*call.key, offer_always, time.time() + APPROVAL_SECONDS),
+            put(
+                connection,
+                approvals,
+                **call.saved,
+                offer_always=offer_always,
+                expires_at=time.time() + APPROVAL_SECONDS,
+                used=False,
             )
 
     def use(self, call: Call) -> bool:
         """Whether the owner was asked about exactly this call, not long ago. Works once."""
         with self.database.connect() as connection:
             used = connection.execute(
-                "UPDATE approvals SET used = 1 WHERE chat_id = ? AND call_id = ? AND server = ?"
-                " AND tool = ? AND fingerprint = ? AND arguments = ? AND used = 0"
-                " AND expires_at > ?",
-                (*call.key, time.time()),
+                update(approvals)
+                .filter_by(**call.saved)
+                .where(approvals.c.used.is_(False), approvals.c.expires_at > time.time())
+                .values(used=True)
             )
             return used.rowcount == 1
 
     def waiting(self, chat_id: str) -> list[Approval]:
         with self.database.connect() as connection:
-            rows = connection.execute(
-                "SELECT call_id, server, tool, fingerprint, offer_always, expires_at"
-                " FROM approvals WHERE chat_id = ? AND used = 0 AND expires_at > ?",
-                (chat_id, time.time()),
-            ).fetchall()
-        return [
-            Approval(
-                call_id=call_id,
-                server=server,
-                tool=tool,
-                fingerprint=fingerprint,
-                offer_always=offer_always,
-                expires_at=expires_at,
+            query = select(*(approvals.c[name] for name in Approval.model_fields)).where(
+                approvals.c.chat_id == chat_id,
+                approvals.c.used.is_(False),
+                approvals.c.expires_at > time.time(),
             )
-            for call_id, server, tool, fingerprint, offer_always, expires_at in rows
-        ]
+            return [Approval(**row) for row in connection.execute(query).mappings()]
 
     def forget_server(self, server: str) -> None:
         with self.database.connect() as connection:
-            connection.execute("DELETE FROM approvals WHERE server = ?", (server,))
+            connection.execute(delete(approvals).where(approvals.c.server == server))
 
     def forget(self, chat_id: str) -> None:
         with self.database.connect() as connection:
-            connection.execute("DELETE FROM approvals WHERE chat_id = ?", (chat_id,))
+            connection.execute(delete(approvals).where(approvals.c.chat_id == chat_id))

@@ -30,10 +30,12 @@ from pydantic_ai.ui.vercel_ai.request_types import (
     UIMessagePart,
 )
 from pydantic_ai_harness.conversation_store import SqliteConversationStore
+from sqlalchemy import delete, select
 
 from personal_assistant.approvals import Approvals
-from personal_assistant.database import Database
+from personal_assistant.database import Database, put
 from personal_assistant.settings import Settings
+from personal_assistant.tables import feedback
 from personal_assistant.texts import as_file
 
 OWNER = "owner"
@@ -242,20 +244,26 @@ class Chats:
     async def delete(self, chat_id: str) -> None:
         await self.store.delete(chat_id, scope=OWNER)
         with self.database.connect() as connection:
-            connection.execute("DELETE FROM feedback WHERE chat_id = ?", (chat_id,))
+            connection.execute(delete(feedback).where(feedback.c.chat_id == chat_id))
         self.approvals.forget(chat_id)
 
     def rate(self, chat_id: str, reply_id: str, rating: Rating) -> None:
         with self.database.connect() as connection:
-            connection.execute(
-                "INSERT OR REPLACE INTO feedback VALUES (?, ?, ?, ?)",
-                (chat_id, reply_id, rating, time.time()),
+            put(
+                connection,
+                feedback,
+                chat_id=chat_id,
+                reply_id=reply_id,
+                rating=rating,
+                created_at=time.time(),
             )
 
     def ratings(self, chat_id: str) -> dict[str, Rating]:
         with self.database.connect() as connection:
-            query = "SELECT reply_id, rating FROM feedback WHERE chat_id = ?"
-            return dict(connection.execute(query, (chat_id,)).fetchall())
+            query = select(feedback.c.reply_id, feedback.c.rating).where(
+                feedback.c.chat_id == chat_id
+            )
+            return {reply_id: rating for reply_id, rating in connection.execute(query)}
 
 
 async def check_chats(store: ConversationStore) -> int:

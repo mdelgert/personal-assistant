@@ -9,7 +9,10 @@ from collections.abc import Callable
 from getpass import getpass
 from threading import Lock
 
+from sqlalchemy import delete, insert, select
+
 from personal_assistant.database import Database
+from personal_assistant.tables import sessions
 
 SESSION_SECONDS = 30 * 24 * 3600
 FREE_ATTEMPTS = 5
@@ -80,10 +83,13 @@ class Auth:
             self._failures = 0
         token = secrets.token_urlsafe(32)
         with self._database.connect() as connection:
-            connection.execute("DELETE FROM sessions WHERE expires_at <= ?", (now,))
+            connection.execute(delete(sessions).where(sessions.c.expires_at <= now))
             connection.execute(
-                "INSERT INTO sessions VALUES (?, ?, ?)",
-                (_sha256(token), self._credential, now + SESSION_SECONDS),
+                insert(sessions).values(
+                    token_hash=_sha256(token),
+                    credential=self._credential,
+                    expires_at=now + SESSION_SECONDS,
+                )
             )
         return token
 
@@ -91,15 +97,16 @@ class Auth:
         if not token or not self.configured:
             return False
         with self._database.connect() as connection:
-            row = connection.execute(
-                "SELECT 1 FROM sessions WHERE token_hash = ? AND credential = ? AND expires_at > ?",
-                (_sha256(token), self._credential, self._clock()),
-            ).fetchone()
-        return row is not None
+            query = select(sessions.c.token_hash).where(
+                sessions.c.token_hash == _sha256(token),
+                sessions.c.credential == self._credential,
+                sessions.c.expires_at > self._clock(),
+            )
+            return connection.execute(query).first() is not None
 
     def sign_out(self, token: str) -> None:
         with self._database.connect() as connection:
-            connection.execute("DELETE FROM sessions WHERE token_hash = ?", (_sha256(token),))
+            connection.execute(delete(sessions).where(sessions.c.token_hash == _sha256(token)))
 
 
 if __name__ == "__main__":
