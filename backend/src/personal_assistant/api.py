@@ -3,7 +3,7 @@
 import asyncio
 from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
-from typing import Annotated, Any
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, Response
 from fastapi.responses import FileResponse
@@ -51,6 +51,10 @@ class Health(BaseModel):
     environment: str
     sign_in: bool
     """False if no password is set, so everyone on this computer is the owner."""
+
+
+class Storage(BaseModel):
+    database: Literal["SQLite", "PostgreSQL"]
 
 
 class SignIn(BaseModel):
@@ -185,6 +189,11 @@ def create_app(
             environment=settings.environment,
             sign_in=auth.configured,
         )
+
+    @app.get("/api/storage")
+    def storage() -> Storage:  # pyright: ignore[reportUnusedFunction]
+        """Not part of health, which strangers can read. It never says where the database is."""
+        return Storage(database="SQLite" if database.path else "PostgreSQL")
 
     app.include_router(auth_routes(auth, settings.environment))
     app.include_router(chat_routes(chats, every_model, replies))

@@ -8,7 +8,7 @@ from personal_assistant.agent import create_agent
 from personal_assistant.api import create_app
 from personal_assistant.settings import Settings
 
-from .conftest import BASE_URL
+from .conftest import BASE_URL, PASSWORD
 
 BUILD = "v2026.12.30.1 + 2 commits (abc1234)"
 
@@ -37,6 +37,14 @@ def test_health_reports_the_version_and_commit(settings: Settings) -> None:
 )
 def test_a_release_goes_before_the_version_in_the_image(env: dict[str, str], version: str) -> None:
     assert Settings.from_env(env).version == version
+
+
+def test_only_the_owner_reads_which_database_is_used(settings: Settings) -> None:
+    client = TestClient(create_app(settings), base_url=BASE_URL)
+    assert client.get("/api/storage").status_code == 401
+    client.post("/api/sign-in", json={"password": PASSWORD})
+    expected = "PostgreSQL" if settings.database_url else "SQLite"
+    assert client.get("/api/storage").json() == {"database": expected}
 
 
 def test_page_is_served_without_hiding_the_api(settings: Settings) -> None:
