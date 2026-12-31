@@ -72,8 +72,29 @@ services:
       start_period: 30s
       start_interval: 1s
     command: mcp-proxy --pass-environment --host 0.0.0.0 --port 8936 --allowed-host 127.0.0.1:8936 --allowed-host localhost:8936 -- mcp-shell-server
+  # Two coding agents, which write and run programs, but only inside their own container. The same rules as shell.
+  agents:
+    <<: *server
+    build:
+      context: docker/mcp-demo
+      dockerfile: ../mcp-agents.Dockerfile
+    environment:
+      PORT: 8937
+      HEALTH: /healthz
+      OLLAMA_URL: http://host.docker.internal:11434/v1
+      AGENT_MODEL: ${AGENT_MODEL:-qwen3.5:4b}
+    ports: ["127.0.0.1:8937:8937"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks: [agents]
+    tmpfs: ["/tmp:size=256m,exec"]
+    pids_limit: 256
+    mem_limit: 2g
 networks:
   shell:
+  # A fixed range, so that a firewall can let only the agents reach Ollama.
+  agents:
+    ipam:
+      config: [{ subnet: 172.30.36.0/24 }]
 volumes:
   files:
   memory:
