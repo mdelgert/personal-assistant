@@ -10,12 +10,15 @@ export function About() {
     read<Health>("health").then(setHealth, () => setFailed(true));
   }, []);
 
+  // The version of a build between releases already names its commit.
+  const commit = health?.commit.slice(0, 7) ?? "";
+
   return (
     <div className="text-muted-foreground flex flex-col gap-2 text-[13px]">
       {health && (
         <p>
-          Version {health.version}, commit{" "}
-          <code className="font-mono">{health.commit.slice(0, 7)}</code>
+          <span className="text-foreground">Version {health.version}</span>
+          {!health.version.includes(commit) && ` (${commit})`}
         </p>
       )}
       {failed && <p role="alert">Couldn't read the version. Is the server running?</p>}

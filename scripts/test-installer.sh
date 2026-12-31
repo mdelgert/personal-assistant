@@ -13,7 +13,8 @@ healthy() { curl -fs --retry 20 --retry-delay 1 --retry-all-errors -o /dev/null 
 id() { docker inspect -f '{{.Id}}' "$PA_NAME"; }
 
 # Nothing answers at that address, so no model is offered.
-try --port 8712 --ollama http://127.0.0.1:9/v1 --no-voice --no-open
+said=$(try --port 8712 --ollama http://127.0.0.1:9/v1 --no-voice --no-open)
+[[ $said = *"version $(docker run --rm --network none "$1" printenv PA_VERSION)"* ]] || fail "it named no version: $said"
 healthy || fail "the app doesn't answer"
 docker exec "$PA_NAME" sh -c 'echo kept > /data/marker'
 first=$(id)

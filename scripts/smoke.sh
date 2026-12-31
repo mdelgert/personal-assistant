@@ -34,16 +34,17 @@ assert not found, f"libraries of NVIDIA or Intel that are not free: {found}"
 print("ok no libraries of NVIDIA or Intel")'
 fi
 docker exec "$id" python -c '
-import json, os, urllib.request
+import json, os, re, urllib.request
 get = lambda path: urllib.request.urlopen("http://127.0.0.1:8711" + path, timeout=5).read().decode()
 health = json.loads(get("/api/health"))
 assert (health["status"], health["commit"]) == ("ok", os.environ["PA_COMMIT"]), health
 assert health["version"] == os.environ["PA_VERSION"], health
-assert health["version"].endswith("@" + health["commit"][:7]), health
+assert re.fullmatch(r"v[\d.]+", health["version"]) or health["commit"][:7] in health["version"], health
 assert "<div id=\"root\">" in get("/"), "the page is missing"
 assert "GNU GENERAL PUBLIC LICENSE" in open("/app/LICENSE").read()
 notices = get("/third-party-notices.txt")
 assert "Its source: https://" in notices, "no way to the source"
+assert "Silero Team" in notices, "no license for the model that hears speech"
 assert "\nfastapi 0." in notices and "\nreact 19." in notices, "incomplete notices"
 names = {p["name"] for p in json.load(open("/app/sbom.spdx.json"))["packages"]}
 assert {"fastapi", "react", "libc6"} <= names, "incomplete SBOM"
