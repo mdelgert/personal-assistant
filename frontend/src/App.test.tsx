@@ -42,3 +42,26 @@ test.each([
   expect(screen.queryByText(/staging/i)).toBeNull();
   unmount();
 });
+
+test("a page from before an update offers to reload", async () => {
+  let commit = "abcdef0";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) =>
+      path === "/api/health"
+        ? Response.json({ environment: "production", version: "v1", commit, sign_in: true })
+        : new Response(JSON.stringify({ detail: "" }), { status: 401 }),
+    ),
+  );
+  const { unmount } = render(<App />);
+  await screen.findByLabelText("Password");
+  const look = () => document.dispatchEvent(new Event("visibilitychange"));
+  const asked = () => vi.mocked(fetch).mock.calls.filter(([path]) => path === "/api/health").length;
+  look();
+  await vi.waitFor(() => expect(asked()).toBe(2));
+  expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+  commit = "1234567";
+  look();
+  expect(await screen.findByRole("button", { name: "Reload" })).toBeTruthy();
+  unmount();
+});
