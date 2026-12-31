@@ -83,6 +83,20 @@ with PostgreSQL. It starts the official `postgres` image, pinned by version and 
 network, so nothing can be reached from outside. It is the same on your computer and in CI. The image is pulled from its
 maker and never published by us.
 
+### The published image, from start to end
+
+`make test-external IMAGE=ghcr.io/mdelgert/personal-assistant:<commit>` tries a published image with PostgreSQL 18.7, in
+throwaway containers. It needs Ollama and takes about four minutes. It isn't part of CI, which has no real model. It checks:
+
+- the tables are made in an empty database, over checked TLS;
+- signing in, a chat with a real model, a tool, a rating and a question that waits for the owner;
+- after a restart: the same chats, ratings, settings, tool permissions and waiting question, which can then be allowed;
+- a `pg_dump` restored into a new PostgreSQL has the same rows in every table, and the app works with it while the
+  first one is off;
+- all the browser tests. These need answers that are always the same, so there the model is made up.
+
+`compose.external-test.yaml` has the containers. It never touches staging or production.
+
 ## The VM
 
 A VM, not a container (LXC): Proxmox itself [recommends one](https://pve.proxmox.com/pve-docs/chapter-pct.html) where

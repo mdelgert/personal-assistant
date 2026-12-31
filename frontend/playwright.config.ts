@@ -2,6 +2,9 @@ import { resolve } from "node:path";
 import { defineConfig } from "@playwright/test";
 import { PASSWORD } from "./e2e/helpers";
 
+// scripts/test-external.sh runs the three apps itself, from the published image.
+const itsOwnApps = !process.env.PA_APPS_RUN_ELSEWHERE;
+
 export default defineConfig({
   testDir: "e2e",
   outputDir: "/tmp/playwright",
@@ -23,36 +26,40 @@ export default defineConfig({
     },
   },
   webServer: [
-    {
-      command: "../scripts/dev-server.sh 8730",
-      env: {
-        PA_STATIC_DIR: "/tmp/dist",
-        PA_DEV_PASSWORD: PASSWORD,
-        PA_DEV_APP: "tests.browser_app:app",
-        PYTHONPATH: "../backend/src:../backend",
-      },
-      url: "http://127.0.0.1:8730/api/health",
-    },
-    {
-      // The same app without a password.
-      command: "../scripts/dev-server.sh 8733",
-      env: {
-        PA_STATIC_DIR: "/tmp/dist",
-        PA_DEV_APP: "tests.browser_app:app",
-        PYTHONPATH: "../backend/src:../backend",
-      },
-      url: "http://127.0.0.1:8733/api/health",
-    },
-    {
-      // Another one, for the settings that change every chat.
-      command: "../scripts/dev-server.sh 8734",
-      env: {
-        PA_STATIC_DIR: "/tmp/dist",
-        PA_DEV_APP: "tests.browser_app:app",
-        PYTHONPATH: "../backend/src:../backend",
-      },
-      url: "http://127.0.0.1:8734/api/health",
-    },
+    ...(itsOwnApps
+      ? [
+          {
+            command: "../scripts/dev-server.sh 8730",
+            env: {
+              PA_STATIC_DIR: "/tmp/dist",
+              PA_DEV_PASSWORD: PASSWORD,
+              PA_DEV_APP: "tests.browser_app:app",
+              PYTHONPATH: "../backend/src:../backend",
+            },
+            url: "http://127.0.0.1:8730/api/health",
+          },
+          {
+            // The same app without a password.
+            command: "../scripts/dev-server.sh 8733",
+            env: {
+              PA_STATIC_DIR: "/tmp/dist",
+              PA_DEV_APP: "tests.browser_app:app",
+              PYTHONPATH: "../backend/src:../backend",
+            },
+            url: "http://127.0.0.1:8733/api/health",
+          },
+          {
+            // Another one, for the settings that change every chat.
+            command: "../scripts/dev-server.sh 8734",
+            env: {
+              PA_STATIC_DIR: "/tmp/dist",
+              PA_DEV_APP: "tests.browser_app:app",
+              PYTHONPATH: "../backend/src:../backend",
+            },
+            url: "http://127.0.0.1:8734/api/health",
+          },
+        ]
+      : []),
     {
       // An MCP server to add in the page, at http://127.0.0.1:8731/mcp.
       command: "python -m personal_assistant.notes_server /tmp/web-notes.json 8731",
