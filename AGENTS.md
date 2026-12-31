@@ -34,7 +34,7 @@ The plan is in `docs/plan.md`; milestones are in `docs/milestones.md`.
    recognise a squashed branch as merged.
 
 ## Sensitive changes: Matthew approves before merge
-Sign-in, permissions, stored data or migrations, secrets, GitHub settings, CI,
+Sign-in, permissions, secrets, GitHub settings, CI,
 agent rules or settings, deployment and Compose, new runtime dependencies,
 major upgrades.
 
@@ -120,8 +120,11 @@ Rules
 - Auto stays unavailable until its checker passes `make evals`.
 
 ## Data
+- Staging and production on `o1` are test boxes with demo data. Never hold back a release or change
+  because it alters storage or could lose that data. Matthew decided this on 2026-12-30.
+- Still write a proper migration where it's cheap. If data will be reset, say so in the PR.
+- This is no reason to delete data or volumes by hand: that still needs Matthew's approval.
 - Back up before every deploy and migration. If the backup fails, stop.
-- Once real (non-development) data exists, deleting it needs Matthew's approval.
 - Migrations are numbered, run once at startup, and never edited after merge.
 
 ## Environments
@@ -157,7 +160,7 @@ Production
 ## Stop and report when
 - the same problem survives three fixes;
 - the work goes beyond the issue: propose a new issue instead;
-- data, a secret or a control is at risk.
+- a secret or a control is at risk, or data anywhere but on `o1`.
 Do not start another agent, branch or PR to get around a stop.
 
 Time is a guideline, not a stop: after 60 minutes without a PR, or 120 in total, check whether the
