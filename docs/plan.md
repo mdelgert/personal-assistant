@@ -193,6 +193,8 @@ speaker    <- page <- web socket <- text to speech <- the reply, sentence by sen
 
 ## Data
 
+This is about SQLite, the default. For a database on another computer, see [An external database](EXTERNAL_DATABASE.md).
+
 - **Two SQLite files:** the Harness owns `conversations.db`; the app owns `app.db` for settings,
   permissions and sign-in.
 - **App tables** are described once, in `tables.py`, for SQLAlchemy. Alembic changes them with numbered
