@@ -133,12 +133,17 @@ export type NewServer = {
   token?: string;
 };
 
+export type ProviderChange = {
+  enabled: boolean;
+};
+
 export type ProviderInfo = {
   name: string;
   kind: Kind;
   url: string;
   has_key: boolean;
   models: Array<string>;
+  enabled: boolean;
 };
 
 export type Question = {

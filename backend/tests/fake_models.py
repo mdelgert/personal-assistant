@@ -6,10 +6,8 @@ from personal_assistant.models import ModelInfo, Models
 
 
 class FakeModels(Models):
-    """The first is the default."""
-
     def __init__(self, models: dict[str, Model], blind: str = "") -> None:
-        super().__init__(next(iter(models)))
+        self.default = next(iter(models))
         self.models = models
         self.blind = blind
         """The one that can't see images."""
