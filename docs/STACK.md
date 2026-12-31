@@ -39,7 +39,7 @@ software and licenses under **About**, **Third-party notices**.
 | [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) | Turns speech into text | [ONNX files](https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx) | CC-BY-4.0 |
 | [Whisper](https://github.com/openai/whisper) | Can do that instead: base, small or large-v3-turbo | [ONNX files](https://huggingface.co/onnx-community/whisper-large-v3-turbo) for the CPU, [CTranslate2 files](https://huggingface.co/mobiuslabsgmbh/faster-whisper-large-v3-turbo) for the GPU | MIT |
 | [onnx-asr](https://istupakov.github.io/onnx-asr/) | Loads Parakeet and Whisper on the CPU | `onnx-asr` 0.13.0 | MIT |
-| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | Runs Whisper on an NVIDIA GPU. Only in the image `gpu` | `faster-whisper` 1.2.1 | MIT |
+| [faster-whisper](https://github.com/SYSTRAN/faster-whisper) | Runs Whisper on an NVIDIA GPU. Added only on a computer with one | `faster-whisper` 1.2.1 | MIT |
 | [CTranslate2](https://opennmt.net/CTranslate2/) | What faster-whisper is made with. Same image | `ctranslate2` 4.9.4 | MIT, with Intel's MKL inside |
 | [cuBLAS](https://docs.nvidia.com/cuda/cublas/) and [cuDNN](https://docs.nvidia.com/deeplearning/cudnn/) | NVIDIA's libraries for it. Same image | `nvidia-cublas-cu12` 12.9.3.13, `nvidia-cudnn-cu12` 9.29.0.40 | NVIDIA's own |
 | [Kokoro 82M](https://huggingface.co/hexgrad/Kokoro-82M) | Turns text into speech | v1.0 | Apache-2.0 |

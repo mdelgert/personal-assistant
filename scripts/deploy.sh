@@ -63,6 +63,16 @@ pull() { # :commit or @digest -> prints the image by digest; fails if it isn't p
 
 # Docker can pass an NVIDIA GPU on. The tests use an image without support for it.
 has_gpu() { [[ $environment != test* ]] && grep -q "nvidia\.com/gpu" <<<"$(docker info 2>/dev/null)"; }
+# Its libraries may not be published with this app, so they are added to the published image here.
+gpu_images=personal-assistant-gpu
+add_gpu() { # commit image ; prints the image to run
+  if has_gpu && git cat-file -e "$1:docker/gpu.Dockerfile" 2>/dev/null; then
+    git show "$1:docker/gpu.Dockerfile" >"$work/gpu.Dockerfile"
+    docker build -q -t "$gpu_images:$1" --build-arg "APP=$2" - <"$work/gpu.Dockerfile"
+  else
+    echo "$2"
+  fi
+}
 made_for_gpu() { [ "$(docker image inspect -f '{{index .Config.Labels "personal-assistant.gpu"}}' "$1" 2>/dev/null)" = 1 ]; }
 
 # Only the private settings can open the app to other devices. An image or commit can't.
@@ -225,6 +235,10 @@ release() { # commit
 remove_old_images() {
   # Docker keeps any image a container uses, and GHCR has the rest.
   docker image ls -q --no-trunc "$registry" | sort -u | xargs -r docker image rm -f >/dev/null 2>&1 || true
+  # Nobody else has these, so keep the last two of each environment. Without -f, for one in use.
+  docker image ls -q --no-trunc "$gpu_images" | sort -u \
+    | grep -vxFf <(tail -qn 2 "$states"/{staging,production}/passed 2>/dev/null | cut -d' ' -f2) \
+    | xargs -r docker image rm >/dev/null 2>&1 || true
 }
 
 if [ "${2:-}" = restart ]; then
@@ -251,12 +265,11 @@ if [ -z "$tried_on" ]; then
       continue
     fi
     # Publishing takes a few minutes after a merge. Until then the one before it will do.
-    tag=$commit
-    ! has_gpu || tag=$commit-gpu
-    ! image=$(pull ":$tag") || break
+    ! image=$(pull ":$commit") || break
     say "$commit isn't published yet"
   done
   [ -n "$image" ] || exit 0
+  image=$(add_gpu "$commit" "$image") || fail "what the GPU needs couldn't be added, so nothing was changed"
   replace_with "$commit" "$image"
 else
   commit=$2

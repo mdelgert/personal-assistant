@@ -70,9 +70,15 @@ Parakeet listens. To use Whisper instead, choose it under **Settings**, **Voice*
 
 ### An NVIDIA GPU
 
-Whisper can listen on it, with [NVIDIA's Container Toolkit](VOICE.md#turn-on-the-gpu). Use
-`ghcr.io/mdelgert/personal-assistant:gpu` instead of `:latest`, and add `--device nvidia.com/gpu=all`. Then
-choose the model and **GPU** in Settings.
+Whisper can listen on it, with [NVIDIA's Container Toolkit](VOICE.md#turn-on-the-gpu). First add what it needs
+to the image, again after each update:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/mdelgert/personal-assistant/main/docker/gpu.Dockerfile | docker build --pull -t personal-assistant-gpu --build-arg APP=ghcr.io/mdelgert/personal-assistant:latest -
+```
+
+Then run `personal-assistant-gpu` instead of `ghcr.io/mdelgert/personal-assistant:latest`, without
+`--pull always` and with `--device nvidia.com/gpu=all`. Choose the model and **GPU** in Settings.
 
 ## A password
 
