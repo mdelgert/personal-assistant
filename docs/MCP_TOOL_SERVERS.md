@@ -14,7 +14,7 @@ work is in [MCP tools](MCP.md). Facts, stars and dates were checked on 2026-12-3
 
 ## Demo kit
 
-Four small servers to try the **MCP connectors** screen with. They run only when you start them, listen on
+Four small servers to try the **MCP connectors** screen with. They run only once you start them, listen on
 this computer only, and are no part of the app. From a copy of this repository:
 
 ```sh
@@ -22,7 +22,8 @@ docker compose -f compose.mcp-demo.yaml up -d --build --wait   # start
 docker compose -f compose.mcp-demo.yaml down                   # stop; add -v to also reset the files and the memory
 ```
 
-The first start builds them, which takes a minute or less. After a restart of the computer, start them again.
+The first start builds them, which takes a minute or less. Once started, they come back after a restart of
+the computer, until you stop them.
 
 Under **Account**, **Settings**, **MCP connectors**, **Add a server**, add each one you want. Leave the access
 token empty and the trust box off:
