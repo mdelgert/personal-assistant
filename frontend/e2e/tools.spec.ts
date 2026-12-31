@@ -123,7 +123,9 @@ test("a server can be added, used and removed", async ({ page }) => {
   await expect(web.getByLabel("Setting for Delete a note")).toContainText("Always ask");
   // It closes, and is empty the next time.
   await expect(form).toBeHidden();
+  await adding(page);
   await expect(form.getByLabel("Name")).toHaveValue("");
+  await button(page, "Cancel").click();
 
   await web.getByRole("switch", { name: "Use web" }).click();
   await expect(web.getByLabel("Setting for Read a note")).toHaveCount(0);
