@@ -10,8 +10,7 @@ set of permissions and one saved chat, and nothing said aloud can answer an appr
 # pyright: reportUnknownMemberType=false
 
 import logging
-import re
-from collections.abc import AsyncGenerator, Iterator
+from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -45,12 +44,12 @@ from pipecat.services.stt_service import SegmentedSTTService
 from pipecat.services.tts_service import TTSService
 from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPIWebsocketTransport
 from pipecat.turns.user_turn_processor import UserTurnProcessor
-from pipecat.utils.string import match_endofsentence
 from pipecat.utils.time import time_now_iso8601
 from pipecat.workers.runner import WorkerRunner
 
+from personal_assistant.aloud import Script, Sentence
 from personal_assistant.replies import Replies, Reply
-from personal_assistant.speech import HEARS_AT, Speech, spoken
+from personal_assistant.speech import HEARS_AT, Speech
 
 assert pipecat_setup  # noqa: S101
 log = logging.getLogger(__name__)
@@ -79,53 +78,15 @@ class Ears(SegmentedSTTService):
             yield TranscriptionFrame(text, "owner", time_now_iso8601())
 
 
-def first_sentence(text: str, done: bool) -> str:
-    """Empty if the first sentence may still go on. Once the text is done, it is all of the rest."""
-    length = match_endofsentence(text)
-    # The next letter shows that the sentence is over: "3." may become "3.5".
-    if length >= len(text.rstrip()):
-        length = 0
-    if line := re.match(r"\s*[^\n]+\n", text):
-        length = min(length or len(text), line.end())
-    if not length and done:
-        length = len(text)
-    return text[:length]
-
-
-def aloud(text: str) -> Iterator[str]:
-    """What to say for a finished text, a sentence at a time."""
-    while sentence := first_sentence(text, done=True):
-        text = text[len(sentence) :]
-        if words := spoken(sentence):
-            yield words
-
-
-@dataclass
-class Sentence:
-    start: int
-    end: int
-    """Where it is in the reply's text."""
-    seconds: float | None = None
-    """How long it takes to say. Unknown until it is made into sound."""
-
-
 @dataclass
 class Speaking:
     """One reply being read aloud."""
 
     chat_id: str
     reply: Reply
-    text: str = ""
+    script: Script = field(default_factory=Script)
     sentences: list[Sentence] = field(default_factory=list[Sentence])
     played: float = 0
-
-    def next_sentence(self, done: bool) -> str:
-        """Takes the next whole sentence from the text, or all of the rest if it is done."""
-        start = self.sentences[-1].end if self.sentences else 0
-        sentence = first_sentence(self.text[start:], done)
-        if sentence:
-            self.sentences.append(Sentence(start, start + len(sentence)))
-        return sentence
 
     def heard(self) -> int:
         """How much of the text has been said aloud, in whole words."""
@@ -134,9 +95,13 @@ class Speaking:
             if sentence.seconds is None:
                 return sentence.start
             if left < sentence.seconds:
+                if sentence.shown and left:
+                    # The owner sees what this points at, so keep all of the code or table.
+                    left = 0
+                    continue
                 size = sentence.end - sentence.start
                 near = sentence.start + int(size * left / sentence.seconds)
-                words = self.text[sentence.start : near + 1]
+                words = self.script.text[sentence.start : near + 1]
                 return sentence.start + max(words.rfind(" "), words.rfind("\n"), 0)
             left -= sentence.seconds
         return self.sentences[-1].end if self.sentences else 0
@@ -190,7 +155,7 @@ class Conversation(FrameProcessor):
         if speaking is None:
             return
         heard = speaking.heard()
-        if speaking.reply.finished and heard >= len(speaking.text.rstrip()):
+        if speaking.reply.finished and heard >= len(speaking.script.text.rstrip()):
             return
         await self.replies.cut(speaking.chat_id, speaking.reply, heard)
         await self.tell_page(type="interrupted", chat=speaking.chat_id, reply=speaking.reply.id)
@@ -209,10 +174,10 @@ class Conversation(FrameProcessor):
             return
         match chunk["type"]:
             case "text-delta":
-                speaking.text += chunk["delta"]
+                speaking.script.text += chunk["delta"]
                 await self.speak(speaking)
             case "text-end":
-                speaking.text += "\n"
+                speaking.script.text += "\n"
                 await self.speak(speaking, done=True)
             case "tool-approval-request":
                 await self.announce(speaking, ASK_ON_SCREEN)
@@ -224,15 +189,16 @@ class Conversation(FrameProcessor):
                 pass
 
     async def speak(self, speaking: Speaking, done: bool = False) -> None:
-        while written := speaking.next_sentence(done):
-            if text := spoken(written):
-                await self.push_frame(TTSSpeakFrame(text, append_to_context=False))
+        while sentence := speaking.script.next(done):
+            speaking.sentences.append(sentence)
+            if sentence.words:
+                await self.push_frame(TTSSpeakFrame(sentence.words, append_to_context=False))
             else:
-                speaking.sentences[-1].seconds = 0
+                sentence.seconds = 0
 
     async def announce(self, speaking: Speaking, text: str) -> None:
-        end = len(speaking.text)
-        speaking.sentences.append(Sentence(end, end))
+        end = speaking.script.at = len(speaking.script.text)
+        speaking.sentences.append(Sentence(end, end, text))
         await self.push_frame(TTSSpeakFrame(text, append_to_context=False))
 
 
