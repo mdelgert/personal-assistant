@@ -45,7 +45,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [check, test-e2e, audit]
+        target: [check, test-postgres, test-e2e, audit]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

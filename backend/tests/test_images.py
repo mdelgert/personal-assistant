@@ -1,6 +1,5 @@
 import base64
 import random
-import sqlite3
 import struct
 import zlib
 from collections.abc import AsyncIterator
@@ -17,7 +16,7 @@ from personal_assistant.images import PNG_START, BadImage, clean
 from personal_assistant.settings import Settings
 from personal_assistant.suggestions import excerpt
 
-from .conftest import BASE_URL, PASSWORD
+from .conftest import BASE_URL, PASSWORD, tables_with_rows
 from .fake_models import FakeModels
 
 # 24 by 16 pixels, in several scans.
@@ -159,13 +158,7 @@ def test_deleting_a_chat_deletes_its_pictures(client: TestClient, settings: Sett
     assert client.delete("/api/chats/a").status_code == 204
     assert len(saved_files(client, "b")) == 1
     assert client.delete("/api/chats/b").status_code == 204
-    with sqlite3.connect(settings.data_dir / "conversations.db") as database:
-        tables = [
-            name
-            for (name,) in database.execute("SELECT name FROM sqlite_master WHERE type = 'table'")
-        ]
-        left = [n for n in tables if database.execute(f'SELECT 1 FROM "{n}" LIMIT 1').fetchone()]  # noqa: S608
-    database.close()
+    left = tables_with_rows(settings)
     assert not [name for name in left if "message" in name or "media" in name]
 
 

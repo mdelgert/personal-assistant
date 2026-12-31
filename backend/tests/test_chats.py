@@ -1,10 +1,8 @@
 import asyncio
 import json
-import sqlite3
 import threading
 from collections.abc import AsyncIterator
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import closing
 from typing import Any
 
 import httpx2
@@ -28,6 +26,7 @@ from personal_assistant.models import ModelInfo, ModelsUnavailable, OllamaModels
 from personal_assistant.providers import Provider
 from personal_assistant.settings import Settings
 
+from .conftest import tables_with_rows
 from .fake_models import FakeModels
 from .test_replies import body, client_for, events, reply_in, user
 
@@ -88,15 +87,8 @@ def test_deleting_a_chat_removes_its_messages(settings: Settings, client: TestCl
     assert client.delete("/api/chats/chat-1").status_code == 204
     assert client.get("/api/chats/chat-1").status_code == 404
     assert client.get("/api/chats").json() == []
-    for name in ("conversations.db", "app.db"):
-        with closing(sqlite3.connect(settings.data_dir / name)) as connection:
-            tables = [t for (t,) in connection.execute("SELECT name FROM sqlite_schema")]
-            for table in tables:
-                if table.startswith("conversation") or table == "feedback":
-                    kind = "SELECT type FROM sqlite_schema WHERE name = ?"
-                    if connection.execute(kind, (table,)).fetchone() == ("table",):
-                        count = connection.execute(f"SELECT count(*) FROM {table}")  # noqa: S608
-                        assert count.fetchone() == (0,), table
+    left = tables_with_rows(settings)
+    assert not [n for n in left if n.startswith(("conversation", "chats")) or n == "feedback"]
 
 
 @pytest.mark.parametrize(

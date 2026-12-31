@@ -5,8 +5,9 @@ from typing import get_args
 
 import pytest
 
-from personal_assistant.database import Database
+from personal_assistant.database import Database, database_for
 from personal_assistant.permissions import Decision, Lock, LockFile, Mode, Setting, decide
+from personal_assistant.settings import Settings
 from personal_assistant.tools import Choice, Definition, Hints, SettingChanged, Tools, first_setting
 
 RUN, ASK, EACH_TIME, REFUSE = Decision
@@ -109,8 +110,8 @@ def test_first_settings(
 
 
 @pytest.fixture
-def database(tmp_path: Path) -> Database:
-    database = Database(tmp_path / "app.db")
+def database(settings: Settings) -> Database:
+    database = database_for(settings)
     database.migrate()
     return database
 

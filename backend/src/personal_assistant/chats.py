@@ -5,7 +5,6 @@ import sys
 import time
 from dataclasses import replace
 from datetime import datetime
-from pathlib import Path
 from typing import Any, Literal, cast
 
 from pydantic import BaseModel
@@ -29,11 +28,15 @@ from pydantic_ai.ui.vercel_ai.request_types import (
     UIMessage,
     UIMessagePart,
 )
-from pydantic_ai_harness.conversation_store import SqliteConversationStore
+from pydantic_ai_harness.conversation_store import (
+    PostgresConversationStore,
+    SqliteConversationStore,
+)
 from sqlalchemy import delete, select
 
 from personal_assistant.approvals import Approvals
-from personal_assistant.database import Database, put
+from personal_assistant.database import Database, database_for, put
+from personal_assistant.postgres import ChatConnections
 from personal_assistant.settings import Settings
 from personal_assistant.tables import feedback
 from personal_assistant.texts import as_file
@@ -55,10 +58,16 @@ class ChatSummary(BaseModel):
     model: str | None = None
 
 
-def open_store(data_dir: Path) -> ConversationStore:
+def open_store(database: Database) -> ConversationStore:
+    """The chats, beside the app's own tables."""
     # The library can keep large pictures apart, but then they stay when their chat is deleted.
-    return SqliteConversationStore(
-        database=data_dir / "conversations.db", media_threshold_bytes=sys.maxsize
+    together = sys.maxsize
+    if database.path:
+        return SqliteConversationStore(
+            database=database.path.with_name("conversations.db"), media_threshold_bytes=together
+        )
+    return PostgresConversationStore(
+        ChatConnections(database.engine), table="chats", media_threshold_bytes=together
     )
 
 
@@ -277,4 +286,4 @@ async def check_chats(store: ConversationStore) -> int:
 
 
 if __name__ == "__main__":
-    print(f"{asyncio.run(check_chats(open_store(Settings.from_env().data_dir)))} chats open")
+    print(f"{asyncio.run(check_chats(open_store(database_for(Settings.from_env()))))} chats open")

@@ -14,6 +14,7 @@ software and licenses under **About**, **Third-party notices**.
 | [Pydantic](https://pydantic.dev/docs/validation/latest/get-started/) | Checks the data that comes in | `pydantic` 2.14.4 | MIT |
 | [SQLite](https://www.sqlite.org/docs.html) | Saves chats and settings | comes with Python | Public domain |
 | [SQLAlchemy](https://docs.sqlalchemy.org/en/21/) | Reads and writes the app's own tables | `sqlalchemy` 2.1.10 | MIT |
+| [pg8000](https://github.com/tlocke/pg8000) | Talks to PostgreSQL, if you use that instead of SQLite | `pg8000` 1.31.8 | BSD-3-Clause |
 | [Alembic](https://alembic.sqlalchemy.org/) | Changes those tables when an update needs it | `alembic` 1.20.1 | MIT |
 
 ## Agent and tools

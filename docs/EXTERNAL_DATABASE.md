@@ -135,7 +135,8 @@ The app always checks the server's certificate and name. A small certificate aut
 
 ```bash
 # On your own computer. Keep ca.key there: whoever has it can pose as the database.
-openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=Home database CA" -keyout ca.key -out ca.crt
+openssl req -x509 -newkey rsa:3072 -nodes -days 3650 -subj "/CN=Home database CA" \
+  -addext "keyUsage=critical,keyCertSign,cRLSign" -keyout ca.key -out ca.crt
 openssl req -newkey rsa:3072 -nodes -subj "/CN=db.home.example" -keyout server.key -out server.csr
 openssl x509 -req -in server.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 3650 \
   -extfile <(echo "subjectAltName=DNS:db.home.example") -out server.crt
@@ -199,9 +200,9 @@ script that runs while the app is stopped.
 | Step | What | Estimate | State |
 |---|---|---|---|
 | A | This document ([#231](https://github.com/mdelgert/personal-assistant/issues/231)) | | Done |
-| B | SQLAlchemy and Alembic, still only SQLite. The first migration is the tables as they are ([#232](https://github.com/mdelgert/personal-assistant/issues/232)) | 700 lines | [#237](https://github.com/mdelgert/personal-assistant/pull/237) |
-| C | `DATABASE_URL`, the chats in PostgreSQL, tests on both in CI ([#233](https://github.com/mdelgert/personal-assistant/issues/233)) | 400 lines | Next |
-| D | Deploying with it: the certificate, no backup of files that aren't used, exact steps for staging ([#234](https://github.com/mdelgert/personal-assistant/issues/234)) | 200 lines | After C |
+| B | SQLAlchemy and Alembic, still only SQLite. The first migration is the tables as they are ([#232](https://github.com/mdelgert/personal-assistant/issues/232)) | 700 lines | Done ([#237](https://github.com/mdelgert/personal-assistant/pull/237)) |
+| C | `DATABASE_URL`, the chats in PostgreSQL, tests on both in CI ([#233](https://github.com/mdelgert/personal-assistant/issues/233)) | 700 lines | Done |
+| D | Deploying with it: the certificate, no backup of files that aren't used, exact steps for staging ([#234](https://github.com/mdelgert/personal-assistant/issues/234)) | 200 lines | Next |
 
 Each step works by itself, so stopping after any of them is safe. Not planned: the MCP sign-ins and the keys in the
 database, copying old data, and production on an external database, which first needs a backup that `scripts/deploy.sh` can

@@ -136,6 +136,8 @@ def test_only_the_owner_changes_a_setting(
         client.put("/api/servers/notes/switch", json={"on": True})
         check(client)
     # What a deploy does, and then going back to the backup it made.
+    if settings.database_url:
+        return
     backups = Backups(settings.data_dir)
     name = backups.create()
     with client_for(app_for(settings)) as client:

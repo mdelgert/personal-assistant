@@ -18,7 +18,7 @@ from personal_assistant.chat_routes import chat_routes
 from personal_assistant.chats import Chats, open_store
 from personal_assistant.clock import Clock
 from personal_assistant.connectors import Connectors, Server, notes, stop
-from personal_assistant.database import Database
+from personal_assistant.database import database_for
 from personal_assistant.docs_routes import docs_routes
 from personal_assistant.instruction_routes import instruction_routes
 from personal_assistant.models import AllModels, Models
@@ -116,7 +116,9 @@ def create_app(
             "Refusing to start: without PA_PASSWORD_HASH anyone who can open a name in "
             "PA_ALLOWED_HOSTS could use the app. Set a password, or remove PA_ALLOWED_HOSTS."
         )
-    database = Database(settings.data_dir / "app.db")
+    # The keys are here, wherever the database is.
+    settings.data_dir.mkdir(parents=True, exist_ok=True)
+    database = database_for(settings)
     database.migrate()
     auth = Auth(database, settings.password_hash)
     preferences = Preferences(database)
@@ -129,7 +131,7 @@ def create_app(
         models,
     )
     approvals = Approvals(database)
-    chats = Chats(open_store(settings.data_dir), database, approvals)
+    chats = Chats(open_store(database), database, approvals)
     clock = Clock()
     if servers is None:
         servers = [clock.connector()]
@@ -145,13 +147,18 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncGenerator[None]:
-        daily = asyncio.create_task(Backups(settings.data_dir).run_daily())
+        # A database elsewhere is backed up where it is.
+        daily = (
+            asyncio.create_task(Backups(settings.data_dir).run_daily()) if database.path else None
+        )
         fresh = asyncio.create_task(connectors.keep_fresh())
         yield
-        daily.cancel()
+        if daily:
+            daily.cancel()
         await voices.stop()
         await replies.stop()
         await stop(fresh)
+        database.close()
 
     # The built-in API docs load scripts from a public CDN. docs_routes.py has its own.
     app = FastAPI(
