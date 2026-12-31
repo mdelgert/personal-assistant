@@ -12,11 +12,7 @@ from sqlalchemy import insert, select
 
 from personal_assistant.api import create_app
 from personal_assistant.chats import OWNER, open_store
-<<<<<<< HEAD
 from personal_assistant.database import MIGRATIONS, Database, run_numbered_sql
-=======
-from personal_assistant.database import MIGRATIONS, Database
->>>>>>> origin/main
 from personal_assistant.preferences import Preferences
 from personal_assistant.secret_box import SecretBox
 from personal_assistant.settings import Settings
@@ -278,20 +274,12 @@ def test_an_older_database_keeps_its_models(
     for file in sorted(MIGRATIONS.glob("*.sql")):
         if file.name < "0010":
             (folder / file.name).write_text(file.read_text())
-<<<<<<< HEAD
     settings.data_dir.mkdir()
     run_numbered_sql(database.path, folder)
     key = SecretBox(settings.data_dir).close(KEY)
     row = (named, "compatible", ADDRESS, key, '["small"]')
     with database.connect() as connection:
         connection.execute(insert(providers).values(row))
-=======
-    database.migrate(folder)
-    key = SecretBox(settings.data_dir).close(KEY)
-    row = (named, "compatible", ADDRESS, key, '["small"]')
-    with database.connect() as connection:
-        connection.execute("INSERT INTO providers VALUES (?, ?, ?, ?, ?)", row)
->>>>>>> origin/main
     Preferences(database).set("model", "z")
     asyncio.run(save_chat(settings, OWNER))
     store = open_store(settings.data_dir)
@@ -308,11 +296,7 @@ def test_an_older_database_keeps_its_models(
     assert "From afar" in ask(client, f"{named}/small").text
     # The version before it reads this table as it is.
     with database.connect() as connection:
-<<<<<<< HEAD
         rows = dict((each[0], each[1:]) for each in connection.execute(select(providers)))
-=======
-        rows = dict((each[0], each[1:]) for each in connection.execute("SELECT * FROM providers"))
->>>>>>> origin/main
     assert rows[named] == row[1:]
     assert rows[ollama] == ("ollama", "http://127.0.0.1:11434/v1", "", '["z"]')
 

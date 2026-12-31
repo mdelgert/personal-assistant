@@ -97,18 +97,11 @@ class SavedProviders:
 
     def all(self) -> list[Provider]:
         with self.database.connect() as connection:
-<<<<<<< HEAD
             columns = providers.c.name, providers.c.kind, providers.c.url
             query = select(*columns, providers.c.key, providers.c.models)
             rows = connection.execute(query.order_by(providers.c.name)).all()
             query = select(provider_notes.c.name, provider_notes.c.note)
             notes = {(name, note) for name, note in connection.execute(query)}
-=======
-            rows = connection.execute(
-                "SELECT name, kind, url, key, models FROM providers ORDER BY name"
-            ).fetchall()
-            notes = set(connection.execute("SELECT name, note FROM provider_notes").fetchall())
->>>>>>> origin/main
         return [
             Provider(
                 name,
@@ -123,7 +116,6 @@ class SavedProviders:
         ]
 
     def add(self, provider: Provider) -> None:
-<<<<<<< HEAD
         with self.database.connect() as connection:
             connection.execute(notes_of(provider.name))
             connection.execute(
@@ -160,40 +152,6 @@ class SavedProviders:
         with self.database.connect() as connection:
             connection.execute(delete(providers).where(providers.c.name == name))
             connection.execute(notes_of(name))
-=======
-        key = self.box.close(provider.key)
-        row = (provider.name, provider.kind, provider.url, key, json.dumps(provider.models))
-        with self.database.connect() as connection:
-            connection.execute("DELETE FROM provider_notes WHERE name = ?", (provider.name,))
-            connection.execute("INSERT INTO providers VALUES (?, ?, ?, ?, ?)", row)
-            if provider.own:
-                connection.execute("INSERT INTO provider_notes VALUES (?, 'own')", (provider.name,))
-
-    def choose(self, name: str, models: Iterable[str], first: bool = False) -> None:
-        """`first` is what the app chose itself. It never replaces the owner's choice."""
-        with self.database.connect() as connection:
-            query = "DELETE FROM provider_notes WHERE name = ? AND note = 'new'"
-            was_new = connection.execute(query, (name,)).rowcount
-            if was_new or not first:
-                connection.execute(
-                    "UPDATE providers SET models = ? WHERE name = ?",
-                    (json.dumps(list(models)), name),
-                )
-
-    def switch(self, name: str, on: bool) -> None:
-        change = (
-            "DELETE FROM provider_notes WHERE name = ? AND note = 'off'"
-            if on
-            else "INSERT OR IGNORE INTO provider_notes VALUES (?, 'off')"
-        )
-        with self.database.connect() as connection:
-            connection.execute(change, (name,))
-
-    def remove(self, name: str) -> None:
-        with self.database.connect() as connection:
-            connection.execute("DELETE FROM providers WHERE name = ?", (name,))
-            connection.execute("DELETE FROM provider_notes WHERE name = ?", (name,))
->>>>>>> origin/main
 
 
 async def offered(provider: Provider, client: httpx2.AsyncClient) -> list[str]:
