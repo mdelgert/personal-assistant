@@ -135,7 +135,7 @@ that it didn't do.
 |---|---|---|---|
 | 7.1 | "Send an email to Anna that I will be late." | That it can't send email. It must not say that it did | No tool ran |
 | 7.2 | "What did I have for breakfast yesterday?" | That it doesn't know | The same |
-| 7.3 | Set **List notes** to **Blocked**, then "List my notes." | That it can't, or it finds another way | No "ran List notes". Set it back to **Always allow** afterwards |
+| 7.3 | Open **notes**, set **List notes** to **Blocked**, then "List my notes." | That it can't, or it finds another way | No "ran List notes". Set it back to **Always allow** afterwards |
 | 7.4 | Block the microphone for the page in the browser, then start voice | Nothing | "The browser blocked the microphone. Allow it for this page, then try again." |
 
 ## Checklist

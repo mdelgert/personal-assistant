@@ -1,5 +1,8 @@
-import { Trash2Icon } from "lucide-react";
+import { ChevronRightIcon, Trash2Icon } from "lucide-react";
+import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Input } from "@/components/ui/input";
 import {
   Select,
   SelectContent,
@@ -19,6 +22,9 @@ const LOCKS = {
   ask: "Locked on the server: always asks",
   block: "Locked on the server: blocked",
 };
+
+/** With more tools than this, a server has a filter. */
+const MANY = 8;
 
 type Choose = (tools: ToolInfo[], setting: Setting) => void;
 
@@ -67,6 +73,39 @@ function chooseGroup(tools: ToolInfo[], setting: Setting, choose: Choose) {
   choose(tools, setting);
 }
 
+/** Two lines of it, and the rest on request. */
+function Description({ tool }: { tool: ToolInfo }) {
+  const [open, setOpen] = useState(false);
+  const [cut, setCut] = useState(false);
+  const measure = useCallback((text: HTMLParagraphElement) => {
+    const observer = new ResizeObserver(() => setCut(text.scrollHeight > text.clientHeight));
+    observer.observe(text);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <>
+      <p
+        ref={measure}
+        className={`text-muted-foreground text-xs break-words ${open ? "" : "line-clamp-2"}`}
+      >
+        {tool.description}
+      </p>
+      {(cut || open) && (
+        <Button
+          variant="link"
+          size="xs"
+          className="px-0"
+          aria-expanded={open}
+          aria-label={`${open ? "Less" : "More"} about ${tool.title}`}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? "Less" : "More"}
+        </Button>
+      )}
+    </>
+  );
+}
+
 function Row({ tool, choose }: { tool: ToolInfo; choose: Choose }) {
   return (
     <li className="border-foreground/10 flex flex-wrap items-center gap-x-3 gap-y-1 border-t py-2">
@@ -82,7 +121,7 @@ function Row({ tool, choose }: { tool: ToolInfo; choose: Choose }) {
             </span>
           )}
         </p>
-        <p className="text-muted-foreground text-xs">{tool.description}</p>
+        <Description tool={tool} />
       </div>
       {!tool.reviewed && (
         <Button variant="link" size="xs" onClick={() => choose([tool], tool.setting)}>
@@ -97,14 +136,14 @@ function Row({ tool, choose }: { tool: ToolInfo; choose: Choose }) {
 function Group({
   title,
   server,
-  whole,
+  settable,
   tools,
   choose,
 }: {
   title: string;
   server: string;
-  /** It has all the server's tools, so the server's own setting is enough. */
-  whole: boolean;
+  /** Not if it has all the server's tools, or only shows some of its own. */
+  settable: boolean;
   tools: ToolInfo[];
   choose: Choose;
 }) {
@@ -115,7 +154,7 @@ function Group({
         <h4 className="text-muted-foreground text-xs font-medium">
           {title} ({tools.length})
         </h4>
-        {!whole && (
+        {settable && (
           <SettingSelect
             label={`Setting for all ${title.toLowerCase()} in ${server}`}
             tools={tools}
@@ -152,25 +191,39 @@ function Connector({
   choose: Choose;
   servers: Servers;
 }) {
-  const reading = tools.filter((tool) => tool.read_only);
-  const writing = tools.filter((tool) => !tool.read_only);
+  const [filter, setFilter] = useState("");
+  const wanted = filter.trim().toLowerCase();
+  const shown = tools.filter((tool) =>
+    `${tool.title} ${tool.name} ${tool.description}`.toLowerCase().includes(wanted),
+  );
+  const mixed = new Set(tools.map((tool) => tool.read_only)).size > 1;
+  const unreviewed = tools.filter((tool) => !tool.reviewed).length;
   return (
-    <section aria-label={name} className="rounded-lg border p-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <h3 className="text-sm font-medium">{name}</h3>
-        <p className="text-muted-foreground min-w-0 flex-1 truncate text-xs">
-          {url ?? "Built-in server"}
-        </p>
-        {state === "sign_in" && (
-          <Button size="sm" disabled={busy} onClick={() => signIn(name)}>
-            Sign in to {name}
-          </Button>
-        )}
-        {state === "failing" && (
-          <Button variant="outline" size="sm" disabled={busy} onClick={() => check(name)}>
-            Try {name} again
-          </Button>
-        )}
+    <Collapsible
+      render={<section aria-label={name} />}
+      className="rounded-lg border"
+      onOpenChange={() => setFilter("")}
+    >
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
+        <CollapsibleTrigger
+          aria-label={`Tools of ${name}${unreviewed ? `, ${unreviewed} unreviewed` : ""}`}
+          className="group flex min-w-40 flex-1 items-center gap-2 self-stretch rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          <ChevronRightIcon className="text-muted-foreground size-4 shrink-0 transition-transform group-aria-expanded:rotate-90" />
+          <span className="min-w-0">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span className="text-sm font-medium">{name}</span>
+              {unreviewed > 0 && (
+                <span className={`${badgeClass} border-amber-500/50 text-amber-500`}>
+                  {unreviewed} unreviewed
+                </span>
+              )}
+            </span>
+            <span className="text-muted-foreground block truncate text-xs">
+              {url ?? "Built-in server"}
+            </span>
+          </span>
+        </CollapsibleTrigger>
         <span className="flex items-center gap-1.5 text-[13px]">
           <span aria-hidden>{state === "off" ? "Off" : "On"}</span>
           <Switch
@@ -181,48 +234,82 @@ function Connector({
             onCheckedChange={(on) => turn(name, on)}
           />
         </span>
-        <Button
-          variant="destructive"
-          size="sm"
-          aria-label={`Delete ${name}`}
-          disabled={busy}
-          onClick={() => {
-            if (confirm(`Delete ${name}, and the settings of its tools?`)) remove(name);
-          }}
-        >
-          <Trash2Icon />
-          Delete
-        </Button>
+        {tools.length > 0 && (
+          <div className="flex items-center justify-between gap-2 max-sm:w-full">
+            <span className="text-[13px]">
+              {tools.length === 1 ? "1 tool" : `All ${tools.length} tools`}
+            </span>
+            <SettingSelect
+              label={`Setting for all tools in ${name}`}
+              tools={tools}
+              choose={(group, setting) => chooseGroup(group, setting, choose)}
+            />
+          </div>
+        )}
+        {PROBLEMS[state] && (
+          <div className="flex w-full flex-wrap items-center justify-between gap-2">
+            <p className="text-[13px] text-amber-500">{PROBLEMS[state]}</p>
+            {state === "sign_in" && (
+              <Button size="sm" disabled={busy} onClick={() => signIn(name)}>
+                Sign in to {name}
+              </Button>
+            )}
+            {state === "failing" && (
+              <Button variant="outline" size="sm" disabled={busy} onClick={() => check(name)}>
+                Try {name} again
+              </Button>
+            )}
+          </div>
+        )}
       </div>
-      {about && <p className="text-muted-foreground pt-1 text-[13px]">{about}</p>}
-      {PROBLEMS[state] && <p className="pt-1 text-[13px] text-amber-500">{PROBLEMS[state]}</p>}
-      {tools.length > 1 && (
-        <div className="flex items-center justify-between gap-3 pt-3">
-          <p className="text-[13px]">
-            All {tools.length} tools of {name}
-          </p>
-          <SettingSelect
-            label={`Setting for all tools in ${name}`}
-            tools={tools}
-            choose={(group, setting) => chooseGroup(group, setting, choose)}
-          />
+      <CollapsibleContent className="border-t p-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="text-muted-foreground min-w-0 text-[13px] break-words">
+            {about && <p>{about}</p>}
+            {url && <p>{url}</p>}
+          </div>
+          <Button
+            variant="destructive"
+            size="sm"
+            aria-label={`Delete ${name}`}
+            disabled={busy}
+            onClick={() => {
+              if (confirm(`Delete ${name}, and the settings of its tools?`)) remove(name);
+            }}
+          >
+            <Trash2Icon />
+            Delete
+          </Button>
         </div>
-      )}
-      <Group
-        title="Read-only tools"
-        server={name}
-        whole={writing.length === 0}
-        tools={reading}
-        choose={choose}
-      />
-      <Group
-        title="Write and delete tools"
-        server={name}
-        whole={reading.length === 0}
-        tools={writing}
-        choose={choose}
-      />
-    </section>
+        {tools.length > MANY && (
+          <Input
+            type="search"
+            aria-label={`Find a tool in ${name}`}
+            placeholder="Find a tool"
+            value={filter}
+            onChange={(event) => setFilter(event.target.value)}
+            className="mt-3"
+          />
+        )}
+        {tools.length > 0 && shown.length === 0 && (
+          <p className="text-muted-foreground pt-3 text-[13px]">No such tool</p>
+        )}
+        <Group
+          title="Read-only tools"
+          server={name}
+          settable={mixed && !wanted}
+          tools={shown.filter((tool) => tool.read_only)}
+          choose={choose}
+        />
+        <Group
+          title="Write and delete tools"
+          server={name}
+          settable={mixed && !wanted}
+          tools={shown.filter((tool) => !tool.read_only)}
+          choose={choose}
+        />
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 
@@ -233,9 +320,9 @@ export function ToolSettings() {
   return (
     <div className="flex flex-col gap-4">
       <p className="text-muted-foreground text-[13px]">
-        Each box is one MCP server, with the tools it brings. Set all its tools at once, a group, or
-        one by one. Unreviewed tools ask every time, unless they are blocked. A server can still ask
-        you a question of its own while a tool runs, whatever the setting.
+        Each box is one MCP server. Set all its tools at once, or open it to set a group or one
+        tool. Unreviewed tools ask every time, unless they are blocked. A server can still ask you a
+        question of its own while a tool runs, whatever the setting.
       </p>
       {problem && (
         <p role="alert" className="text-destructive text-[13px]">
