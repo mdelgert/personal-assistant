@@ -345,7 +345,9 @@ If another machine is used later, production moves there. It never becomes a thi
 
 Each production release is tagged with its date and a number, such as `v2026.12.30.5`. Settings, About shows
 what runs, and nothing is edited by hand:
-- An image from `main` says `main@<commit>`, and one built elsewhere `dev@<commit>`. Staging shows that.
+- An image from `main` says how far it is past the newest release, such as
+  `v2026.12.30.5 + 14 commits (3dd0c9d)`. Staging shows that. One built elsewhere adds `dev` after the commit.
+  `scripts/version.sh` makes the text, and nothing is published without the release tags.
 - Production runs the image that staging tested, so `scripts/deploy.sh production` picks the next tag before it
   deploys and passes it to the app. It also notes the tag in its state folder, for a restart or for going back
   to that version.

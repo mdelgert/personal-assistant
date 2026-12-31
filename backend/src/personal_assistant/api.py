@@ -155,6 +155,7 @@ def create_app(
     # The built-in API docs load scripts from a public CDN. docs_routes.py has its own.
     app = FastAPI(
         title="personal-assistant",
+        version=settings.version,
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
