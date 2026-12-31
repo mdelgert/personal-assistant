@@ -164,6 +164,10 @@ class Connectors:
         self.locked: dict[str, AuthorizationRequiredError] = {}
         """Those among them that want the owner to sign in."""
 
+    def ready(self) -> set[str]:
+        """The servers whose tools can be used now."""
+        return set(self.offered) - self.failing
+
     def add(self, server: Server) -> None:
         self.servers[server.name] = server
 

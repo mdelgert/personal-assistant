@@ -122,6 +122,42 @@ test("a server can be added, used and removed", async ({ page }) => {
   await expect(page.getByRole("region", { name: "notes", exact: true })).toBeVisible();
 });
 
+test("a demo server brings its starter, and takes it away", async ({ page }) => {
+  await settings(page, "Starters");
+  const names = page.getByRole("form", { name: "Starters" }).getByRole("textbox", { name: "Name" });
+  await expect(names).toHaveCount(5);
+  const section = (name: string) => page.getByRole("tab", { name }).click();
+  await section("MCP connectors");
+  const form = page.getByRole("form", { name: "Add a server" });
+  await form.getByLabel("Name").fill("time");
+  await form.getByLabel("Address").fill("http://127.0.0.1:8731/mcp");
+  await button(page, "Add").click();
+  await expect(page.getByRole("region", { name: "time", exact: true })).toBeVisible();
+  await section("Starters");
+  await expect(names).toHaveCount(6);
+  await expect(names.last()).toHaveValue("Time in Tokyo");
+  // What is half typed stays when the servers change.
+  await names.first().fill("Half a thou");
+  await section("MCP connectors");
+  await page.getByRole("switch", { name: "Use time" }).click();
+  await expect(page.getByText("Off. The assistant can't use its tools.")).toBeVisible();
+  await section("Starters");
+  await expect(names.first()).toHaveValue("Half a thou");
+  await section("MCP connectors");
+  await page.getByRole("switch", { name: "Use time" }).click();
+  await expect(page.getByLabel("Setting for Read a note")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Time in Tokyo")).toBeVisible();
+
+  await settings(page, "MCP connectors");
+  page.once("dialog", (dialog) => dialog.accept());
+  await button(page, "Delete time").click();
+  await expect(page.getByRole("region", { name: "time", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Explain Monty Hall")).toBeVisible();
+  await expect(button(page, "Time in Tokyo")).toHaveCount(0);
+});
+
 test("a whole server or group is set at once, and a tool can still differ", async ({ page }) => {
   await settings(page, "MCP connectors");
   const form = page.getByRole("form", { name: "Add a server" });
