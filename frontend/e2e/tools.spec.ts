@@ -157,11 +157,12 @@ test("a demo server brings its starter, and takes it away", async ({ page }) => 
   await expect(names.first()).toHaveValue("Half a thou");
   await section("MCP connectors");
   await page.getByRole("switch", { name: "Use time" }).click();
-  await expect(page.getByLabel("Setting for Read a note")).toBeVisible();
+  await expect(page.getByLabel("Setting for all tools in time")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(button(page, "Time in Tokyo")).toBeVisible();
 
   await settings(page, "MCP connectors");
+  await show(page, "time");
   page.once("dialog", (dialog) => dialog.accept());
   await button(page, "Delete time").click();
   await expect(page.getByRole("region", { name: "time", exact: true })).toHaveCount(0);
