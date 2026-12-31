@@ -8,6 +8,8 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
   instead of Parakeet. **Before updating, run `scripts/get-speech-models.sh` again**, or voice is off.
 - **Who listens** can be chosen in Settings: Parakeet or Whisper, on the CPU or an NVIDIA GPU, without a restart.
   For the GPU, run the installer with `--gpu`. See `docs/VOICE.md`.
+- **The image with the tag `gpu` is gone.** NVIDIA's and Intel's libraries are not free software, so they are now
+  added on your own computer. If you use the GPU, update with the installer.
 - **Voice** no longer loses what was said when the model that listens is slow.
 - **Attached files** go along with what you say in a voice chat.
 - **Starters**, the buttons on an empty chat, can be edited, added, removed and moved in Settings.

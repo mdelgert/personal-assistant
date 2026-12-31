@@ -22,11 +22,12 @@ What was set when the repository was created, and what is left.
 | What it is | The app. Staging and production run it | The toolbox for tests, in CI and on your own computer |
 | Holds | The app and what it needs to run | Playwright with its browsers, Python with uv, Node, pnpm, gitleaks and every locked dependency. No app code and no secrets |
 | Made from | `Dockerfile` | `docker/test.Dockerfile` |
-| Tag | The commit, and with `-gpu` after it the one for [an NVIDIA GPU](VOICE.md#turn-on-the-gpu). `latest` and `gpu` are the newest ones, for trying the app elsewhere | A hash of its Dockerfile and the dependency files, from `scripts/test-image.sh` |
+| Tag | The commit. `latest` is the newest one, for trying the app elsewhere. What [an NVIDIA GPU](VOICE.md#turn-on-the-gpu) needs is added on the computer that has one | A hash of its Dockerfile and the dependency files, from `scripts/test-image.sh` |
 | Size | About 0.9 GB | About 5 GB |
 
 - **Deploying:** staging runs the image of the newest commit on `main` that has one. Production gets the
-  very image that staging tested, by its digest. Nothing is built again.
+  very image that staging tested, by its digest. Nothing is built again. With an NVIDIA GPU that is the image
+  staging made of the published one, which stays on `o1`.
 - **Documents only:** a merge that changes nothing but documents publishes no image, and staging stays as it
   is. To deploy, name the commit that staging runs, which `scripts/status.sh` shows, not the newest one.
   `scripts/documents.sh` lists what counts as a document.

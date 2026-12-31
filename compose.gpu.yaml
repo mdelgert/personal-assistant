@@ -1,4 +1,4 @@
-# Added by scripts/deploy.sh for the image with the tag -gpu. See docs/VOICE.md.
+# Added by scripts/deploy.sh for an image with docker/gpu.Dockerfile on top. See docs/VOICE.md.
 services:
   app:
     devices:

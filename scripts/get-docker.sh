@@ -10,7 +10,7 @@ image=${PA_IMAGE:-ghcr.io/mdelgert/personal-assistant:latest}
 scripts=https://raw.githubusercontent.com/mdelgert/personal-assistant/main/scripts
 # What a new container takes over from the one it replaces.
 options=(UVICORN_PORT PA_MODEL PA_OLLAMA_URL PA_LISTENER PA_PASSWORD_HASH)
-yes=0 open=1 voice=1 gpu=
+yes=0 open=1 voice=1 gpu= old_gpu_image=
 
 usage() {
   cat <<'USAGE'
@@ -18,7 +18,7 @@ get-docker.sh [install|stop|start|uninstall] [options]
   --port N        the port, 8710 at first
   --model NAME    a model in Ollama, qwen3.5:4b at first
   --ollama URL    Ollama somewhere else, such as http://192.168.1.5:11434/v1
-  --gpu           let Whisper listen on an NVIDIA GPU, about 3 GB more. --no-gpu turns it off
+  --gpu           let Whisper listen on an NVIDIA GPU, about 4 GB more. --no-gpu turns it off
   --no-voice      don't download the speech models, about 1 GB
   --no-open       don't open the page
   --yes           answer yes to every question, except deleting chats
@@ -90,6 +90,22 @@ can_use_gpu() {
   return 1
 }
 
+# NVIDIA's libraries aren't ours to pass on, so this computer gets them from NVIDIA's own packages.
+add_gpu() {
+  local recipe before
+  docker buildx version >/dev/null 2>&1 ||
+    die "For the GPU, Docker needs buildx. Install it (docker-buildx or docker-buildx-plugin), or use --no-gpu."
+  echo "Adding what the GPU needs, about 1.5 GB the first time."
+  recipe=$(mktemp)
+  before=$(docker image ls -q personal-assistant-gpu:latest)
+  curl -fsSL "${scripts%/scripts}/docker/gpu.Dockerfile" -o "$recipe" &&
+    docker build -t personal-assistant-gpu --build-arg "APP=$image" - <"$recipe" ||
+    die "What the GPU needs couldn't be added, so nothing was changed. --no-gpu installs without it."
+  rm -f "$recipe"
+  image=personal-assistant-gpu
+  old_gpu_image=$before
+}
+
 # The app also starts without a model, so nothing here stops the installation.
 ensure_model() {
   local model=$1 url=${2%/v1}
@@ -137,7 +153,6 @@ install() {
   if ((gpu)) && ! can_use_gpu; then gpu=0; fi
   local arguments=(--name "$name" --network host --restart unless-stopped -v "$name-data:/data")
   if ((gpu)); then
-    image=${PA_IMAGE:-${image%:*}:gpu}
     arguments+=(--device nvidia.com/gpu=all)
   fi
 
@@ -160,6 +175,7 @@ install() {
 
   # Download first: the app keeps running if that fails.
   [[ -n ${PA_IMAGE:-} ]] || docker pull "$image"
+  ((!gpu)) || add_gpu
   docker stop "$name" >/dev/null 2>&1 || true
   if curl -s -m 3 -o /dev/null "http://127.0.0.1:$UVICORN_PORT"; then
     docker start "$name" >/dev/null 2>&1 || true
@@ -169,6 +185,7 @@ install() {
   docker rename "$name" "$name-before" 2>/dev/null || true
   if docker run -d "${arguments[@]}" "$image" >/dev/null && answers; then
     docker rm -f "$name-before" >/dev/null 2>&1 || true
+    [[ -z $old_gpu_image ]] || docker image rm "$old_gpu_image" >/dev/null 2>&1 || true
   else
     docker logs --tail 20 "$name" >&2 || true
     docker rm -f "$name" >/dev/null 2>&1 || true
