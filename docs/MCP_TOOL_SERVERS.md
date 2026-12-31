@@ -14,7 +14,7 @@ work is in [MCP tools](MCP.md). Facts, stars and dates were checked on 2026-12-3
 
 ## Demo kit
 
-Four small servers to try the **MCP connectors** screen with. They run only once you start them, listen on
+Five small servers to try the **MCP connectors** screen with. They run only once you start them, listen on
 this computer only, and are no part of the app. From a copy of this repository:
 
 ```sh
@@ -34,6 +34,24 @@ token empty and the trust box off:
 | `files` | `http://127.0.0.1:8933/mcp` | [Files](https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem) in a demo folder inside its container, with a shopping list, a trip and a budget. It can't see your own files | 18 |
 | `time` | `http://127.0.0.1:8934/mcp` | [Time](https://github.com/modelcontextprotocol/servers/tree/main/src/time) in other places | 3 |
 | `memory` | `http://127.0.0.1:8935/mcp` | [Memory](https://github.com/modelcontextprotocol/servers/tree/main/src/memory): facts it keeps between chats | 9 |
+| `shell` | `http://127.0.0.1:8936/mcp` | [Commands](https://github.com/tumf/mcp-shell-server), such as `ip`, `ping`, `curl` and `dig`, run inside its container. Read [its rules](#the-shell-server) first | 1 |
+
+### The `shell` server
+
+It runs real commands, chosen by a model that can be wrong or be misled by a web page it read. So:
+
+- **Set `shell_execute` to Always ask** under **Settings**, and read each command before you press **Allow
+  once**. Never set it to **Always allow**.
+- **It is shut in its container.** It has no folder of this computer, no Docker socket, no capabilities, a normal
+  user and a read-only system. It can only write to a small `/tmp`, which is emptied when it restarts.
+- **It can use the network**, or `ping` and `curl` would be pointless. That includes your home network and
+  whatever this computer offers to it, though not what listens on `127.0.0.1` only, as this app normally does. An
+  address can also carry words from your chat to a stranger.
+- It has a network of its own, so it can't use the other demo servers without asking you.
+- **Limits**: 20 seconds for a command, 30 if the model asks for more, and 16,000 bytes of output. Beyond either,
+  the command is stopped and you get an error.
+- Only the commands listed under `ALLOW_COMMANDS` in the Compose file run. There is no `bash`. The list keeps a
+  model on track; the container is what protects you.
 
 ### What to say or type
 
@@ -58,13 +76,16 @@ starters of your own, they stay as they are: **Restore default** under **Setting
 | `memory` | In a new chat: "Read everything in your memory, and tell me what car I have." | `read_graph` | A blue Volvo |
 | `memory` | "Delete my car from your memory." | `search_nodes`, `delete_entities` | That it was deleted |
 | `search` and `files` * | "Search the web for the Omarchy Linux distribution, and save one sentence about it in a file called omarchy.txt." | `search`, `write_file` | That it was saved |
+| `shell` * | "What's this container's IP? Then ping 1.1.1.1 three times." | `shell_execute`, 2 to 4 times | An address such as 172.24.0.2, and that no pings were lost |
+| `shell` | "Get the headers of https://example.com with curl." | `shell_execute` | Status 200 |
+| `shell` | "Run dig example.com and tell me its address." | `shell_execute` | One or two addresses |
 
 Also worth trying: press **Deny**, turn a server off with its switch, and set a server's read-only tools to
 **Always allow** so that only changes ask. Keep `fetch_content` asking.
 
 ### What was tested
 
-On 2026-12-30, with `qwen3.5:4b` and all four servers on, each starter was pressed once in the app itself, with
+On 2026-12-30, with `qwen3.5:4b` and the first four servers on, each starter was pressed once in the app itself, with
 **Allow once** for every call. All five worked, with one or two calls each. The one for `files` was then
 replaced by a more direct one.
 
@@ -75,14 +96,27 @@ wrong date before correcting itself. Searching and saving worked eight times out
 are in my demo folder?" went round in circles, so the wording matters. The server's question before deleting
 was answered by a test program. Voice was not tested.
 
+`shell` came later the same day and was tried the same way, with all five servers on. Its starter ran both commands
+ten times out of ten, in two to four calls, but three of the answers left out the address: ask again, or read it in
+the call. With `curl` it was right four times out of four. "Look up the address of example.com with dig" made the
+small model use the wrong option, as did one of three tries of the wording above. Also checked: a `ping` without end
+was stopped after 30 seconds, endless output at the limit, writing to the system failed, and the other demo servers
+could not be reached from it.
+
 ### How it is made
 
-- [`compose.mcp-demo.yaml`](../compose.mcp-demo.yaml) and [`mcp-demo.Dockerfile`](../docker/mcp-demo.Dockerfile).
+- [`compose.mcp-demo.yaml`](../compose.mcp-demo.yaml) [`mcp-demo.Dockerfile`](../docker/mcp-demo.Dockerfile)
+  and [`mcp-shell.Dockerfile`](../docker/mcp-shell.Dockerfile).
   Images are pinned by digest and servers by version. What those need in turn is fixed by a date.
 - The servers run as a normal user, on a read-only system, without capabilities or new privileges.
-- `files`, `time` and `memory` only speak stdio. [mcp-proxy](https://github.com/sparfenyuk/mcp-proxy) (MIT, 2.9k
+- `files`, `time`, `memory` and `shell` only speak stdio. [mcp-proxy](https://github.com/sparfenyuk/mcp-proxy) (MIT, 2.9k
   stars) gives them a web address. It refuses requests meant for another host name, and passes on a
   server's questions. We didn't compare it with [supergateway](https://github.com/supercorp-ai/supergateway).
+- `shell` is [mcp-shell-server](https://github.com/tumf/mcp-shell-server) (MIT, 200 stars, v1.1.15 of 2026-11-17),
+  chosen for its built-in time and output limits. It calls itself no sandbox, hence the container.
+  [mcp-server-commands](https://github.com/g0t4/mcp-server-commands) (MIT) gives a full shell, and its README names
+  no limits. [mcp-shell](https://github.com/sonirico/mcp-shell) (GPL-3.0) runs commands only in its unsafe mode.
+- `ping` works without the `NET_RAW` capability, because Docker lets every user in a container ping.
 - There is no separate fetch server, because `search` reads pages already. Two tools for the same job
   confuse a small model.
 
@@ -230,7 +264,7 @@ a bridge, running inside the desktop session.
 - **Skip pixel-level computer use**: screenshots and clicking at coordinates. Small models miss, and every
   step costs time. Prefer the accessibility tree or `hyprctl`, which give names instead of pixels.
 - **Keep approvals on.** Leave the trust box off, use **Always allow** only for harmless reading, and set tools
-  that run commands or code to **Blocked**.
+  that run commands or code to **Blocked**, or to **Always ask** if they are shut in like the demo kit's `shell`.
 - **Use a model with good tool calling**, such as Qwen, in Ollama. `ollama show <model>` must list `tools`.
   The default, `qwen3.5:4b`, managed the search test. For longer jobs try a larger one, such as `qwen3.8:27b`.
 - **Turn off servers you don't use.** Each tool takes room in the model's context.
