@@ -8,6 +8,8 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
   Without it nothing changes. Staging can use it; production can't yet. See `docs/EXTERNAL_DATABASE.md`.
 - **Voice settings:** all 54 Kokoro voices, a blend of two, and the speed. Preview them with your own sentence, then
   **Save**. **Restore defaults** resets the section.
+- **Background noise:** voice chats now ignore quieter and shorter sounds, and wait a little longer before they
+  answer. Noise suppression, echo cancellation, gain, sensitivity and timing are in Settings, Voice.
 - **Voices:** Kokoro speaks, with 28 voices to choose from and hear in Settings. Whisper can listen
   instead of Parakeet. **Before updating, run `scripts/get-speech-models.sh` again**, or voice is off.
 - **Who listens** can be chosen in Settings: Parakeet or Whisper, on the CPU or an NVIDIA GPU, without a restart.

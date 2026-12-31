@@ -87,7 +87,10 @@ function connect(muted: boolean): Promise<string | undefined> {
       const [pipecat, { WebSocketTransport }] = await Promise.all([
         import("@pipecat-ai/client-js"),
         import("@pipecat-ai/websocket-transport"),
-        mine.sound.open(current(() => end("The microphone was disconnected."))),
+        mine.sound.open(
+          tuning(),
+          current(() => end("The microphone was disconnected.")),
+        ),
       ]);
       if (call !== mine) return answer(undefined);
       mine.sound.enableMic(!state.muted);
@@ -168,8 +171,10 @@ export const conversation = {
   },
   /** The owner saved something in Settings. */
   tune() {
-    if (state.status === "listening" || state.status === "speaking")
-      call?.client?.sendClientMessage("tuning", tuning());
+    if (state.status !== "listening" && state.status !== "speaking") return;
+    call?.client?.sendClientMessage("tuning", tuning());
+    // If the browser refuses, the microphone goes on as before.
+    call?.sound.tune(tuning()).catch(() => {});
   },
   /** The server reads aloud the replies to messages that carry this. */
   id: () => call?.id,

@@ -7,6 +7,7 @@ import type { Tuning, VoiceState } from "../api-types";
 import { prefer, preferences, tuning } from "../preferences";
 import { conversation } from "../voice/conversation";
 import { ListenerSettings } from "./ListenerSettings";
+import { MicrophoneSettings } from "./MicrophoneSettings";
 import { RestoreDefault } from "./RestoreDefault";
 import { SettingRow, SliderRow, SwitchRow } from "./SettingRow";
 import { serverSpeech, speechChanged } from "./speech";
@@ -163,6 +164,7 @@ function VoiceForm({ state, reload }: { state: VoiceState; reload: () => Promise
         onChange={(speed) => change({ speed })}
       />
       <Preview sample={state.sample} how={how} />
+      <MicrophoneSettings how={how} onChange={change} />
       <SwitchRow
         name="Start in voice mode"
         on={startWithVoice}

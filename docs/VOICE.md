@@ -45,6 +45,29 @@ PyPI, in the exact versions of the group `gpu` in `backend/uv.lock`. Don't publi
 
 `scripts/deploy.sh` does the same if Docker offers an NVIDIA GPU.
 
+## Background noise
+
+In this order, each step passes on less than it got:
+
+1. **The browser** suppresses noise and echo, and evens out the level.
+2. **Voice detection**, Silero, on the server's processor. A sound counts if it is loud enough (**Sensitivity**), long
+   enough (**Shortest speech**) and sounds like speech. Only that reaches the model that listens.
+3. **Smart Turn** decides if you are done, after the **Pause that ends speech**.
+
+Settings, Voice, has all of these except how sure Silero must be. A distant voice is speech too, so only its loudness
+tells it from yours: a headset, or a microphone close by, helps more than any setting. Nothing here knows whose voice it is.
+
+Measured on 2026-12-30 with 100 LibriSpeech clips and 240 ESC-50 noises, mixed on a computer and not with a real room:
+
+| Change from Pipecat's own values | Effect |
+|---|---|
+| Loudness 0.6 to 0.7 | Ignores 88% of voices 20 dB quieter than yours, such as a distant TV |
+| Shortest 0.2 to 0.4 s | Noises taken for speech fall from 3.8% to 0.8%. It may miss a quick "yes" |
+| Pause 0.2 to 0.6 s | Parakeet's wrong words in noise fall from 9.5% to 6.0%. Each answer comes 0.4 s later |
+| RNNoise before Parakeet | Worse: wrong words rise from 4.2% to 8.5%. So it isn't used |
+
+The defaults are 0.7, 0.3 s and 0.5 s. The last two lie between the measured values and weren't measured themselves.
+
 ## Measured
 
 On 2026-12-30, on `o1`: RTX 5080 with 16 GB, Ryzen 9 9900X. The time is from the end of a recording to its text,
