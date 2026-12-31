@@ -1,6 +1,6 @@
 import type { PipecatClient } from "@pipecat-ai/client-js";
 import { ApiError, read } from "../api";
-import { preferences } from "../preferences";
+import { tuning } from "../preferences";
 import { Sound } from "./sound";
 
 export type VoiceState = {
@@ -110,8 +110,8 @@ function connect(muted: boolean): Promise<string | undefined> {
         },
       });
       const address = new URL(`/api/voice?id=${mine.id}`, location.href);
-      const { voice } = preferences();
-      if (voice) address.searchParams.set("voice", voice);
+      for (const [name, value] of Object.entries(tuning()))
+        address.searchParams.set(name, String(value));
       address.protocol = address.protocol.replace("http", "ws");
       await mine.client.connect({ wsUrl: address.href });
     };
@@ -165,6 +165,11 @@ export const conversation = {
   hush() {
     call?.sound.interruptBotAudio();
     call?.client?.sendClientMessage("hush");
+  },
+  /** The owner saved something in Settings. */
+  tune() {
+    if (state.status === "listening" || state.status === "speaking")
+      call?.client?.sendClientMessage("tuning", tuning());
   },
   /** The server reads aloud the replies to messages that carry this. */
   id: () => call?.id,

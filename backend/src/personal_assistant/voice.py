@@ -11,6 +11,7 @@ set of permissions and one saved chat, and nothing said aloud can answer an appr
 
 import logging
 from collections.abc import AsyncGenerator
+from contextlib import suppress
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -46,10 +47,12 @@ from pipecat.transports.websocket.fastapi import FastAPIWebsocketParams, FastAPI
 from pipecat.turns.user_turn_processor import UserTurnProcessor
 from pipecat.utils.time import time_now_iso8601
 from pipecat.workers.runner import WorkerRunner
+from pydantic import ValidationError
 
 from personal_assistant.aloud import Script, Sentence
 from personal_assistant.replies import Replies, Reply
 from personal_assistant.speech import HEARS_AT, Speech
+from personal_assistant.tuning import Tuning
 
 assert pipecat_setup  # noqa: S101
 log = logging.getLogger(__name__)
@@ -108,9 +111,10 @@ class Speaking:
 
 
 class Conversation(FrameProcessor):
-    def __init__(self, replies: Replies) -> None:
+    def __init__(self, replies: Replies, tuning: Tuning) -> None:
         super().__init__()
         self.replies = replies
+        self.tuning = tuning
         self.words: list[str] = []
         self.listening = False
         """Whether the owner's turn goes on, so more words may come."""
@@ -137,6 +141,10 @@ class Conversation(FrameProcessor):
                 # The reply goes on, and stays whole: the owner reads the rest.
                 self.speaking = None
                 await self.broadcast_interruption()
+            case RTVIClientMessageFrame(type="tuning"):
+                # The owner saved it in Settings. It counts from the next sentence.
+                with suppress(ValidationError):
+                    self.tuning = Tuning.model_validate(frame.data)
             case UserStoppedSpeakingFrame():
                 self.listening = False
                 await self.pass_on()
@@ -203,20 +211,19 @@ class Conversation(FrameProcessor):
 
 
 class Mouth(TTSService):
-    def __init__(self, speech: Speech, voice: str, conversation: Conversation) -> None:
+    def __init__(self, speech: Speech, conversation: Conversation) -> None:
         super().__init__(
             sample_rate=speech.says_at,
             push_start_frame=True,
             push_stop_frames=True,
-            settings=TTSSettings(model="local", voice=voice, language=None),
+            settings=TTSSettings(model="local", voice="local", language=None),
         )
         self.speech = speech
-        self.voice = voice
         self.conversation = conversation
 
     async def run_tts(self, text: str, context_id: str) -> AsyncGenerator[Frame | None]:
         speaking = self.conversation.speaking
-        sound = await run_sync(self.speech.say, text, self.voice)
+        sound = await run_sync(self.speech.say, text, self.conversation.tuning)
         if speaking is None or speaking is not self.conversation.speaking:
             return
         # Sentences are made into sound one at a time and in order.
@@ -241,7 +248,7 @@ class Played(FrameProcessor):
 
 
 class VoiceSession:
-    def __init__(self, socket: WebSocket, speech: Speech, voice: str, replies: Replies) -> None:
+    def __init__(self, socket: WebSocket, speech: Speech, tuning: Tuning, replies: Replies) -> None:
         transport = FastAPIWebsocketTransport(
             socket,
             FastAPIWebsocketParams(
@@ -252,7 +259,7 @@ class VoiceSession:
                 allowed_origins=[],
             ),
         )
-        self.conversation = Conversation(replies)
+        self.conversation = Conversation(replies, tuning)
         self.was_silent = False
         pipeline = Pipeline(
             [
@@ -261,7 +268,7 @@ class VoiceSession:
                 Ears(speech),
                 UserTurnProcessor(),
                 self.conversation,
-                Mouth(speech, voice, self.conversation),
+                Mouth(speech, self.conversation),
                 transport.output(),
                 Played(self.conversation),
             ]
