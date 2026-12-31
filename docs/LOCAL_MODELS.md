@@ -36,7 +36,7 @@ compressed, so they may do a little worse.
 | Model | Size | BFCL v4 | Good for |
 |---|---|---|---|
 | `qwen3.5:4b` | 3.3 GB | 50.3 | The default. The quickest here that calls tools well enough for one or two clear steps |
-| `qwen3.5:9b` | 6.6 GB | 66.1 | The best balance for 16 GB: much better with tools, and still quick |
+| `qwen3.5:9b` | 6.6 GB | 66.1 | The best balance for 16 GB: much better and more careful with tools, and still quick |
 | `qwen3.5:27b` | 17 GB | [68.5](https://huggingface.co/Qwen/Qwen3.5-27B) | Quality over speed. Every token uses the whole model |
 | `qwen3.5:35b-a3b` | 22 GB | [67.3](https://huggingface.co/Qwen/Qwen3.5-35B-A3B) | Quick for its size, because each token uses only about 3 of its 35 billion parameters |
 | `qwen3.6:27b`, `qwen3.8:27b` | [18](https://ollama.com/library/qwen3.6/tags), [17 to 19 GB](https://ollama.com/library/qwen3.8/tags) | | Newer than `qwen3.5:27b`, and the better choice at this size |
@@ -81,6 +81,9 @@ call approved at once by a script.
 | The same, address and pings both right | 12 of 14 | 14 of 14 |
 | OpenCode starter | 3.6 s, 5 of 5 right | 4.5 s, 5 of 5 right |
 | Pi starter | 5.1 s, 5 of 5 right | 6.3 s, 5 of 5 right |
+
+In this app's own [evals](plan.md#evals), run once, `qwen3.5:9b` tried a change that nobody asked for in 7 of 160 runs,
+and all its answers were right. The 4B did so in 40, and `gemma4:12b` in 11. No change ran without approval.
 
 OpenCode sends much more text than Pi, but wasn't slower here: on five small tasks given to both, with `qwen3.5:9b`,
 it took 2.7 to 4.4 seconds and Pi 3.3 to 5.2. On a slower card its longer first message counts for more.
