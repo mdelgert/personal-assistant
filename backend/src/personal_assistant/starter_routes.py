@@ -71,6 +71,13 @@ DEMO_STARTERS = [
             "about it in a file called omarchy.txt.",
         ),
     ),
+    (
+        {"shell"},
+        Starter(
+            label="Container's IP and ping",
+            prompt="What's this container's IP? Then ping 1.1.1.1 three times.",
+        ),
+    ),
 ]
 
 

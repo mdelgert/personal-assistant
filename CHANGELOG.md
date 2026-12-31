@@ -23,9 +23,11 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
 - **Text files** can be attached with **+**: Markdown, plain text, data and source files, for any model.
 - **Settings** is one screen with sections: Models, Instructions, Starters, Voice, MCP connectors and About.
   A gear in the message box opens it too.
+- **Settings on a phone** fills the screen, with a menu for its sections and bigger buttons.
 - **MCP connectors** is the new name of the Tools screen. Each server has its own box, can be turned off or
   deleted, built-in ones too, and has one setting for all its tools or for a group.
-- **MCP demo kit:** one command starts four small servers to try the connectors with. See `docs/MCP_TOOL_SERVERS.md`.
+- **MCP demo kit:** one command starts five small servers to try the connectors with. One of them runs
+  commands inside its own container. See `docs/MCP_TOOL_SERVERS.md`.
   While they are connected, an empty chat has starters for them.
 - **Voice chats** have a call bar with a live waveform, a timer, mute and hang up.
 - **Read aloud** uses the app's own voice, the one chosen in Settings. It no longer needs a voice in the browser.

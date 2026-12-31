@@ -51,6 +51,30 @@ services:
     ports: ["127.0.0.1:8935:8935"]
     volumes: ["memory:/memory"]
     command: mcp-proxy --host 0.0.0.0 --port 8935 --allowed-host 127.0.0.1:8935 --allowed-host localhost:8935 --env MEMORY_FILE_PATH /memory/memory.jsonl -- mcp-server-memory
+  # Runs commands, but only inside its own container. Never give it a volume, the Docker socket or the host's
+  # network. Ping works without the NET_RAW capability.
+  shell:
+    <<: *server
+    build:
+      context: docker/mcp-demo
+      dockerfile: ../mcp-shell.Dockerfile
+    environment:
+      ALLOW_COMMANDS: ip,ss,ping,curl,dig,host,nslookup,ls,cat,head,tail,wc,grep,ps,df,free,uname,uptime,id,date,echo
+      MCP_SHELL_DEFAULT_TIMEOUT_SECONDS: 20
+      MCP_SHELL_MAX_TIMEOUT_SECONDS: 30
+      MCP_SHELL_OUTPUT_LIMIT_BYTES: 16000
+    ports: ["127.0.0.1:8936:8936"]
+    # Its own network: over a shared one, it could use the other servers without asking you.
+    networks: [shell]
+    tmpfs: ["/tmp:size=16m,noexec"]
+    healthcheck:
+      test: [CMD, curl, -fsS, -o, /dev/null, "http://127.0.0.1:8936/healthz"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+    command: mcp-proxy --pass-environment --host 0.0.0.0 --port 8936 --allowed-host 127.0.0.1:8936 --allowed-host localhost:8936 -- mcp-shell-server
+networks:
+  shell:
 volumes:
   files:
   memory:
