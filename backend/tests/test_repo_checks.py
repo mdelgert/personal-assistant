@@ -57,6 +57,12 @@ def test_pinned_images_and_stages_pass() -> None:
     )
 
 
+def test_an_image_may_be_named_when_building_but_has_no_default() -> None:
+    assert not dockerfile_problems("ARG APP\nFROM $APP\n")
+    assert dockerfile_problems("ARG APP=node:latest\nFROM $APP\n")
+    assert dockerfile_problems("FROM $OTHER\n")
+
+
 @pytest.mark.parametrize("line", ["- uses: actions/checkout@v7", "runs-on: ubuntu-latest"])
 def test_unpinned_workflows_fail(line: str) -> None:
     assert workflow_problems(f"    {line}\n")

@@ -26,21 +26,24 @@ It needs an NVIDIA GPU and the
 curl -fsSL https://raw.githubusercontent.com/mdelgert/personal-assistant/main/scripts/get-docker.sh | bash -s -- --gpu
 ```
 
-This uses the image with the tag `gpu`, and also downloads Whisper large-v3-turbo, 1.6 GB. The installer
-remembers it, and `--no-gpu` goes back. [By hand](DOCKER.md#an-nvidia-gpu) works too.
+This adds faster-whisper and NVIDIA's libraries to the app's image on your computer, about 1.5 GB to download
+once, and also downloads Whisper large-v3-turbo, 1.6 GB. The installer remembers it, and `--no-gpu` goes back.
+[By hand](DOCKER.md#an-nvidia-gpu) works too.
 
 `docker info` should list `nvidia.com/gpu`. If it doesn't, run
 `sudo nvidia-ctk cdi generate --output=/etc/cdi/nvidia.yaml`.
 
-There are two images from one `Dockerfile` and one lockfile. `GPU=1` adds faster-whisper and NVIDIA's
-libraries, the group `gpu` in `backend/pyproject.toml`:
+**Why it isn't in the published image:** NVIDIA's libraries and Intel MKL, which is inside CTranslate2, are not
+free software, and this app is under the GPL. So only free software is published, and `make smoke` refuses an
+image with such a library. [`docker/gpu.Dockerfile`](../docker/gpu.Dockerfile) adds them on your computer from
+PyPI, in the exact versions of the group `gpu` in `backend/uv.lock`. Don't publish the result.
 
-| Tag | Download | On the disk |
+| Image | Download | On the disk |
 |---|---|---|
-| `latest` | 0.2 GB | 0.6 GB |
-| `gpu` | 1.7 GB | 3.0 GB |
+| The published one | 0.2 GB | 0.6 GB |
+| With the GPU part, only on your computer | 1.5 GB more | 3.0 GB |
 
-`scripts/deploy.sh` takes the one with `-gpu` after the commit if Docker offers an NVIDIA GPU.
+`scripts/deploy.sh` does the same if Docker offers an NVIDIA GPU.
 
 ## Measured
 
