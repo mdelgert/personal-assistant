@@ -386,6 +386,16 @@ test("a page in the background waits until it is seen, and one without a microph
   await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
+test("a reply in a voice chat keeps its code and tables", async ({ page }) => {
+  await page.addInitScript(fakeMicrophone);
+  await open(page);
+  await start(page);
+  await send(page, "Rich");
+  await expect(panel(page)).toContainText("Speaking");
+  await expect(reply(page).locator("pre code")).toHaveText('print("hello")\n');
+  await expect(reply(page).getByRole("cell", { name: "Lime" })).toBeVisible();
+});
+
 test("it says why voice can't be used", async ({ page }) => {
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = async () => {
@@ -461,7 +471,7 @@ test("without speech models, the browser's own voice reads aloud", async ({ page
     route.fulfill({ json: { available: false, voices: [], default: "" } }),
   );
   await open(page);
-  await send(page, "Hi");
+  await send(page, "Rich");
   await expect(button(page, "Read aloud")).toBeDisabled();
 
   await page.addInitScript(() => {
@@ -480,7 +490,9 @@ test("without speech models, the browser's own voice reads aloud", async ({ page
   await button(page, "Read aloud").click();
   await expect(button(page, "Stop reading")).toBeVisible();
   await expect(button(page, "Read aloud")).toBeVisible();
-  expect(await page.evaluate(() => window.read)).toBeTruthy();
+  const read = await page.evaluate(() => window.read);
+  expect(read).toMatch(/Bold.*code.*The table is on the screen.*The code is on the screen/s);
+  expect(read).not.toMatch(/Lime|print|```|example\.com/);
 });
 
 test("another model that listens is downloaded, and used from the next voice chat", async ({

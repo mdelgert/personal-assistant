@@ -18,6 +18,8 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
   back, it starts at the first click or key.
 - **On your phone:** the app can be opened from other devices through an HTTPS proxy or Tailscale, with a
   password. It is off until you set it up. See `docs/REMOTE_ACCESS.md`.
+- **Voice replies** keep their code, tables and lists in the chat. Code and tables are shown and not read out, also by
+  **Read aloud**.
 - **Text files** can be attached with **+**: Markdown, plain text, data and source files, for any model.
 - **Settings** is one screen with sections: Models, Instructions, Starters, Voice, MCP connectors and About.
   A gear in the message box opens it too.

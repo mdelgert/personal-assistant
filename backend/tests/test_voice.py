@@ -13,7 +13,7 @@ from collections.abc import AsyncIterator, Generator, Iterator
 from contextlib import contextmanager
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pytest
 from fastapi.testclient import TestClient
@@ -23,11 +23,12 @@ from starlette.websockets import WebSocketDisconnect
 from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 from personal_assistant.agent import INSTRUCTIONS
+from personal_assistant.aloud import CODE, TABLE, Script
 from personal_assistant.api import create_app
 from personal_assistant.chats import keep_heard
 from personal_assistant.connectors import Server
 from personal_assistant.settings import Settings
-from personal_assistant.voice import VoiceSession
+from personal_assistant.voice import Speaking, VoiceSession
 from personal_assistant.voice_names import DEFAULT_VOICE
 
 from .caller import SOCKET_URL, Caller, call
@@ -40,6 +41,8 @@ from .test_replies import client_for
 __all__ = ["server"]
 
 SENTENCES = [f"This is sentence number {number}. " for number in range(1, 9)]
+
+EXAMPLE = "Here it is.\n\n```python\napp = FastAPI()\n```\n\n| a | b |\n| - | - |\n\nIt is short."
 
 
 class Talker:
@@ -57,6 +60,10 @@ class Talker:
         asked = str(messages[-1].parts[-1].content)  # type: ignore[union-attr]
         if asked.startswith("Delete"):
             yield {0: DeltaToolCall("notes_delete_note", '{"name": "garage"}', tool_call_id="1")}
+            return
+        if asked == "Code":
+            for start in range(0, len(EXAMPLE), 7):
+                yield EXAMPLE[start : start + 7]
             return
         if asked == "Fail":
             raise RuntimeError("the model is down")
@@ -351,6 +358,28 @@ def test_the_owners_instructions_replace_the_default(
     assert client.put("/api/instructions", json={"text": "x" * 6001}).status_code == 422
     assert visitor.get("/api/instructions").status_code == 401
     assert visitor.put("/api/instructions", json={"text": "x"}).status_code == 401
+
+
+def test_code_and_tables_are_shown_and_not_read(client: TestClient, speech: FakeSpeech) -> None:
+    said = ["Here it is.", CODE, TABLE, "It is short."]
+    with conversation(client) as caller:
+        caller.ask("Code")
+        caller.wait(lambda: len(speech.spoken) == len(said))
+    assert speech.spoken == said
+    assert saved(client) == ["Code", EXAMPLE]
+    speech.spoken.clear()
+    client.post("/api/voice/read", json={"text": EXAMPLE})
+    assert speech.spoken == said
+
+
+def test_talking_over_the_line_about_code_keeps_the_code() -> None:
+    script = Script(EXAMPLE)
+    speaking = Speaking("chat", cast(Any, None), script)
+    while sentence := script.next(done=True):
+        sentence.seconds = 1 if sentence.words else 0
+        speaking.sentences.append(sentence)
+    speaking.played = 1.5
+    assert EXAMPLE[: speaking.heard()].endswith("app = FastAPI()\n```\n")
 
 
 def test_hush_silences_the_reply_but_keeps_all_of_it(
