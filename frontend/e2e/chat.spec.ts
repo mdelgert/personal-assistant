@@ -157,7 +157,7 @@ test("the model can be changed, and the chat remembers it", async ({ page }) => 
   await send(page, "And now");
   await expect(replies(page).last()).toHaveText("The second model answered");
   await page.reload();
-  await expect(page.getByRole("combobox")).toHaveText("second-model");
+  await expect(page.getByRole("combobox")).toHaveText("ollama/second-model");
 });
 
 test("a reply can be written again and rated", async ({ page }) => {
