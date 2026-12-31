@@ -52,7 +52,7 @@ default would stop later improvements from arriving.
 | Starters on an empty chat | Five: road trip, dinner party, Monty Hall, table, code. More while servers of the [demo kit](MCP_TOOL_SERVERS.md#demo-kit) are connected. At most 12 | [`starter_routes.py:21`](../backend/src/personal_assistant/starter_routes.py#L21) | Settings, Starters | SQLite, `preferences`. Never saved while they are the default |
 | Default model | `qwen3.5:4b` | [`settings.py:28`](../backend/src/personal_assistant/settings.py#L28) | Settings, Models, or `PA_MODEL` for before you choose | SQLite, `preferences`, or env file |
 | Model of a chat | The default model | [`chats.py:173`](../backend/src/personal_assistant/chats.py#L173) | The menu under the message box | SQLite, with the chat |
-| Thinking before a reply | Off for Ollama | [`agent.py:34`](../backend/src/personal_assistant/agent.py#L34) | Code only | Code |
+| Thinking before a reply | Off for Ollama | [`agent.py:31`](../backend/src/personal_assistant/agent.py#L31) | Code only | Code |
 | Longest reply, Anthropic | 8192 tokens | [`providers.py:39`](../backend/src/personal_assistant/providers.py#L39) | Code only | Code |
 | Model requests in one reply | 20 | [`replies.py:37`](../backend/src/personal_assistant/replies.py#L37) | Code only | Code |
 | Model requests in one chat | 1000 | [`replies.py:38`](../backend/src/personal_assistant/replies.py#L38) | Code only | Code |
