@@ -15,6 +15,7 @@ step issue-forms . python scripts/check_issue_forms.py
 step secrets . gitleaks dir . --no-banner --redact
 if [ "${1:-}" != documents ]; then
   step pins . python scripts/check_pins.py
+  step published . python scripts/check_published.py
   step uv-lock backend uv lock --check --offline
   step licenses . python scripts/licenses.py check
   step api-types . python scripts/api_types.py check
