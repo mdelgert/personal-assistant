@@ -351,7 +351,7 @@ test("a server's question is answered in the chat", async ({ page }) => {
 test("a whole server's setting is what was picked, also after a reload", async ({ page }) => {
   const all = page.getByLabel("Setting for all tools in kept");
   await settings(page, "MCP connectors");
-  const form = page.getByRole("form", { name: "Add a server" });
+  const form = await adding(page);
   await form.getByLabel("Name").fill("kept");
   await form.getByLabel("Address").fill("http://127.0.0.1:8731/mcp");
   await button(page, "Add").click();
