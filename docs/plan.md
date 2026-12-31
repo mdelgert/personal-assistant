@@ -161,9 +161,10 @@ speaker    <- page <- web socket <- text to speech <- the reply, sentence by sen
 - **Whisper can listen instead**, chosen in Settings. On the CPU it runs in ONNX Runtime, like Parakeet. On an
   NVIDIA GPU it runs in faster-whisper, which needs a third of the memory. [Who listens](VOICE.md) compares them.
 - **Only one model that listens is loaded.** The old one is unloaded before the next one loads.
-- **What the GPU needs is never published.** It holds NVIDIA's and Intel's libraries, which are not free software.
-  `docker/gpu.Dockerfile` adds them to the published image on the computer with the GPU. Matthew decided this
-  on 2026-12-30.
+- **What the GPU needs is never published**, and is in no base image either. It holds NVIDIA's and Intel's libraries,
+  which are not free software. GPU support is opt-in: `docker/gpu.Dockerfile` adds them to the published image on the
+  computer with the GPU, with a one-time download. There is no private registry for it. Matthew decided this on
+  2026-12-30, and it is a rule in `AGENTS.md`. `make smoke` refuses an image to publish that holds them.
 - **The models are files** in `~/.local/share/personal-assistant/speech`, not in the image or the
   repository. `scripts/get-speech-models.sh` downloads and checks them. Without them voice is off.
 - **Tests** play recorded speech into the real pipeline, with no browser and then from the page. `scripts/try-voice.sh` does the
