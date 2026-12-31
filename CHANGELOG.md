@@ -10,6 +10,8 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
   **Save**. **Restore defaults** resets the section.
 - **Background noise:** voice chats now ignore quieter and shorter sounds, and wait a little longer before they
   answer. Noise suppression, echo cancellation, gain, sensitivity and timing are in Settings, Voice.
+- **Test your microphone** in Settings, Voice: see how loud it is, what counts as speech and what was understood, and
+  compare a clip with and without the browser's clean-up. Changes count there before you save them.
 - **Voices:** Kokoro speaks, with 28 voices to choose from and hear in Settings. Whisper can listen
   instead of Parakeet. **Before updating, run `scripts/get-speech-models.sh` again**, or voice is off.
 - **Who listens** can be chosen in Settings: Parakeet or Whisper, on the CPU or an NVIDIA GPU, without a restart.
