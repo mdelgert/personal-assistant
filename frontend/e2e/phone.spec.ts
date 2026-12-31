@@ -36,7 +36,7 @@ for (const [width, height] of [
   [390, 844],
   [667, 375],
   [844, 390],
-])
+] as const)
   test.describe(`${width} by ${height}`, () => {
     test.use({ viewport: { width, height } });
 
