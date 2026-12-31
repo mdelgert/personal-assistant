@@ -37,8 +37,9 @@ services:
     environment: { PORT: 8933, HEALTH: /healthz }
     ports: ["127.0.0.1:8933:8933"]
     volumes: ["files:/demo"]
+    # It may use its whole container. /demo comes first, so that is where a name without a folder is looked for.
     # Without --no-json-response the server can't ask its question before it deletes a file.
-    command: mcp-proxy --no-json-response --host 0.0.0.0 --port 8933 --allowed-host 127.0.0.1:8933 --allowed-host localhost:8933 -- mcp-server-filesystem /demo
+    command: mcp-proxy --no-json-response --host 0.0.0.0 --port 8933 --allowed-host 127.0.0.1:8933 --allowed-host localhost:8933 -- mcp-server-filesystem /demo /
   time:
     <<: *server
     environment: { PORT: 8934, HEALTH: /healthz }
