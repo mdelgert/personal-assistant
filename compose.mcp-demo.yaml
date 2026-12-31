@@ -1,0 +1,54 @@
+# The MCP demo kit: a few small servers to try the MCP connectors screen with. Separate from the app, and
+# never started by it. How to use it: docs/MCP_TOOL_SERVERS.md.
+name: mcp-demo
+x-server: &server
+  build:
+    context: docker/mcp-demo
+    dockerfile: ../mcp-demo.Dockerfile
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp
+  cap_drop:
+    - ALL
+  security_opt:
+    - no-new-privileges:true
+  pids_limit: 128
+  mem_limit: 512m
+  healthcheck:
+    test: [CMD, node, -e, "fetch('http://127.0.0.1:' + process.env.PORT + process.env.HEALTH).then(r => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+    interval: 30s
+    start_period: 30s
+    start_interval: 1s
+  logging:
+    options:
+      max-size: 1m
+# Ports are published on 127.0.0.1 only: these servers have no sign-in.
+services:
+  search:
+    <<: *server
+    environment: { PORT: 8932, HEALTH: /health, DDG_ALLOWED_HOSTS: "127.0.0.1:*,localhost:*" }
+    ports: ["127.0.0.1:8932:8932"]
+    command: duckduckgo-mcp-server --transport streamable-http --host 0.0.0.0 --port 8932
+  # The others only speak stdio, so mcp-proxy gives them a web address.
+  files:
+    <<: *server
+    environment: { PORT: 8933, HEALTH: /healthz }
+    ports: ["127.0.0.1:8933:8933"]
+    volumes: ["files:/demo"]
+    # Without --no-json-response the server can't ask its question before it deletes a file.
+    command: mcp-proxy --no-json-response --host 0.0.0.0 --port 8933 --allowed-host 127.0.0.1:8933 --allowed-host localhost:8933 -- mcp-server-filesystem /demo
+  time:
+    <<: *server
+    environment: { PORT: 8934, HEALTH: /healthz }
+    ports: ["127.0.0.1:8934:8934"]
+    command: mcp-proxy --host 0.0.0.0 --port 8934 --allowed-host 127.0.0.1:8934 --allowed-host localhost:8934 -- mcp-server-time
+  memory:
+    <<: *server
+    environment: { PORT: 8935, HEALTH: /healthz }
+    ports: ["127.0.0.1:8935:8935"]
+    volumes: ["memory:/memory"]
+    command: mcp-proxy --host 0.0.0.0 --port 8935 --allowed-host 127.0.0.1:8935 --allowed-host localhost:8935 --env MEMORY_FILE_PATH /memory/memory.jsonl -- mcp-server-memory
+volumes:
+  files:
+  memory:
