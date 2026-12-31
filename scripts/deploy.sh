@@ -163,6 +163,10 @@ verify() { # commit
 }
 
 start() { # commit image
+  # Docker takes one that keeps crashing for started, and Compose would give up on it at once.
+  if [ "$(docker inspect -f '{{.State.Restarting}}' "$project-app-1" 2>/dev/null)" = true ]; then
+    compose "$1" "$2" stop >/dev/null 2>&1
+  fi
   compose "$1" "$2" up -d --wait --wait-timeout 90 >"$work/up" 2>&1 || {
     cat "$work/up"
     return 1

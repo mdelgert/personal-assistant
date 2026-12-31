@@ -175,8 +175,9 @@ It holds a password, so it belongs in the environment's private file, next to th
 repository. Two things stay in `/data` in both cases: **the two keys** and the MCP sign-ins. If the volume is lost, enter
 the keys of model services again and sign in to the MCP servers again. Chats and settings are not affected.
 
-**If the database can't be reached** the app doesn't start, or answers with an error until it is back. That is the price
-of an external database: the app now needs the VM, the network and its own computer. SQLite needs only the last one.
+**If the database can't be reached** when the app starts, the app waits a minute for it, then gives up and starts over.
+While it runs, it answers with an error until the database is back. That is the price of an external database: the app
+now needs the VM, the network and its own computer. SQLite needs only the last one.
 
 ## Staging, step by step
 

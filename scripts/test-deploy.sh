@@ -172,6 +172,15 @@ expect "PostgreSQL starts" start_postgres "$postgres_app" "$folder/tls" host 871
 cp "$env_file" "$folder/sqlite.env"
 echo "DATABASE_URL=postgresql://postgres:test@localhost:8717/postgres?sslrootcert=/database/ca.crt" >>"$env_file"
 expect "without its certificate the app doesn't start" unreachable
+# Docker waits longer after each crash. A start during such a wait is the hardest one.
+crashing() { # several times by now
+  for _ in $(seq 300); do
+    [ "$(docker inspect -f '{{.State.Status}} {{gt .RestartCount 5}}' "$project-app-1")" != "restarting true" ] || return 0
+    sleep 0.1
+  done
+  return 1
+}
+expect "it keeps crashing" crashing
 install -D -m 644 "$folder/tls/ca.crt" "$database/ca.crt"
 expect "with it the app starts" scripts/deploy.sh test restart
 expect "its database is new" sign_ins 0

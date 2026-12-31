@@ -25,6 +25,17 @@ class Link(dbapi.Connection):
         context.error.sqlstate = context.error.args[0].get("C")
 
 
+def may_still_start(error: BaseException) -> bool:
+    """Whether the server doesn't answer yet, instead of refusing for a reason that will stay."""
+    if isinstance(error, dbapi.Error):
+        said = error.args[0] if error.args else None
+        if isinstance(said, dict):
+            # "The database system is starting up"
+            return cast(dict[str, str], said).get("C") == "57P03"
+        return bool(error.__cause__) and may_still_start(error.__cause__)
+    return isinstance(error, OSError) and not isinstance(error, ssl.SSLError)
+
+
 def postgres_engine(address: str) -> Engine:
     """Errors here never repeat the address, because it has the password in it."""
     try:
