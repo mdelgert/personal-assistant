@@ -102,7 +102,7 @@ starters of your own, they stay as they are: **Restore default** under **Setting
 | `shell` * | "What's this container's IP? Then ping 1.1.1.1 three times." | `shell_execute`, 2 to 4 times | An address such as 172.24.0.2, and that no pings were lost |
 | `shell` | "Get the headers of https://example.com with curl." | `shell_execute` | Status 200 |
 | `shell` | "Run dig example.com and tell me its address." | `shell_execute` | One or two addresses |
-| `agents` * | "Ask OpenCode to write a program that adds up the numbers from 1 to 1000, run it, and tell me the result." | `ask_opencode` | 500,500 |
+| `agents` * | "Ask OpenCode to write a program that adds up the numbers from 1 to 1000, run it, and tell me the result." | `ask_opencode`, sometimes twice | 500,500 |
 | `agents` * | "Ask Pi to write a program that adds up the first ten prime numbers, run it, and tell me the sum." | `ask_pi` | 129 |
 
 Also worth trying: press **Deny**, turn a server off with its switch, and set a server's read-only tools to
@@ -128,8 +128,8 @@ small model use the wrong option, as did one of three tries of the wording above
 was stopped after 30 seconds, endless output at the limit, writing to the system failed, and the other demo servers
 could not be reached from it.
 
-`agents` was tried with the same model on both sides: this app's, and the agents' own. Each of its starters was right
-five times out of five, in 4 to 13 seconds. A looser one, FizzBuzz up to 100, was read out wrong twice out of three.
+`agents` was tried with the same model on both sides: this app's, and the agents' own. The starter for OpenCode was
+right seven times out of seven, and the one for Pi six out of seven (once the sum came out as 65), in 4 to 13 seconds. A looser one, FizzBuzz up to 100, was read out wrong twice out of three.
 With `gemma4:12b` a small task took 12 to 17 seconds instead of 2 to 6. A task that waited for ever was stopped after
 100 seconds.
 
