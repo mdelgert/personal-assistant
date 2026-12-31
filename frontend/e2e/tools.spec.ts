@@ -11,6 +11,10 @@ const pick = async (page: Page, label: string, setting: string) => {
   await expect(page.getByRole("listbox")).toHaveCount(0);
 };
 
+/** Its tools are out of sight until then. */
+const show = (page: Page, server: string) =>
+  page.getByRole("button", { name: new RegExp(`^Tools of ${server}\\b`) }).click();
+
 test.describe.configure({ mode: "serial" });
 
 test.beforeEach(async ({ page }) => {
@@ -54,6 +58,8 @@ test("Always allow stops the questions, and Settings can bring them back", async
 
   await settings(page, "MCP connectors");
   const setting = page.getByLabel("Setting for Save a note");
+  await expect(setting).toHaveCount(0);
+  await show(page, "notes");
   await expect(setting).toContainText("Always allow");
   await pick(page, "Setting for Save a note", "Blocked");
   await expect(setting).toContainText("Blocked");
@@ -70,9 +76,13 @@ test("a tool that says nothing about itself is Unreviewed until it is looked at"
   await expect(button(page, "Always allow")).toHaveCount(0);
 
   await settings(page, "MCP connectors");
+  // A closed server says so too.
+  await expect(page.getByText("1 unreviewed")).toBeVisible();
+  await show(page, "notes");
   await expect(page.getByText("Unreviewed", { exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: "Mark Tidy notes as reviewed" }).click();
   await expect(page.getByText("Unreviewed", { exact: true })).toHaveCount(0);
+  await expect(page.getByText("1 unreviewed")).toHaveCount(0);
   await page.keyboard.press("Escape");
 
   // The waiting question went with the message that was sent instead of an answer.
@@ -102,6 +112,7 @@ test("a server can be added, used and removed", async ({ page }) => {
   await button(page, "Add").click();
   const web = page.getByRole("region", { name: "web", exact: true });
   await expect(web.getByText("http://127.0.0.1:8731/mcp")).toBeVisible();
+  await show(page, "web");
   await expect(web.getByLabel("Setting for Read a note")).toContainText("Always allow");
   await expect(web.getByLabel("Setting for Delete a note")).toContainText("Always ask");
   await expect(form.getByLabel("Name")).toHaveValue("");
@@ -116,6 +127,7 @@ test("a server can be added, used and removed", async ({ page }) => {
   await expect(reply(page)).toContainText("The tool said: The spare key is on the hook");
   await page.reload();
   await settings(page, "MCP connectors");
+  await show(page, "web");
   page.once("dialog", (dialog) => dialog.accept());
   await button(page, "Delete web").click();
   await expect(web).toHaveCount(0);
@@ -134,6 +146,7 @@ test("a whole server or group is set at once, and a tool can still differ", asyn
   const reading = lab.getByLabel("Setting for all read-only tools in lab");
   const writing = lab.getByLabel("Setting for all write and delete tools in lab");
   await expect(all).toContainText("Mixed");
+  await show(page, "lab");
   await expect(reading).toContainText("Always allow");
 
   await pick(page, "Setting for all read-only tools in lab", "Needs approval");
@@ -159,6 +172,7 @@ test("a whole server or group is set at once, and a tool can still differ", asyn
   await expect(page.getByRole("listbox")).toHaveCount(0);
   await expect(writing).toContainText("Mixed");
   // The other server has the same tools, and its settings stay.
+  await show(page, "notes");
   const notes = page.getByRole("region", { name: "notes", exact: true });
   await expect(notes.getByLabel("Setting for Read a note")).toContainText("Always allow");
   await page.keyboard.press("Escape");
@@ -167,12 +181,14 @@ test("a whole server or group is set at once, and a tool can still differ", asyn
   await send(page, 'Use lab:print_note {"name": "shopping"}');
   await expect(reply(page)).toContainText("The owner has blocked this tool");
   await settings(page, "MCP connectors");
+  await show(page, "lab");
   await pick(page, "Setting for all read-only tools in lab", "Always allow");
   await expect(reading).toContainText("Always allow");
   await page.keyboard.press("Escape");
   await send(page, 'Use lab:print_note {"name": "shopping"}');
   await expect(page.getByText("How should shopping be printed?")).toBeVisible();
   await settings(page, "MCP connectors");
+  await show(page, "lab");
   page.once("dialog", (dialog) => dialog.accept());
   await button(page, "Delete lab").click();
   await expect(lab).toHaveCount(0);
@@ -182,6 +198,7 @@ test("a built-in server can be turned off, deleted and added back", async ({ pag
   await settings(page, "MCP connectors");
   const clock = page.getByRole("region", { name: "clock", exact: true });
   await expect(clock).toContainText("Built-in server");
+  await show(page, "clock");
   await clock.getByRole("switch", { name: "Use clock" }).click();
   await expect(clock).toContainText("The assistant can't use its tools");
   await clock.getByRole("switch", { name: "Use clock" }).click();
@@ -190,6 +207,7 @@ test("a built-in server can be turned off, deleted and added back", async ({ pag
   await button(page, "Delete clock").click();
   await expect(clock).toHaveCount(0);
   await button(page, "Add clock back").click();
+  await show(page, "clock");
   await expect(clock.getByLabel("Setting for Tell the time")).toContainText("Always allow");
 });
 
@@ -202,6 +220,7 @@ test("a server that isn't there says so", async ({ page }) => {
   await expect(page.getByText("This server isn't answering, or refuses its token.")).toBeVisible();
   await button(page, "Try gone again").click();
   await expect(page.getByText("This server isn't answering, or refuses its token.")).toBeVisible();
+  await show(page, "gone");
   page.once("dialog", (dialog) => dialog.accept());
   await button(page, "Delete gone").click();
   await expect(page.getByText("This server isn't answering, or refuses its token.")).toHaveCount(0);
@@ -222,6 +241,7 @@ test("the owner signs in to a server's account in the browser", async ({ page })
   await send(page, "Use account:who_am_i {}");
   await expect(reply(page)).toContainText("The tool said: You are the test user.");
   await settings(page, "MCP connectors");
+  await show(page, "account");
   page.once("dialog", (dialog) => dialog.accept());
   await button(page, "Delete account").click();
   await expect(page.getByRole("region", { name: "account", exact: true })).toHaveCount(0);

@@ -11,7 +11,7 @@ which usually ends in `/mcp`. The app never starts programs, so a server must al
 | asks for a sign-in | Press **Sign in**. Its own page sends you back |
 | gave you an access token | Paste it when you add the server. It is encrypted, and sent only to `https`, or to this computer |
 
-The screen has a box for each server, with its tools inside. The switch turns a server off and keeps its
+The screen has a box for each server. Open it to see its tools. The switch turns a server off and keeps its
 tools' settings. **Delete** forgets them too. Built-in servers can also be turned off, deleted and added back.
 
 ## What a tool may do
