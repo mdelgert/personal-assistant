@@ -18,7 +18,7 @@ from personal_assistant.secret_box import SecretBox
 from personal_assistant.settings import Settings
 from personal_assistant.tables import providers
 
-from .conftest import BASE_URL, PASSWORD
+from .conftest import BASE_URL, PASSWORD, only_sqlite
 from .fake_service import KEY, Service
 from .test_storage import save_chat
 
@@ -264,25 +264,27 @@ def test_ollama_moves_when_its_setting_changes(settings: Settings, service: Serv
     assert ollama["url"] == "http://localhost:9/v1"
 
 
+@only_sqlite
 @pytest.mark.parametrize("named", ["work", "ollama"])
 def test_an_older_database_keeps_its_models(
     settings: Settings, service: Service, tmp_path: Path, named: str
 ) -> None:
     """From before Ollama was a service. `named` is what the owner called their own one."""
-    folder, database = tmp_path / "sql", Database(settings.data_dir / "app.db")
+    folder, path = tmp_path / "sql", settings.data_dir / "app.db"
+    database = Database(path)
     folder.mkdir()
     for file in sorted(MIGRATIONS.glob("*.sql")):
         if file.name < "0010":
             (folder / file.name).write_text(file.read_text())
     settings.data_dir.mkdir()
-    run_numbered_sql(database.path, folder)
+    run_numbered_sql(path, folder)
     key = SecretBox(settings.data_dir).close(KEY)
     row = (named, "compatible", ADDRESS, key, '["small"]')
     with database.connect() as connection:
         connection.execute(insert(providers).values(row))
     Preferences(database).set("model", "z")
     asyncio.run(save_chat(settings, OWNER))
-    store = open_store(settings.data_dir)
+    store = open_store(database)
     asyncio.run(store.update("chat-owner", metadata={"model": "z"}, scope=OWNER))
 
     client = client_for(settings, service)

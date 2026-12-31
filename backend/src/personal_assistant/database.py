@@ -1,4 +1,6 @@
-"""The app's own SQLite file. Pydantic AI's Harness keeps chats in a separate one.
+"""The app's own tables: in a SQLite file, or in PostgreSQL if DATABASE_URL is set.
+
+Pydantic AI's Harness keeps the chats: in a second SQLite file, or in the same PostgreSQL database.
 
 SQLAlchemy talks to it, and Alembic changes its tables: see migrations/versions. The numbered SQL
 files there are from before that. They only bring an older database up to the first Alembic version.
@@ -14,12 +16,28 @@ from alembic import command
 from alembic.config import Config
 from alembic.runtime.migration import MigrationContext
 from alembic.script import ScriptDirectory
-from sqlalchemy import URL, Connection, NullPool, Table, create_engine, event
-from sqlalchemy.dialects.sqlite import insert
+from sqlalchemy import (
+    URL,
+    Connection,
+    Engine,
+    NullPool,
+    Table,
+    create_engine,
+    event,
+    func,
+    select,
+)
+from sqlalchemy.dialects import postgresql, sqlite
+from sqlalchemy.exc import DBAPIError
+
+from personal_assistant.postgres import postgres_engine
+from personal_assistant.settings import Settings
 
 MIGRATIONS = Path(__file__).parent / "migrations"
 FIRST = "0010"
 """The tables as the numbered SQL left them."""
+LOCK = 8710
+"""Any number, as long as it is always the same."""
 
 
 def copy_database(source: Path, target: Path) -> None:
@@ -65,7 +83,8 @@ def backup_path(path: Path, version: str) -> Path:
 
 def put(connection: Connection, table: Table, **values: Any) -> None:
     """Add a row, or replace the one with the same key."""
-    new = insert(table).values(values)
+    dialect = sqlite if connection.dialect.name == "sqlite" else postgresql
+    new = dialect.insert(table).values(values)
     others = {name: new.excluded[name] for name in values if name not in table.primary_key.columns}
     keys = list(table.primary_key.columns)
     connection.execute(
@@ -76,21 +95,11 @@ def put(connection: Connection, table: Table, **values: Any) -> None:
 
 
 class Database:
-    def __init__(self, path: Path) -> None:
-        self.path = path
-        self.engine = create_engine(
-            URL.create("sqlite", database=str(path)),
-            # SQLAlchemy says when a transaction starts, below, instead of Python guessing.
-            connect_args={"timeout": 10, "isolation_level": None},
-            poolclass=NullPool,
-            # An error would otherwise repeat keys and tool arguments in the log.
-            hide_parameters=True,
-        )
-        event.listen(self.engine, "begin", self._begin)
+    """A SQLite file, or the PostgreSQL database at an address."""
 
-    @staticmethod
-    def _begin(connection: Connection) -> None:
-        connection.exec_driver_sql(connection.get_execution_options().get("begin", "BEGIN"))
+    def __init__(self, place: Path | str) -> None:
+        self.path = place if isinstance(place, Path) else None
+        self.engine = sqlite_engine(place) if isinstance(place, Path) else postgres_engine(place)
 
     @contextmanager
     def connect(self) -> Generator[Connection]:
@@ -98,26 +107,64 @@ class Database:
         with self.engine.begin() as connection:
             yield connection
 
+    def close(self) -> None:
+        self.engine.dispose()
+
     def migrate(self, folder: Path = MIGRATIONS) -> None:
-        """Bring the tables up to date, all in one transaction, after a backup."""
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        with closing(sqlite3.connect(self.path, autocommit=True)) as connection:
-            connection.execute("PRAGMA journal_mode = WAL")
-            is_new = connection.execute("SELECT count(*) FROM sqlite_schema").fetchone() == (0,)
-        if not is_new:
-            run_numbered_sql(self.path)
+        """Bring the tables up to date, all in one transaction, after a backup if it is SQLite."""
+        has_older_tables = bool(self.path) and prepare_sqlite(self.path)
         config = Config()
         config.set_main_option("script_location", str(folder).replace("%", "%%"))
         known = [each.revision for each in ScriptDirectory.from_config(config).walk_revisions()]
-        engine = self.engine.execution_options(begin="BEGIN IMMEDIATE")
-        with engine.begin() as connection:
-            now = MigrationContext.configure(connection).get_current_revision()
-            # One it doesn't know is from a newer version of the app, which this one went back from.
-            if now and now not in known[1:]:
-                return
-            if now:
-                copy_database(self.path, backup_path(self.path, now))
-            config.attributes["connection"] = connection
-            if not now and not is_new:
-                command.stamp(config, FIRST)
-            command.upgrade(config, "head")
+        try:
+            with self.engine.execution_options(begin="BEGIN IMMEDIATE").begin() as connection:
+                if not self.path:
+                    # One start at a time. SQLite's BEGIN IMMEDIATE does the same.
+                    connection.execute(select(func.pg_advisory_xact_lock(LOCK)))
+                now = MigrationContext.configure(connection).get_current_revision()
+                # One it doesn't know is from a newer version of the app, so this one went back.
+                if now and now not in known[1:]:
+                    return
+                if now and self.path:
+                    copy_database(self.path, backup_path(self.path, now))
+                config.attributes["connection"] = connection
+                if has_older_tables and not now:
+                    command.stamp(config, FIRST)
+                command.upgrade(config, "head")
+        except (DBAPIError, OSError) as error:
+            if self.path:
+                raise
+            reason = error.orig if isinstance(error, DBAPIError) else error
+            raise SystemExit(f"The database in DATABASE_URL can't be used: {reason}") from None
+
+
+def database_for(settings: Settings) -> Database:
+    return Database(settings.database_url or settings.data_dir / "app.db")
+
+
+def sqlite_engine(path: Path) -> Engine:
+    engine = create_engine(
+        URL.create("sqlite", database=str(path)),
+        # SQLAlchemy says when a transaction starts, below, instead of Python guessing.
+        connect_args={"timeout": 10, "isolation_level": None},
+        poolclass=NullPool,
+        # An error would otherwise repeat keys and tool arguments in the log.
+        hide_parameters=True,
+    )
+
+    def begin(connection: Connection) -> None:
+        connection.exec_driver_sql(connection.get_execution_options().get("begin", "BEGIN"))
+
+    event.listen(engine, "begin", begin)
+    return engine
+
+
+def prepare_sqlite(path: Path) -> bool:
+    """Whether it had tables already. Any from before Alembic now match its first version."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with closing(sqlite3.connect(path, autocommit=True)) as connection:
+        connection.execute("PRAGMA journal_mode = WAL")
+        if connection.execute("SELECT count(*) FROM sqlite_schema").fetchone() == (0,):
+            return False
+    run_numbered_sql(path)
+    return True

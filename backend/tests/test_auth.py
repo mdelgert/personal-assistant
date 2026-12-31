@@ -18,7 +18,7 @@ from personal_assistant.auth import (
     verify_password,
 )
 from personal_assistant.auth import TooManyAttempts as Blocked
-from personal_assistant.database import Database
+from personal_assistant.database import database_for
 from personal_assistant.security import PUBLIC_API
 from personal_assistant.settings import Settings
 
@@ -64,7 +64,7 @@ def test_new_password_ends_old_sessions(owner: TestClient, settings: Settings) -
 
 def test_session_expires_and_guessing_is_slowed(settings: Settings) -> None:
     now = 1000.0
-    database = Database(settings.data_dir / "app.db")
+    database = database_for(settings)
     database.migrate()
     auth = Auth(database, settings.password_hash, clock=lambda: now)
     token = auth.sign_in(PASSWORD)

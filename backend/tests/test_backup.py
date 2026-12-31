@@ -12,7 +12,7 @@ from personal_assistant.api import create_app
 from personal_assistant.backup import STAMP, Backups, expired, main
 from personal_assistant.settings import Settings
 
-from .conftest import BASE_URL, PASSWORD
+from .conftest import BASE_URL, PASSWORD, only_sqlite
 from .test_replies import app_with, body, client_for, echo, saved, user
 
 
@@ -31,6 +31,7 @@ def data(tmp_path: Path) -> Path:
     return tmp_path
 
 
+@only_sqlite
 def test_restore_into_an_empty_instance(
     settings: Settings, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -124,6 +125,7 @@ def test_keeps_seven_days_and_four_weeks() -> None:
     ]
 
 
+@only_sqlite
 def test_app_backs_up_daily(settings: Settings) -> None:
     app = create_app(settings)
     backups = Backups(settings.data_dir)

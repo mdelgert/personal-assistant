@@ -1,6 +1,6 @@
 SHELL := /bin/bash
 .SHELLFLAGS := -euo pipefail -c
-.PHONY: help check check-documents test-backend test-frontend test-e2e evals audit licenses image smoke test-deploy test-installer test-offline dev api-types stack fmt lock
+.PHONY: help check check-documents test-backend test-postgres test-frontend test-e2e evals audit licenses image smoke test-deploy test-installer test-offline dev api-types stack fmt lock
 
 USER_ARGS := --user $(shell id -u):$(shell id -g) -e HOME=/tmp
 MOUNT_RO := -v $(CURDIR):/work:ro --tmpfs /tmp:exec,mode=1777
@@ -21,6 +21,9 @@ check-documents: ## The parts of `make check` that look at documents
 
 test-backend: ## Backend tests, for example T=tests/test_health.py
 	$(TEST_RUN) bash -c 'cd backend && pytest $(T)'
+
+test-postgres: ## The backend tests with PostgreSQL instead of SQLite, for example T=tests/test_chats.py
+	scripts/test-postgres.sh $(T)
 
 test-frontend: ## Front-end tests, for example T=src/App
 	$(TEST_RUN) bash -c 'cd frontend && vitest run --configLoader native $(T)'

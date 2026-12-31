@@ -22,13 +22,14 @@ from personal_assistant.database import (
     Database,
     backup_path,
     copy_database,
+    database_for,
     run_numbered_sql,
 )
 from personal_assistant.preferences import Preferences
 from personal_assistant.settings import Settings
 from personal_assistant.tables import metadata, preferences
 
-from .conftest import BASE_URL, PASSWORD
+from .conftest import BASE_URL, PASSWORD, only_sqlite
 
 # As it was when migration 9 was written. A later default doesn't change what was saved.
 DEFAULT = (
@@ -79,30 +80,31 @@ def shape(path: Path) -> dict[str, object]:
 
 
 def test_a_new_database_gets_what_an_older_one_has(tmp_path: Path) -> None:
-    older, new = Database(tmp_path / "older.db"), Database(tmp_path / "new.db")
-    run_numbered_sql(older.path)
-    before = shape(older.path)
-    for database in (older, new):
+    older, new = tmp_path / "older.db", tmp_path / "new.db"
+    run_numbered_sql(older)
+    before = shape(older)
+    for database in (Database(older), Database(new)):
         database.migrate()
         with database.connect() as connection:
             assert compare_metadata(MigrationContext.configure(connection), metadata) == []
-    assert shape(older.path) == shape(new.path)
-    assert before.items() <= shape(older.path).items()
+    assert shape(older) == shape(new)
+    assert before.items() <= shape(older).items()
     for table in before:
         rows = f"SELECT * FROM {table}"  # noqa: S608
-        assert query(older.path, rows) == query(new.path, rows)
+        assert query(older, rows) == query(new, rows)
     # Only marked, so there was nothing to back up.
     assert not (tmp_path / "backups").exists()
 
 
 def test_the_version_before_alembic_can_still_use_a_new_database(tmp_path: Path) -> None:
-    database = Database(tmp_path / "app.db")
+    path = tmp_path / "app.db"
+    database = Database(path)
     database.migrate()
     Preferences(database).set("voice", "kept")
     # All that version did at its start. It would fail if it tried to make the tables again.
-    run_numbered_sql(database.path)
-    assert query(database.path, "PRAGMA user_version") == [(10,)]
-    assert query(database.path, "SELECT * FROM preferences") == [("voice", "kept")]
+    run_numbered_sql(path)
+    assert query(path, "PRAGMA user_version") == [(10,)]
+    assert query(path, "SELECT * FROM preferences") == [("voice", "kept")]
 
 
 def with_next_migration(folder: Path, change: str) -> Path:
@@ -115,40 +117,44 @@ def with_next_migration(folder: Path, change: str) -> Path:
 
 
 def test_a_later_migration_runs_once_after_a_backup(tmp_path: Path) -> None:
-    database = Database(tmp_path / "app.db")
+    path = tmp_path / "app.db"
+    database = Database(path)
     database.migrate()
     Preferences(database).set("n", "1")
     change = "op.execute(\"UPDATE preferences SET value = value || '!'\")"
     folder = with_next_migration(tmp_path / "next", change)
     for _ in range(2):
         database.migrate(folder)
-    assert query(database.path, "SELECT value FROM preferences") == [("1!",)]
-    assert query(backup_path(database.path, FIRST), "SELECT value FROM preferences") == [("1",)]
+    assert query(path, "SELECT value FROM preferences") == [("1!",)]
+    assert query(backup_path(path, FIRST), "SELECT value FROM preferences") == [("1",)]
 
 
 def test_going_back_leaves_a_newer_database_alone(tmp_path: Path) -> None:
-    database = Database(tmp_path / "app.db")
+    path = tmp_path / "app.db"
+    database = Database(path)
     change = 'op.execute("CREATE TABLE later (x)")'
     database.migrate(with_next_migration(tmp_path / "next", change))
-    before = shape(database.path)
+    before = shape(path)
     database.migrate()
     Preferences(database).set("voice", "works")
-    assert shape(database.path) == before
+    assert shape(path) == before
 
 
 def test_a_later_migration_that_fails_changes_nothing(tmp_path: Path) -> None:
-    database = Database(tmp_path / "app.db")
+    path = tmp_path / "app.db"
+    database = Database(path)
     database.migrate()
-    before = shape(database.path)
+    before = shape(path)
     change = 'op.execute("CREATE TABLE a (x)"); op.execute("DROP TABLE missing")'
     with pytest.raises(OperationalError):
         database.migrate(with_next_migration(tmp_path / "next", change))
-    assert shape(database.path) == before
-    assert query(database.path, "SELECT version_num FROM alembic_version") == [(FIRST,)]
+    assert shape(path) == before
+    assert query(path, "SELECT version_num FROM alembic_version") == [(FIRST,)]
 
 
 def test_an_error_does_not_repeat_what_was_saved(tmp_path: Path) -> None:
-    database = Database(tmp_path / "app.db")
+    path = tmp_path / "app.db"
+    database = Database(path)
     database.migrate()
     with pytest.raises(IntegrityError) as error, database.connect() as connection:
         for _ in range(2):
@@ -167,11 +173,12 @@ def test_an_error_does_not_repeat_what_was_saved(tmp_path: Path) -> None:
 def test_saved_instructions_are_kept_below_the_default(
     tmp_path: Path, before: str, after: str
 ) -> None:
-    folder, database = tmp_path / "sql", Database(tmp_path / "app.db")
+    folder, path = tmp_path / "sql", tmp_path / "app.db"
+    database = Database(path)
     for file in sorted(MIGRATIONS.glob("*.sql")):
         if file.name < "0009":
             write(folder, file.name, file.read_text())
-    run_numbered_sql(database.path, folder)
+    run_numbered_sql(path, folder)
     saved = Preferences(database)
     saved.set("instructions", before)
     saved.set("voice", "unchanged")
@@ -224,6 +231,7 @@ def test_copy_includes_writes_still_in_the_wal(tmp_path: Path) -> None:
     assert [path.name for path in target.parent.iterdir()] == ["a.db"]
 
 
+@only_sqlite
 def test_chats_from_an_older_library_still_open(settings: Settings, owner: TestClient) -> None:
     with closing(sqlite3.connect(settings.data_dir / "conversations.db")) as connection:
         connection.executescript(OLD_CHATS.read_text())
@@ -234,7 +242,7 @@ def test_chats_from_an_older_library_still_open(settings: Settings, owner: TestC
     assert [message["role"] for message in messages] == ["user", "assistant"] * 2
     # The long message is kept apart from the others, so check that it comes back.
     assert len(messages[2]["parts"][0]["text"]) > 65536
-    assert asyncio.run(check_chats(open_store(settings.data_dir))) == 1
+    assert asyncio.run(check_chats(open_store(database_for(settings)))) == 1
 
 
 async def save_chat(settings: Settings, scope: str) -> None:
@@ -243,7 +251,7 @@ async def save_chat(settings: Settings, scope: str) -> None:
         ModelResponse(parts=[TextPart("Hi there")]),
     ]
     conversation = Conversation(messages=history, conversation_id=f"chat-{scope}")
-    await open_store(settings.data_dir).save(conversation, scope=scope)
+    await open_store(database_for(settings)).save(conversation, scope=scope)
 
 
 @pytest.mark.anyio

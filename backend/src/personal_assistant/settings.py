@@ -2,13 +2,15 @@
 
 import os
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
 @dataclass(frozen=True)
 class Settings:
     data_dir: Path
+    database_url: str = field(default="", repr=False)
+    """A PostgreSQL database for chats and settings. Without it they are in SQLite, in data_dir."""
     environment: str = "development"
     password_hash: str = ""
     """Without one there is no sign-in, and the app serves this computer only."""
@@ -36,6 +38,7 @@ class Settings:
         names = (name.strip().lower() for name in env.get("PA_ALLOWED_HOSTS", "").split(","))
         return cls(
             data_dir=Path(env.get("PA_DATA_DIR") or "/data"),
+            database_url=env.get("DATABASE_URL", "").strip(),
             environment=env.get("PA_ENVIRONMENT") or "development",
             password_hash=env.get("PA_PASSWORD_HASH", ""),
             host=env.get("UVICORN_HOST") or cls.host,

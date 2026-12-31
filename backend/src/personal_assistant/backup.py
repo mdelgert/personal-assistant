@@ -1,4 +1,4 @@
-"""Backups of both databases.
+"""Backups of both SQLite databases. One in DATABASE_URL is backed up where it is, not here.
 
 python -m personal_assistant.backup create          prints the new backup's name
 python -m personal_assistant.backup list
@@ -127,7 +127,15 @@ class Backups:
 
 
 def main(arguments: list[str]) -> int:
-    backups = Backups(Settings.from_env().data_dir)
+    settings = Settings.from_env()
+    if settings.database_url:
+        print(
+            "The app's data is in the database in DATABASE_URL. Back it up there, for example with "
+            "pg_dump: see docs/EXTERNAL_DATABASE.md",
+            file=sys.stderr,
+        )
+        return 1
+    backups = Backups(settings.data_dir)
     match arguments:
         case ["create"]:
             print(backups.create())

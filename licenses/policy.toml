@@ -36,6 +36,7 @@ allowed = [
 "kokoro-onnx" = "MIT"
 "nodeenv" = "BSD-3-Clause"
 "num2words" = "LGPL-2.1-or-later"
+"pg8000" = "BSD-3-Clause" # plain Python, with nothing else inside
 "soundfile" = "BSD-3-Clause AND LGPL-2.1-or-later" # inside is libsndfile 1.2.2, with LAME and mpg123
 
 # Shipped packages that leave their license text out of the download.
