@@ -93,6 +93,8 @@ throwaway containers. It needs Ollama and takes about four minutes. It isn't par
 - after a restart: the same chats, ratings, settings, tool permissions and waiting question, which can then be allowed;
 - a `pg_dump` restored into a new PostgreSQL has the same rows in every table, and the app works with it while the
   first one is off;
+- the data moved to SQLite, on to PostgreSQL and back, with the same chats and settings after each step and a new
+  message in between;
 - all the browser tests. These need answers that are always the same, so there the model is made up.
 
 `compose.external-test.yaml` has the containers. It never touches staging or production.

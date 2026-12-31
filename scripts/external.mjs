@@ -1,5 +1,5 @@
 // The browser's part of scripts/test-external.sh.
-//   node external.mjs first|restarted|restored
+//   node external.mjs first|restarted|restored|moved
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { chromium } from "@playwright/test";
@@ -111,7 +111,7 @@ if (phase === "first") {
   await button(title).first().click();
   await replies.first().filter({ hasText: /milk/i }).waitFor();
   ok("an old chat opens in the page");
-  await ask("What did I ask you to read? Answer in one sentence.", /shopping/i);
+  await ask("What is the capital of Italy? Answer in one word.", /rome/i);
   if (phase === "restarted") {
     const [waiting] = expected.chats.filter(({ id }) => expected.approvals[id].length > 0);
     await button(waiting.title).first().click();
@@ -121,6 +121,6 @@ if (phase === "first") {
     ok("the question from before is still there, and Allow once ran the tool");
   }
 }
-if (phase !== "restored") writeFileSync("/state/expected.json", JSON.stringify(await everything()));
+writeFileSync("/state/expected.json", JSON.stringify(await everything()));
 await context.storageState({ path: "/state/browser.json" });
 await browser.close();
