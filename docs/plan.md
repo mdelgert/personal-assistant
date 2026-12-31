@@ -195,9 +195,10 @@ speaker    <- page <- web socket <- text to speech <- the reply, sentence by sen
 
 - **Two SQLite files:** the Harness owns `conversations.db`; the app owns `app.db` for settings,
   permissions and sign-in.
-- **App changes** use numbered SQL migrations, run once at startup in a transaction. The
-  app copies `app.db` first, and a failed copy or migration changes nothing. Where possible
-  the previous version can still read the data.
+- **App tables** are described once, in `tables.py`, for SQLAlchemy. Alembic changes them with numbered
+  migrations in `migrations/versions/`, run once at startup in a transaction. The app copies `app.db`
+  first, and a failed copy or migration changes nothing. The previous version must still be able to use
+  the data. The numbered SQL files are from before Alembic, and only bring an older database up to 0010.
 - **Harness changes:** no upgrade mechanism was found, so test each upgrade against a saved older
   database.
 - **Backups:** `python -m personal_assistant.backup` copies both databases while writes wait. The app
