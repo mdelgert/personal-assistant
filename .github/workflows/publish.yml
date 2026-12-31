@@ -17,26 +17,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Not published. This keeps it in GitHub Actions' cache, where every pull request can read it.
   test-container:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    permissions:
-      contents: read
-      packages: write
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Sign in to GHCR
-        env:
-          TOKEN: ${{ github.token }}
-        run: docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
-      - name: Publish the test container if it changed
-        run: |
-          image=$(scripts/test-image.sh)
-          docker push "$image"
-          docker tag "$image" "${image%:*}:cache"
-          docker push "${image%:*}:cache"
+      - uses: ./.github/actions/test-container
 
   app:
     runs-on: ubuntu-24.04

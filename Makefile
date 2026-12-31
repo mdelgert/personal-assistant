@@ -7,7 +7,7 @@ MOUNT_RO := -v $(CURDIR):/work:ro --tmpfs /tmp:exec,mode=1777
 IMAGE ?= personal-assistant:local
 # publish.yml says main.
 BUILT_FROM ?= dev
-# Offline, read-only source. Pulls or builds the test image only when it changed.
+# Offline, read-only source. Builds the test image only when it changed.
 TEST_RUN = docker run --rm --init --network none $(USER_ARGS) $(MOUNT_RO) $$(scripts/test-image.sh)
 
 help: ## List the targets
