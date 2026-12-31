@@ -57,6 +57,11 @@ In this order, each step passes on less than it got:
 Settings, Voice, has all of these except how sure Silero must be. A distant voice is speech too, so only its loudness
 tells it from yours: a headset, or a microphone close by, helps more than any setting. Nothing here knows whose voice it is.
 
+**Test your microphone**, in the same section, tries the choices on the screen before you save them. It shows the level,
+the line it must pass, and every sound that counted as speech, also one without words. **Record a clip** records the
+same moment raw and as the browser cleans it up. The clip stays in the page. What counts as speech goes to the model on
+the server, as in a voice chat, and isn't kept.
+
 Measured on 2026-12-30 with 100 LibriSpeech clips and 240 ESC-50 noises, mixed on a computer and not with a real room:
 
 | Change from Pipecat's own values | Effect |

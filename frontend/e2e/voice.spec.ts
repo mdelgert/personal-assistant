@@ -32,18 +32,23 @@ const COUNTED = "This is sentence number ten.";
 function fakeMicrophone() {
   window.asked = 0;
   window.silenced = 0;
+  const rooms: MediaStreamAudioDestinationNode[] = [];
   navigator.mediaDevices.getUserMedia = async (wanted) => {
     window.asked += 1;
     window.wanted = wanted?.audio;
     const context = new AudioContext();
     const room = context.createMediaStreamDestination();
     window.microphone = room.stream.getAudioTracks()[0];
+    rooms.push(room);
     window.say = async (recording) => {
       const bytes = Uint8Array.from(atob(recording), (letter) => letter.charCodeAt(0));
-      const source = context.createBufferSource();
-      source.buffer = await context.decodeAudioData(bytes.buffer);
-      source.connect(room);
-      source.start();
+      // Everyone who listens hears it.
+      for (const room of rooms) {
+        const source = room.context.createBufferSource();
+        source.buffer = await room.context.decodeAudioData(bytes.slice().buffer);
+        source.connect(room);
+        source.start();
+      }
     };
     return room.stream;
   };
@@ -522,6 +527,64 @@ test("how the microphone listens can be changed during a voice chat", async ({ p
   await start(page);
   expect(await wanted()).toEqual(changed);
   expect((await socket).url()).toContain("sensitivity=60");
+});
+
+test("the microphone test shows what counts as speech, with choices that aren't saved", async ({
+  page,
+}) => {
+  await page.addInitScript(fakeMicrophone);
+  await open(page);
+  await start(page);
+  await button(page, "Settings").click();
+  await page.getByRole("tab", { name: "Voice" }).click();
+  const test = page.getByRole("region", { name: "Test your microphone" });
+  const heard = test.getByRole("list", { name: "What was heard" }).getByRole("listitem");
+  const detected = test.getByRole("status", { name: "Detected" });
+  const asked = () => page.evaluate(() => window.asked);
+  await button(page, "Start test").click();
+  await expect(test.getByText("Read this aloud.")).toBeVisible();
+  await expect(panel(page), "the voice chat is over").toHaveCount(0);
+  await expect(detected).toHaveText("No speech");
+  await say(page, "question");
+  await expect(detected).toHaveText("Speech");
+  await expect(heard).toHaveText(["Count"]);
+  await expect(detected).toHaveText("No speech");
+
+  // Not saved, but it counts here at once.
+  await page.getByLabel("Sensitivity").fill("0");
+  const level = test.getByRole("meter", { name: "Input level" });
+  await say(page, "question");
+  await expect.poll(async () => Number(await level.getAttribute("value"))).toBeGreaterThan(50);
+  await expect.poll(async () => Number(await level.getAttribute("value"))).toBeLessThan(10);
+  await expect(heard).toHaveCount(1);
+  const before = await asked();
+  await page.getByRole("switch", { name: "Noise suppression" }).click();
+  await expect.poll(asked).toBe(before + 1);
+  expect(await page.evaluate(() => window.wanted)).toMatchObject({ noiseSuppression: false });
+
+  await button(page, "Record a clip").click();
+  await expect.poll(asked).toBe(before + 2);
+  expect(await page.evaluate(() => window.wanted)).toEqual({
+    echoCancellation: false,
+    noiseSuppression: false,
+    autoGainControl: false,
+  });
+  await page.waitForTimeout(1000);
+  await button(page, "Stop recording").click();
+  expect(await page.evaluate(() => window.microphone?.readyState)).toBe("ended");
+  for (const name of ["Play raw", "Play filtered"]) {
+    await button(page, name).click();
+    await expect(button(page, name)).toBeDisabled();
+    await expect(button(page, name)).toBeEnabled();
+  }
+  await expect(page.getByRole("alert")).toHaveCount(0);
+
+  // Another section hides the test, so it stops listening.
+  await page.getByRole("tab", { name: "Models" }).click();
+  await page.getByRole("tab", { name: "Voice" }).click();
+  await expect(button(page, "Start test")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(questions(page)).toHaveCount(0);
 });
 
 test("a reply is read aloud in the chosen voice, until its end or Stop", async ({ page }) => {

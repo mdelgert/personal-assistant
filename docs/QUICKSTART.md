@@ -47,6 +47,7 @@ The gear in the message box opens Settings too. It has these sections:
   start a voice chat. **Preview** speaks with what is on the screen; nothing else changes until **Save**.
   **Restore defaults** resets this section only.
   If it hears [other people or noise](VOICE.md#background-noise), lower **Sensitivity**.
+  **Test your microphone** shows what it picks up.
 - **MCP connectors**: [MCP servers](MCP.md), and what each tool may do.
 - **About**: the version, the API's documentation and the licenses.
 

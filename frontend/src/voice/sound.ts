@@ -33,7 +33,9 @@ export class Sound {
   private seen = this.hearing.createMediaStreamDestination();
   private playing = new Set<AudioBufferSourceNode>();
   private playedUntil = 0;
-  private closed = false;
+  closed = false;
+  /** Gets a copy of the sound that is sent, in pieces of 16 kHz. */
+  copy: ((sound: Int16Array) => void) | undefined;
   private send: (sound: ArrayBuffer) => void = () => {};
 
   /** Asks for the microphone. `lost` is called if it is unplugged or no longer allowed. */
@@ -44,7 +46,10 @@ export class Sound {
     await this.hearing.audioWorklet.addModule(new URL("./microphone.js", import.meta.url));
     if (this.closed) return;
     this.listener = new AudioWorkletNode(this.hearing, "microphone");
-    this.listener.port.onmessage = ({ data }) => this.send(data);
+    this.listener.port.onmessage = ({ data }) => {
+      this.copy?.(new Int16Array(data.slice(0)));
+      this.send(data);
+    };
     // It plays nothing, but only runs while connected.
     this.listener.connect(this.hearing.destination);
     this.listen();
@@ -127,6 +132,12 @@ export class Sound {
 
   enableMic(on: boolean) {
     for (const track of this.microphone?.getTracks() ?? []) track.enabled = on;
+  }
+
+  /** Whether the browser really left the sound alone, as far as it says. */
+  get isRaw() {
+    const now = this.microphone?.getAudioTracks()[0]?.getSettings();
+    return !now?.noiseSuppression && !now?.echoCancellation && !now?.autoGainControl;
   }
 
   get isMicEnabled() {
