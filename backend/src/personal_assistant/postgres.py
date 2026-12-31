@@ -8,7 +8,7 @@ from typing import Any, cast
 from anyio import CancelScope
 from anyio.to_thread import run_sync
 from pg8000 import dbapi  # pyright: ignore[reportMissingTypeStubs]
-from sqlalchemy import Engine, create_engine, make_url
+from sqlalchemy import Engine, PoolProxiedConnection, create_engine, make_url
 from sqlalchemy.exc import ArgumentError
 
 ANSWERS_IN = 20
@@ -65,11 +65,23 @@ def postgres_engine(address: str) -> Engine:
     )
 
 
+def link_of(borrowed: PoolProxiedConnection) -> Link:
+    link = borrowed.driver_connection
+    assert isinstance(link, Link)  # noqa: S101
+    return link
+
+
 class ChatConnection:
     """What the Harness needs of a connection, in worker threads like the app's other queries."""
 
-    def __init__(self, link: Link) -> None:
+    def __init__(self, link: Link, *, in_transaction: bool = False) -> None:
         self.link = link
+        # Inside one that someone else started, a failed step may only undo itself.
+        self.begin, self.undo, self.commit = (
+            ("SAVEPOINT chat", "ROLLBACK TO SAVEPOINT chat", "RELEASE SAVEPOINT chat")
+            if in_transaction
+            else ("BEGIN", "ROLLBACK", "COMMIT")
+        )
 
     async def fetch(self, query: str, *args: object) -> Sequence[Sequence[object]]:
         run = cast(Any, self.link).execute_unnamed
@@ -89,14 +101,14 @@ class ChatConnection:
 
     @asynccontextmanager
     async def transaction(self) -> AsyncGenerator[None]:
-        await self.execute("BEGIN")
+        await self.execute(self.begin)
         try:
             yield
         except BaseException:
             with CancelScope(shield=True):
-                await self.execute("ROLLBACK")
+                await self.execute(self.undo)
             raise
-        await self.execute("COMMIT")
+        await self.execute(self.commit)
 
 
 class ChatConnections:
@@ -109,9 +121,7 @@ class ChatConnections:
     async def acquire(self) -> AsyncGenerator[ChatConnection]:
         borrowed = await run_sync(self.engine.raw_connection)
         try:
-            link = borrowed.driver_connection
-            assert isinstance(link, Link)  # noqa: S101
-            yield ChatConnection(link)
+            yield ChatConnection(link_of(borrowed))
         finally:
             with CancelScope(shield=True):
                 await run_sync(borrowed.close)

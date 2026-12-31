@@ -113,9 +113,8 @@ class Database:
     def migrate(self, folder: Path = MIGRATIONS) -> None:
         """Bring the tables up to date, all in one transaction, after a backup if it is SQLite."""
         has_older_tables = bool(self.path) and prepare_sqlite(self.path)
-        config = Config()
-        config.set_main_option("script_location", str(folder).replace("%", "%%"))
-        known = [each.revision for each in ScriptDirectory.from_config(config).walk_revisions()]
+        config = alembic(folder)
+        known = versions(config)
         try:
             with self.engine.execution_options(begin="BEGIN IMMEDIATE").begin() as connection:
                 if not self.path:
@@ -136,6 +135,35 @@ class Database:
                 raise
             reason = error.orig if isinstance(error, DBAPIError) else error
             raise SystemExit(f"The database in DATABASE_URL can't be used: {reason}") from None
+
+
+def alembic(folder: Path = MIGRATIONS) -> Config:
+    config = Config()
+    config.set_main_option("script_location", str(folder).replace("%", "%%"))
+    return config
+
+
+def versions(config: Config) -> list[str]:
+    """Newest first."""
+    return [each.revision for each in ScriptDirectory.from_config(config).walk_revisions()]
+
+
+def upgrade(connection: Connection) -> None:
+    """In a transaction that is already open."""
+    config = alembic()
+    config.attributes["connection"] = connection
+    command.upgrade(config, "head")
+
+
+def version_problem(connection: Connection, *, must_be_newest: bool) -> str:
+    """Why this version of the app shouldn't copy to or from it, or nothing."""
+    known = versions(alembic())
+    now = MigrationContext.configure(connection).get_current_revision()
+    if now and now not in known:
+        return "was used by a newer version of the app"
+    if must_be_newest and now != known[0]:
+        return "isn't up to date. Start this version of the app with it first"
+    return ""
 
 
 def database_for(settings: Settings) -> Database:
