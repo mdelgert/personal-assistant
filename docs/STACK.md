@@ -84,7 +84,7 @@ engines, with measurements.
 | Part | Used for | Version | License |
 |---|---|---|---|
 | [Docker](https://docs.docker.com/engine/) | Runs the app, and the tests | yours | Apache-2.0 |
-| [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) | Holds the [published images](setup.md#the-two-published-images) | a service | GitHub's terms |
+| [GitHub Container Registry](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry) | Holds the [published image](setup.md#the-two-images) | a service | GitHub's terms |
 | [GitHub Actions](https://docs.github.com/en/actions) | Runs every check before a merge | a service | GitHub's terms |
 | [CodeQL](https://codeql.github.com/docs/) | Looks for security faults in the code | a service | [Its own terms](https://github.com/github/codeql-cli-binaries/blob/main/LICENSE.md) |
 | [Dependabot](https://docs.github.com/en/code-security/dependabot) | Proposes updates once a month | a service | GitHub's terms |

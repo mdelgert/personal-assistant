@@ -90,7 +90,7 @@ def version_problems(root: Path) -> list[str]:
     expected = [
         ("frontend/package.json", json.dumps(package), f"pnpm@{tools['pnpm']}"),
         ("frontend/package.json", json.dumps(package), f'"node": "{tools["node"]}"'),
-        ("docker/test.Dockerfile", test_image, f"playwright:v{playwright}-"),
+        ("docker/test.Dockerfile", test_image, f"playwright@{playwright} "),
         (
             "docker/test.Dockerfile",
             test_image,
@@ -124,7 +124,7 @@ def find_problems(root: Path) -> list[str]:
         (javascript_problems, [root / "frontend/package.json"]),
         (dockerfile_problems, [root / "Dockerfile", *root.glob("docker/*Dockerfile")]),
         (compose_problems, list(root.glob("compose*.y*ml"))),
-        (workflow_problems, list((root / ".github").glob("*/*.y*ml"))),
+        (workflow_problems, list((root / ".github").rglob("*.y*ml"))),
     ]
     problems = [
         f"{path.relative_to(root)}: {problem}"
