@@ -10,7 +10,7 @@ work is in [MCP tools](MCP.md). Facts, stars and dates were checked on 2026-12-3
 - **A new session for every call.** The app connects, makes one call and disconnects
   ([`connectors.py`](../backend/src/personal_assistant/connectors.py), `call_tool`). A server that keeps
   something open between calls, such as a browser page, loses it.
-- **Few tools and short answers**, for small local models.
+- **Few tools and short answers**, for small local models: see [which model for which graphics card](LOCAL_MODELS.md).
 
 ## Demo kit
 
@@ -74,7 +74,8 @@ way, and can use the network the same way.
 
   Listening beyond `127.0.0.1` without a firewall would open Ollama to your whole network.
 - **The model** is `qwen3.5:4b`, which this app has loaded anyway. For another one that you have pulled, start the
-  kit with `AGENT_MODEL=gemma4:12b` in front.
+  kit with `AGENT_MODEL=qwen3.5:9b` in front. [Local models](LOCAL_MODELS.md) says which one suits your graphics card,
+  and how much context the agents need.
 - **100 seconds** a task, one task at a time, and the last 16,000 bytes of the answer. The app itself gives up after
   120 seconds. When a task ends, everything it started is stopped.
 - An agent remembers nothing from one task to the next. Its files stay until the container restarts. It has Node and
