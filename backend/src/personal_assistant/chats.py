@@ -36,7 +36,7 @@ from sqlalchemy import delete, select
 
 from personal_assistant.approvals import Approvals
 from personal_assistant.database import Database, database_for, put
-from personal_assistant.postgres import ChatConnections
+from personal_assistant.postgres import ChatConnection, ChatConnections
 from personal_assistant.settings import Settings
 from personal_assistant.tables import feedback
 from personal_assistant.texts import as_file
@@ -58,8 +58,8 @@ class ChatSummary(BaseModel):
     model: str | None = None
 
 
-def open_store(database: Database) -> ConversationStore:
-    """The chats, beside the app's own tables."""
+def open_store(database: Database, inside: ChatConnection | None = None) -> ConversationStore:
+    """The chats, beside the app's own tables. With `inside`, in a PostgreSQL transaction."""
     # The library can keep large pictures apart, but then they stay when their chat is deleted.
     together = sys.maxsize
     if database.path:
@@ -67,7 +67,10 @@ def open_store(database: Database) -> ConversationStore:
             database=database.path.with_name("conversations.db"), media_threshold_bytes=together
         )
     return PostgresConversationStore(
-        ChatConnections(database.engine), table="chats", media_threshold_bytes=together
+        None if inside else ChatConnections(database.engine),
+        connection=inside,
+        table="chats",
+        media_threshold_bytes=together,
     )
 
 
