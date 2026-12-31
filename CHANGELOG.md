@@ -37,6 +37,9 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
 - **Read aloud** uses the app's own voice, the one chosen in Settings. It no longer needs a voice in the browser.
 - **Voice controls:** Stop speaking and Esc, a keyboard shortcut, one switch to start chats with
   voice, and a lost connection comes back by itself.
+- **Ollama** is now a service like the others in Settings, Models: choose which of its models to show, or remove it.
+  Every service has a switch. Your Ollama models, chats and default stay as they were. A model you pull from now on
+  has to be chosen there.
 - **Model services:** add OpenAI, Anthropic, OpenRouter, another Ollama or a similar service in
   Settings, with its key encrypted. The `PA_CLOUD_` settings are gone.
 - **Model services** can have a plain `http://` address, for example an Ollama on your network. The page

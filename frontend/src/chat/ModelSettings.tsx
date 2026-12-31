@@ -22,12 +22,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { api, read } from "../api";
 import type { ModelInfo, NewProvider, ProviderInfo } from "../api-types";
 import { MODELS_CHANGED } from "./useModels";
 
 const ADDRESS_HINTS: Partial<Record<NewProvider["kind"], string>> = {
-  ollama: "http://<host>:11434/v1, or https://…",
+  ollama: "Empty for this computer, or http://<host>:11434/v1",
   compatible: "https://… or http://…, ending in /v1",
 };
 
@@ -40,11 +41,20 @@ function isPlain(address: string) {
 
 type Change = (request: Promise<unknown>) => Promise<boolean>;
 
+const defaultOf = (models: ModelInfo[]) => models.find((model) => model.default);
+/** What to say if a change to a service took the default model away. */
+function movedFrom(before?: ModelInfo, after?: ModelInfo) {
+  if (!before || before.name === after?.name) return "";
+  if (!after) return `${before.name} is no longer offered, and there is no other model to use.`;
+  const where = after.cloud ? ", which is not on this computer" : "";
+  return `${before.name} is no longer offered. New chats now use ${after.name}${where}.`;
+}
+
 const KINDS = {
   openai: "OpenAI",
   anthropic: "Anthropic",
   openrouter: "OpenRouter",
-  ollama: "Ollama on another computer",
+  ollama: "Ollama",
   compatible: "Works like OpenAI",
 };
 const path = (name: string, action = "") => `providers/${encodeURIComponent(name)}${action}`;
@@ -53,6 +63,7 @@ export function ModelSettings() {
   const [models, setModels] = useState<ModelInfo[]>([]);
   const [providers, setProviders] = useState<ProviderInfo[]>([]);
   const [error, setError] = useState("");
+  const [moved, setMoved] = useState("");
   const [busy, setBusy] = useState(false);
   const reload = useCallback(async () => {
     // Without Ollama there may be no models, but services can still be added.
@@ -62,16 +73,18 @@ export function ModelSettings() {
     ]);
     setModels(found);
     setProviders(services);
+    return found;
   }, []);
   useEffect(() => {
     reload().catch((reason: Error) => setError(reason.message));
   }, [reload]);
   const change: Change = async (request) => {
     setError("");
+    setMoved("");
     setBusy(true);
     try {
       await request;
-      await reload();
+      setMoved(movedFrom(defaultOf(models), defaultOf(await reload())));
       window.dispatchEvent(new Event(MODELS_CHANGED));
       return true;
     } catch (reason) {
@@ -82,13 +95,18 @@ export function ModelSettings() {
     }
   };
 
+  const choose = async (model: string) => {
+    // The owner knows about this one.
+    if (await change(api("default-model", { model }, "PUT"))) setMoved("");
+  };
+
   return (
     <section aria-label="Models" className="flex flex-col gap-3">
       <div className="flex items-center gap-2 text-[13px]">
         <span className="flex-1">Model for new chats</span>
         <Select
-          value={models.find((model) => model.default)?.name ?? null}
-          onValueChange={(model) => model && change(api("default-model", { model }, "PUT"))}
+          value={defaultOf(models)?.name ?? null}
+          onValueChange={(model) => model && choose(model)}
         >
           <SelectTrigger aria-label="Model for new chats" className="max-w-64">
             <SelectValue placeholder="Choose a model" />
@@ -102,6 +120,11 @@ export function ModelSettings() {
           </SelectContent>
         </Select>
       </div>
+      {moved && (
+        <p role="status" className="text-[13px] text-amber-500">
+          {moved}
+        </p>
+      )}
       {error && (
         <p role="alert" className="text-destructive text-[13px]">
           {error}
@@ -124,7 +147,7 @@ function Service({
   change: Change;
   busy: boolean;
 }) {
-  const { name, kind, models } = provider;
+  const { name, kind, url, models, enabled } = provider;
   const [offered, setOffered] = useState<string[]>();
   const [problem, setProblem] = useState("");
   const anchor = useComboboxAnchor();
@@ -138,8 +161,21 @@ function Service({
   return (
     <fieldset aria-label={name} className="flex flex-col gap-1.5 rounded-lg border p-3">
       <div className="flex items-center gap-2 text-[13px]">
-        <span className="font-medium">{name}</span>
-        <span className="text-muted-foreground flex-1 truncate">{KINDS[kind]}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">{name}</span>
+          <span className="text-muted-foreground block truncate text-xs">
+            {KINDS[kind]}
+            {kind in ADDRESS_HINTS && ` · ${url}`}
+          </span>
+        </span>
+        <span aria-hidden>{enabled ? "On" : "Off"}</span>
+        <Switch
+          size="sm"
+          aria-label={`Use ${name}`}
+          disabled={busy}
+          checked={enabled}
+          onCheckedChange={(on) => change(api(path(name), { enabled: on }, "PATCH"))}
+        />
         <Button
           variant="ghost"
           size="icon-sm"
@@ -168,7 +204,7 @@ function Service({
                 ))}
                 <ComboboxChipsInput
                   aria-label={`Models from ${name}`}
-                  placeholder={chosen.length ? "" : "Choose models to show in the menu"}
+                  placeholder={chosen.length ? "Add a model" : "Choose models to show in the menu"}
                 />
               </>
             )}
@@ -270,7 +306,7 @@ function AddService({ change, busy }: { change: Change; busy: boolean }) {
               aria-invalid={invalid("address")}
               type="url"
               placeholder={ADDRESS_HINTS[kind]}
-              required
+              required={kind !== "ollama"}
               value={url}
               onChange={(event) => setUrl(event.target.value)}
             />
@@ -302,8 +338,8 @@ function AddService({ change, busy }: { change: Change; busy: boolean }) {
         </p>
       )}
       <p className="text-muted-foreground text-xs">
-        Chats with a service's models leave this computer, and the service may charge for them. The
-        key is encrypted on the server and never shown again.
+        Unless a service runs on this computer, chats with its models leave it, and the service may
+        charge for them. The key is encrypted on the server and never shown again.
       </p>
     </form>
   );

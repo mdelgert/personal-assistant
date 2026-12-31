@@ -1,7 +1,7 @@
-"""Model services besides the Ollama on this computer, added by the owner in Settings."""
+"""Model services: the Ollama on this computer, and those the owner added in Settings."""
 
 import json
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncGenerator, Iterable
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from typing import Any, Literal
@@ -50,12 +50,15 @@ class Provider:
     kind: Kind
     url: str
     key: str = field(default="", repr=False)
-    models: tuple[str, ...] = ()
-    """Those the owner wants in the menu."""
+    models: tuple[str, ...] | None = ()
+    """Those the owner wants in the menu. None until Ollama first says what it has."""
+    enabled: bool = True
+    own: bool = False
+    """Whether it is the Ollama that the server was set up with."""
 
     @property
     def local(self) -> bool:
-        return urlsplit(self.url).hostname in {"localhost", "127.0.0.1", "::1"}
+        return self.own or urlsplit(self.url).hostname in {"localhost", "127.0.0.1", "::1"}
 
 
 def is_address(url: str) -> bool:
@@ -78,15 +81,28 @@ def is_safe(url: str) -> bool:
 
 
 class SavedProviders:
-    def __init__(self, database: Database, box: SecretBox) -> None:
+    def __init__(self, database: Database, box: SecretBox, ollama_url: str) -> None:
         self.database = database
         self.box = box
+        self.ollama_url = ollama_url.rstrip("/")
+        """Of the Ollama here. Not from the database, so a change of the setting counts."""
 
     def all(self) -> list[Provider]:
         with self.database.connect() as connection:
-            rows = connection.execute("SELECT * FROM providers ORDER BY name").fetchall()
+            rows = connection.execute(
+                "SELECT name, kind, url, key, models FROM providers ORDER BY name"
+            ).fetchall()
+            notes = set(connection.execute("SELECT name, note FROM provider_notes").fetchall())
         return [
-            Provider(name, kind, url, self.box.open(key), tuple(json.loads(models)))
+            Provider(
+                name,
+                kind,
+                self.ollama_url if (name, "own") in notes else url,
+                self.box.open(key),
+                None if (name, "new") in notes else tuple(json.loads(models)),
+                enabled=(name, "off") not in notes,
+                own=(name, "own") in notes,
+            )
             for name, kind, url, key, models in rows
         ]
 
@@ -94,17 +110,35 @@ class SavedProviders:
         key = self.box.close(provider.key)
         row = (provider.name, provider.kind, provider.url, key, json.dumps(provider.models))
         with self.database.connect() as connection:
+            connection.execute("DELETE FROM provider_notes WHERE name = ?", (provider.name,))
             connection.execute("INSERT INTO providers VALUES (?, ?, ?, ?, ?)", row)
+            if provider.own:
+                connection.execute("INSERT INTO provider_notes VALUES (?, 'own')", (provider.name,))
 
-    def choose(self, name: str, models: list[str]) -> None:
+    def choose(self, name: str, models: Iterable[str], first: bool = False) -> None:
+        """`first` is what the app chose itself. It never replaces the owner's choice."""
         with self.database.connect() as connection:
-            connection.execute(
-                "UPDATE providers SET models = ? WHERE name = ?", (json.dumps(models), name)
-            )
+            query = "DELETE FROM provider_notes WHERE name = ? AND note = 'new'"
+            was_new = connection.execute(query, (name,)).rowcount
+            if was_new or not first:
+                connection.execute(
+                    "UPDATE providers SET models = ? WHERE name = ?",
+                    (json.dumps(list(models)), name),
+                )
+
+    def switch(self, name: str, on: bool) -> None:
+        change = (
+            "DELETE FROM provider_notes WHERE name = ? AND note = 'off'"
+            if on
+            else "INSERT OR IGNORE INTO provider_notes VALUES (?, 'off')"
+        )
+        with self.database.connect() as connection:
+            connection.execute(change, (name,))
 
     def remove(self, name: str) -> None:
         with self.database.connect() as connection:
             connection.execute("DELETE FROM providers WHERE name = ?", (name,))
+            connection.execute("DELETE FROM provider_notes WHERE name = ?", (name,))
 
 
 async def offered(provider: Provider, client: httpx2.AsyncClient) -> list[str]:

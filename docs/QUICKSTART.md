@@ -49,12 +49,17 @@ The gear in the message box opens Settings too. It has these sections:
 
 ## Models from a service
 
-**Settings**, **Models**, **Add a service** takes OpenAI, Anthropic, OpenRouter, an Ollama on another computer,
+**Settings**, **Models**, **Add a service** takes OpenAI, Anthropic, OpenRouter, Ollama,
 or anything that works like OpenAI's API. Enter its key, then choose which of its models to show.
+
+The Ollama on this computer is there from the start, with every model it had when the app first saw it.
+A model you pull later has to be chosen there. If you remove this Ollama, add it back with the address left
+empty. The switch of a service hides its models and keeps its settings. If that takes away the model for new
+chats, another one takes its place, on this computer if there is one, and the page says so.
 
 - What you send in a chat with such a model leaves your computer, and the service may charge you.
   The page says so for as long as that model is chosen.
-- A chat never moves from a local model to a service by itself.
+- A saved chat never moves from a local model to a service by itself.
 - The key is encrypted on the server and never shown again. A backup doesn't hold what opens it.
 - Ollama's address is `http://<host>:11434/v1`: 11434 is its usual port, and `/v1` is always the end.
 - Use an `https://` address if you can. Plain `http://` works too, also on your own network, such as

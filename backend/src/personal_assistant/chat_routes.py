@@ -47,7 +47,10 @@ def chat_routes(chats: Chats, models: AllModels, replies: Replies) -> APIRouter:
 
     @router.get("/chats")
     async def list_chats() -> list[ChatSummary]:  # pyright: ignore[reportUnusedFunction]
-        return await chats.listed()
+        listed = await chats.listed()
+        for chat in listed:
+            chat.model = chat.model and models.renamed(chat.model)
+        return listed
 
     @router.get("/chats/{chat_id}")
     async def read_chat(chat_id: str) -> ChatMessages:  # pyright: ignore[reportUnusedFunction]

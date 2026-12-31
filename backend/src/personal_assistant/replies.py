@@ -201,13 +201,16 @@ class Replies:
         """The model the owner picked, else the one this chat used last, else the default."""
         chat = await self.chats.summary(chat_id)
         wanted = asked or (chat and chat.model)
+        wanted = wanted and self.models.renamed(str(wanted))
         models = await self.models.available()
         found = next((model for model in models if model.name == wanted), None)
         if asked and not found:
             raise HTTPException(422, "This model isn't available")
         # A chat can remember a model that was removed since.
         found = found or fallback(models, new_chat=not wanted)
-        return found or ModelInfo(name=self.models.local.default, context=0)
+        if not found:
+            raise HTTPException(422, "No model is chosen. Pick one, or add a service in Settings")
+        return found
 
     async def answer(self, request: Request) -> Response:
         try:
@@ -285,9 +288,12 @@ class Replies:
         try:
             info = await self.model_for(chat_id, None)
             # Suggestions aren't worth paying for.
-            model = self.models.open(self.models.local.default if info.cloud else info.name)
-        except ModelsUnavailable:
+            name = await self.models.free() if info.cloud else info.name
+        except ModelsUnavailable, HTTPException:
             return []
+        if not name:
+            return []
+        model = self.models.open(name)
         task = asyncio.create_task(suggest(model, messages))
         self.suggesting.add(task)
         try:
