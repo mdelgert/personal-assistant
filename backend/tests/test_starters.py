@@ -31,7 +31,7 @@ def test_the_owners_starters_replace_the_default(client: TestClient) -> None:
     assert client.get("/api/starters").json() == {
         "starters": default,
         "default": default,
-        "most": 12,
+        "most": 16,
     }
     assert len(default) == 5
     assert save(client, MINE) == MINE
@@ -53,7 +53,7 @@ def test_the_default_is_never_saved_so_a_newer_one_is_used(
 @pytest.mark.parametrize(
     "starters",
     [
-        MINE[:1] * 13,
+        MINE[:1] * 17,
         [{"label": " ", "prompt": "x"}],
         [{"label": "x", "prompt": ""}],
         [{"label": "x" * 41, "prompt": "x"}],

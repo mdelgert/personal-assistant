@@ -139,11 +139,11 @@ test("the starters can be changed, for every browser, and the default restored",
   await starter(1).getByRole("button", { name: "Remove" }).click();
   await starter(1).getByRole("textbox", { name: "Name" }).fill("Dinner");
   await starter(2).getByRole("button", { name: "Move up" }).click();
-  for (let count = 4; count < 12; count++) await add.click();
+  for (let count = 4; count < 16; count++) await add.click();
   await expect(add).toBeDisabled();
   await save.click();
   await expect(form.getByRole("alert")).toHaveText("Each starter needs a name and a prompt");
-  for (let count = 12; count > 5; count--)
+  for (let count = 16; count > 5; count--)
     await starter(count).getByRole("button", { name: "Remove" }).click();
   await starter(5).getByRole("textbox", { name: "Name" }).fill("Greet");
   await starter(5).getByRole("textbox", { name: "Prompt" }).fill("Say hello");

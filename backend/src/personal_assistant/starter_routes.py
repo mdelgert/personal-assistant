@@ -9,7 +9,7 @@ from personal_assistant.connectors import Connectors
 from personal_assistant.preferences import Preferences
 
 NAME = "starters"
-MOST_STARTERS = 12
+MOST_STARTERS = 16
 
 
 class Starter(BaseModel):
@@ -76,6 +76,22 @@ DEMO_STARTERS = [
         Starter(
             label="Container's IP and ping",
             prompt="What's this container's IP? Then ping 1.1.1.1 three times.",
+        ),
+    ),
+    (
+        {"agents"},
+        Starter(
+            label="Code with OpenCode",
+            prompt="Ask OpenCode to write a program that adds up the numbers from 1 to 1000, "
+            "run it, and tell me the result.",
+        ),
+    ),
+    (
+        {"agents"},
+        Starter(
+            label="Code with Pi",
+            prompt="Ask Pi to write a program that adds up the first ten prime numbers, run it, "
+            "and tell me the sum.",
         ),
     ),
 ]
