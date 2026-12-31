@@ -22,6 +22,7 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
   A gear in the message box opens it too.
 - **MCP connectors** is the new name of the Tools screen. Each server has its own box, can be turned off or
   deleted, built-in ones too, and has one setting for all its tools or for a group.
+- **MCP demo kit:** one command starts four small servers to try the connectors with. See `docs/MCP_TOOL_SERVERS.md`.
 - **Voice chats** have a call bar with a live waveform, a timer, mute and hang up.
 - **Read aloud** uses the app's own voice, the one chosen in Settings. It no longer needs a voice in the browser.
 - **Voice controls:** Stop speaking and Esc, a keyboard shortcut, one switch to start chats with
