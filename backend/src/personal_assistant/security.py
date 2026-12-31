@@ -110,6 +110,8 @@ class SecurityMiddleware:
                 headers = MutableHeaders(scope=message)
                 for name, value in HEADERS.items():
                     headers[name] = value
+                # The browser asks each time. Otherwise it may show a page from before an update.
+                headers["Cache-Control"] = "no-cache"
                 if scope["path"].startswith("/api/"):
                     headers["Cache-Control"] = "no-store"
                     # nginx would otherwise hold back a reply that is still being written.

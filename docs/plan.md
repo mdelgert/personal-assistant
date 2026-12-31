@@ -33,12 +33,16 @@ Browser (assistant-ui) --Vercel AI protocol--> FastAPI -> Pydantic AI agent -> O
   Skip its AG-UI example: that approval API and chat list are experimental, and it keeps
   history in the browser.
 - **No hand-edited changelog.** GitHub generates release notes.
+- **Only the app's image is published.** We never host anyone else's software in our registry. Test, development,
+  demo and GPU images, and build caches, are never pushed: they are pulled from their makers, or built on the
+  computer or in GitHub Actions' own cache. `scripts/check_published.py` fails CI if anything else could be pushed.
+  Matthew decided this on 2026-12-30, and it is a rule in `AGENTS.md`.
 
 | Folder | Holds |
 |---|---|
 | `backend/` | FastAPI app, agent, and later sign-in, MCP, permissions, storage and migrations |
 | `frontend/` | React page, unit tests and browser tests |
-| `docker/` | The test container |
+| `docker/` | The test container, and what else is only built locally: the GPU part and the MCP demo kit |
 | `scripts/` | Checks, status and claiming; later deploy, backup and restore |
 | `backend/evals/` | Fixed prompts, their runner and the saved baseline |
 

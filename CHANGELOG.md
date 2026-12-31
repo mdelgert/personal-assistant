@@ -25,6 +25,7 @@ Every commit on `main` is a version. This lists what changed for whoever uses th
   A gear in the message box opens it too.
 - **Settings** has its sections in a list on the left. On a phone it fills the screen: the list comes first, a tap opens
   a section, and the buttons are bigger.
+- **After an update**, a page that was still open says so and offers to reload.
 - **MCP connectors** is the new name of the Tools screen. Each server has its own box, can be turned off or
   deleted, built-in ones too, and has one setting for all its tools or for a group.
 - **MCP connectors** shows each server closed at first, with its switch and the setting for all its tools. Open it for

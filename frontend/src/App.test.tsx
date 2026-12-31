@@ -1,6 +1,9 @@
-import { render, screen } from "@testing-library/react";
-import { expect, test, vi } from "vitest";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 import { App } from "./App";
+
+// An open page keeps asking the server for its version.
+afterEach(cleanup);
 
 function answer(status: number, detail = "") {
   vi.stubGlobal(
@@ -40,5 +43,28 @@ test.each([
   await vi.waitFor(() => expect(document.querySelector("link")?.getAttribute("href")).toBe(icon));
   expect(screen.queryByText("No sign-in (dev mode)")).toBeNull();
   expect(screen.queryByText(/staging/i)).toBeNull();
+  unmount();
+});
+
+test("a page from before an update offers to reload", async () => {
+  let commit = "abcdef0";
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) =>
+      path === "/api/health"
+        ? Response.json({ environment: "production", version: "v1", commit, sign_in: true })
+        : new Response(JSON.stringify({ detail: "" }), { status: 401 }),
+    ),
+  );
+  const { unmount } = render(<App />);
+  await screen.findByLabelText("Password");
+  const look = () => document.dispatchEvent(new Event("visibilitychange"));
+  const asked = () => vi.mocked(fetch).mock.calls.filter(([path]) => path === "/api/health").length;
+  look();
+  await vi.waitFor(() => expect(asked()).toBe(2));
+  expect(screen.queryByRole("button", { name: "Reload" })).toBeNull();
+  commit = "1234567";
+  look();
+  expect(await screen.findByRole("button", { name: "Reload" })).toBeTruthy();
   unmount();
 });
