@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, read } from "../api";
 import type { NewServer, ServerInfo, SignInAddress } from "../api-types";
+import { STARTERS_CHANGED } from "./Suggestions";
 
 const path = (name: string, action = "") => `servers/${encodeURIComponent(name)}${action}`;
 
@@ -33,6 +34,8 @@ export function useServers(changed: () => Promise<void>) {
       },
     );
     await Promise.all([reload(), changed()]);
+    // Some of the default starters are for a server.
+    window.dispatchEvent(new Event(STARTERS_CHANGED));
     setBusy(false);
     return worked;
   };

@@ -5,10 +5,11 @@ from typing import Annotated
 from fastapi import APIRouter
 from pydantic import BaseModel, Field, StringConstraints, TypeAdapter
 
+from personal_assistant.connectors import Connectors
 from personal_assistant.preferences import Preferences
 
 NAME = "starters"
-MOST_STARTERS = 8
+MOST_STARTERS = 12
 
 
 class Starter(BaseModel):
@@ -40,6 +41,38 @@ STARTERS = [
     ),
 ]
 
+# For the MCP demo kit. Each is there only while the servers with these names are connected. The
+# prompts are also in docs/MCP_TOOL_SERVERS.md, and were tried with the default model.
+DEMO_STARTERS = [
+    (
+        {"search"},
+        Starter(
+            label="Search the web",
+            prompt="Search the web for the Omarchy Linux distribution and tell me what it is.",
+        ),
+    ),
+    (
+        {"files"},
+        Starter(
+            label="Read my trip file",
+            prompt="Read the file trip.md, and tell me when we leave.",
+        ),
+    ),
+    ({"time"}, Starter(label="Time in Tokyo", prompt="Get the current time in Tokyo.")),
+    (
+        {"memory"},
+        Starter(label="Remember my car", prompt="Remember that my car is a blue Volvo."),
+    ),
+    (
+        {"search", "files"},
+        Starter(
+            label="Search and save",
+            prompt="Search the web for the Omarchy Linux distribution, and save one sentence "
+            "about it in a file called omarchy.txt.",
+        ),
+    ),
+]
+
 
 class Starters(BaseModel):
     starters: Annotated[list[Starter], Field(max_length=MOST_STARTERS)]
@@ -52,21 +85,25 @@ class SavedStarters(BaseModel):
     """How many there can be."""
 
 
-def starter_routes(preferences: Preferences) -> APIRouter:
+def starter_routes(preferences: Preferences, connectors: Connectors) -> APIRouter:
     router = APIRouter(prefix="/api")
     several = TypeAdapter(list[Starter])
+
+    def default() -> list[Starter]:
+        ready = connectors.ready()
+        return STARTERS + [starter for servers, starter in DEMO_STARTERS if servers <= ready]
 
     @router.get("/starters")
     def read() -> SavedStarters:  # pyright: ignore[reportUnusedFunction]
         saved = preferences.get(NAME)
-        starters = several.validate_json(saved) if saved else STARTERS
-        return SavedStarters(starters=starters, default=STARTERS, most=MOST_STARTERS)
+        starters = several.validate_json(saved) if saved else default()
+        return SavedStarters(starters=starters, default=default(), most=MOST_STARTERS)
 
     @router.put("/starters")
     def save(new: Starters) -> SavedStarters:  # pyright: ignore[reportUnusedFunction]
         # The default is never saved, so an owner who keeps it also gets a later one. An empty
         # list is a choice too: no starters.
-        same = new.starters == STARTERS
+        same = new.starters == default()
         preferences.set(NAME, "" if same else several.dump_json(new.starters).decode())
         return read()
 
