@@ -46,24 +46,22 @@ for (const [width, height] of [
       const dialog = page.getByRole("dialog", { name: "Settings" });
       // Not while it still grows into place.
       await expect.poll(() => dialog.boundingBox()).toEqual({ x: 0, y: 0, width, height });
-      await expect(dialog.getByRole("tab")).toHaveCount(0);
-      const menu = dialog.getByRole("combobox", { name: "Section" });
+      // Upright, the list and a section take turns.
+      const upright = width < height;
+      const back = dialog.getByRole("button", { name: "All settings" });
+      const tabs = dialog.getByRole("tab");
       for (const name of SECTIONS) {
-        await menu.tap();
-        const options = page.getByRole("option");
-        await expect(options).toHaveText(SECTIONS);
-        for (const option of await options.all())
-          await expect
-            .poll(async () => (await option.boundingBox())?.height)
-            .toBeGreaterThanOrEqual(FINGER);
-        await page.getByRole("option", { name }).tap();
-        await expect(page.getByRole("listbox")).toHaveCount(0);
+        await expect(tabs).toHaveText(SECTIONS);
+        for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 1 });
+        await expect.poll(() => misses(dialog)).toEqual([]);
+        await tabs.filter({ hasText: name }).tap();
+        await expect(tabs).toHaveCount(upright ? 0 : SECTIONS.length);
+        await expect(dialog.getByRole("heading", { name, exact: true })).toBeInViewport();
         const section = dialog.getByRole("tabpanel", { name });
         await expect(section).toBeInViewport();
         await expect(section.locator("button, a").first()).toBeVisible();
         expect(await section.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBe(0);
         await expect.poll(() => misses(dialog)).toEqual([]);
-        await expect(menu).toBeInViewport({ ratio: 1 });
         if (name === "MCP connectors") {
           await section.getByRole("button", { name: /^Tools of notes/ }).tap();
           await expect(section.getByRole("listitem").first()).toBeVisible();
@@ -78,6 +76,8 @@ for (const [width, height] of [
         // The end of the section can be reached too.
         await section.locator("button, a").last().scrollIntoViewIfNeeded();
         await expect(section.locator("button, a").last()).toBeInViewport({ ratio: 1 });
+        if (upright) await back.tap();
+        else await expect(back).toBeHidden();
       }
       const close = dialog.getByRole("button", { name: "Close" });
       await expect(close).toBeInViewport({ ratio: 1 });

@@ -226,16 +226,15 @@ test("one screen has every setting, and keeps what is half typed", async ({ page
   expect(together).toBe(1);
   // On a phone every section can still be reached.
   await page.setViewportSize({ width: 320, height: 640 });
-  const menu = dialog.getByRole("combobox", { name: "Section" });
-  await menu.click();
-  await page.getByRole("option", { name: "Instructions" }).click();
+  const back = dialog.getByRole("button", { name: "All settings" });
+  await back.click();
+  await dialog.getByRole("tab", { name: "Instructions" }).click();
   await expect(dialog.getByRole("textbox", { name: "Instructions" })).toHaveValue("Half a thou");
-  // The section is below the menu and as wide as the screen allows.
-  const above = await menu.boundingBox();
-  const section = await dialog.getByRole("tabpanel", { name: "Instructions" }).boundingBox();
-  expect(section?.y).toBeGreaterThan((above?.y ?? 0) + (above?.height ?? 0));
-  expect(section?.width).toBeGreaterThan(220);
-  await menu.click();
-  await page.getByRole("option", { name: "About" }).click();
+  // The list made way for the section, which is as wide as the screen allows.
+  await expect(dialog.getByRole("tab")).toHaveCount(0);
+  const section = await dialog.getByRole("tabpanel").boundingBox();
+  expect(section?.width).toBe(320);
+  await back.click();
+  await dialog.getByRole("tab", { name: "About" }).click();
   await expect(dialog.getByText(/^Version/)).toBeInViewport();
 });
