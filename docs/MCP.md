@@ -23,8 +23,10 @@ tools' settings. **Delete** forgets them too. Built-in servers can also be turne
 | Always ask | It asks every time |
 | Blocked | It never runs |
 
-- Set a whole server, its read-only tools or its write and delete tools at once, or each tool by
-  itself. A group whose tools differ says Mixed.
+- Set a whole server, a group of its tools at once, or each tool by itself. A group whose tools differ
+  says Mixed.
+- **Unconfirmed tools** are treated as tools that make changes: the server didn't say what they do, or it
+  says they only read and you haven't said that you trust it.
 - New tools ask, until you have looked at them.
 - **I trust what this server says about its tools** changes that: the tools it calls read-only run
   without asking, and its others count as looked at. The risk is that a server writes this about itself.

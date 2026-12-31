@@ -1,4 +1,4 @@
-import { ChevronRightIcon, Trash2Icon } from "lucide-react";
+import { ChevronRightIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
-import type { ServerInfo, ServerState, Setting, ToolInfo } from "../api-types";
+import type { NewServer, ServerInfo, ServerState, Setting, ToolInfo } from "../api-types";
 import { AddServer } from "./AddServer";
 import { useServers } from "./useServers";
 import { SETTINGS, useTools } from "./useTools";
@@ -133,14 +133,22 @@ function Row({ tool, choose }: { tool: ToolInfo; choose: Choose }) {
   );
 }
 
+/** What is known about it. `read_only` is only true if the owner trusts the server that says so. */
+function kindOf({ read_only, hints }: ToolInfo) {
+  if (read_only) return "reading";
+  return hints.destructive || hints.read_only === false ? "writing" : "unconfirmed";
+}
+
 function Group({
   title,
+  note,
   server,
   settable,
   tools,
   choose,
 }: {
   title: string;
+  note?: string;
   server: string;
   /** Not if it has all the server's tools, or only shows some of its own. */
   settable: boolean;
@@ -162,6 +170,7 @@ function Group({
           />
         )}
       </div>
+      {note && <p className="text-muted-foreground pb-2 text-xs">{note}</p>}
       <ul>
         {tools.map((tool) => (
           <Row key={tool.name} tool={tool} choose={choose} />
@@ -196,7 +205,7 @@ function Connector({
   const shown = tools.filter((tool) =>
     `${tool.title} ${tool.name} ${tool.description}`.toLowerCase().includes(wanted),
   );
-  const mixed = new Set(tools.map((tool) => tool.read_only)).size > 1;
+  const mixed = new Set(tools.map(kindOf)).size > 1;
   const unreviewed = tools.filter((tool) => !tool.reviewed).length;
   return (
     <Collapsible
@@ -298,14 +307,22 @@ function Connector({
           title="Read-only tools"
           server={name}
           settable={mixed && !wanted}
-          tools={shown.filter((tool) => tool.read_only)}
+          tools={shown.filter((tool) => kindOf(tool) === "reading")}
+          choose={choose}
+        />
+        <Group
+          title="Unconfirmed tools"
+          note="The app treats these as tools that make changes. Either the server didn't say what they do, or it says they only read and you haven't said that you trust it."
+          server={name}
+          settable={mixed && !wanted}
+          tools={shown.filter((tool) => kindOf(tool) === "unconfirmed")}
           choose={choose}
         />
         <Group
           title="Write and delete tools"
           server={name}
           settable={mixed && !wanted}
-          tools={shown.filter((tool) => !tool.read_only)}
+          tools={shown.filter((tool) => kindOf(tool) === "writing")}
           choose={choose}
         />
       </CollapsibleContent>
@@ -316,14 +333,30 @@ function Connector({
 export function ToolSettings() {
   const { tools, error, choose, reload } = useTools();
   const servers = useServers(reload);
+  const [adding, setAdding] = useState(false);
   const problem = error || servers.error;
+  const add = async (server: NewServer) => {
+    const added = await servers.add(server);
+    if (added) setAdding(false);
+    return added;
+  };
   return (
-    <div className="flex flex-col gap-4">
-      <p className="text-muted-foreground text-[13px]">
-        Each box is one MCP server. Set all its tools at once, or open it to set a group or one
-        tool. Unreviewed tools ask every time, unless they are blocked. A server can still ask you a
-        question of its own while a tool runs, whatever the setting.
-      </p>
+    <div className="flex flex-col gap-2">
+      <Collapsible open={adding} onOpenChange={setAdding} className="pb-1">
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-muted-foreground text-[13px]">
+            Open a server to set its tools one by one. Unreviewed tools always ask, unless blocked.
+          </p>
+          <CollapsibleTrigger render={<Button variant={adding ? "outline" : "default"} />}>
+            {!adding && <PlusIcon />}
+            {adding ? "Cancel" : "Add server"}
+          </CollapsibleTrigger>
+        </div>
+        {/* Kept, so what is half typed is there when it opens again. */}
+        <CollapsibleContent keepMounted className="mt-3 rounded-lg border p-3">
+          <AddServer add={add} busy={servers.busy} />
+        </CollapsibleContent>
+      </Collapsible>
       {problem && (
         <p role="alert" className="text-destructive text-[13px]">
           {problem}
@@ -351,7 +384,6 @@ export function ToolSettings() {
           </Button>
         </p>
       ))}
-      <AddServer add={servers.add} busy={servers.busy} />
     </div>
   );
 }

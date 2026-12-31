@@ -43,7 +43,7 @@ export function AddServer({
           required
           value={url}
           onChange={(event) => setUrl(event.target.value)}
-          className="min-w-52 flex-1"
+          className="min-w-52 flex-1 basis-72"
         />
         <Input
           aria-label="Access token"
