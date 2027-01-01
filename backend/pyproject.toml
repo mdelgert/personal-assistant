@@ -11,7 +11,7 @@ dependencies = [
     "espeakng-loader==0.2.4",
     "fastapi==0.168.4",
     "fastmcp-slim[client]==4.2.11",
-    "httpx2==2.18.1",
+    "httpx2==2.18.2",
     "jsonschema==4.26.0",
     "mcp==2.4.1",
     "kokoro-onnx==0.6.1",
@@ -37,7 +37,7 @@ dev = [
 ]
 # Whisper on an NVIDIA GPU. It isn't in the image: see gpu.py.
 gpu = [
-    "ctranslate2==4.9.4",
+    "ctranslate2==4.9.5",
     "faster-whisper==1.2.1",
     "nvidia-cublas-cu12==12.9.3.13",
     "nvidia-cudnn-cu12==9.29.0.40",
